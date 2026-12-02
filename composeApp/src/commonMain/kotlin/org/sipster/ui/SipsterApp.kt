@@ -1,0 +1,557 @@
+package org.sipster.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipSpacing
+import org.sipster.theme.SipsterTheme
+import org.sipster.ui.components.AccountEditDialog
+import org.sipster.ui.components.AudioPickerDialog
+import org.sipster.ui.components.BackupDialog
+import org.sipster.ui.components.DesktopNavigationRail
+import org.sipster.ui.components.DesktopTopAppBar
+import org.sipster.ui.components.MobileBottomNavBar
+import org.sipster.ui.components.QuickMessageDialog
+import org.sipster.ui.components.ReturnToCallBanner
+import org.sipster.ui.components.SettingsTopAppBar
+import org.sipster.ui.components.SipTopAppBar
+import org.sipster.ui.components.TransferDialog
+import org.sipster.ui.screens.ActiveCallScreen
+import org.sipster.ui.screens.DesktopCallingHubScreen
+import org.sipster.ui.screens.IncomingCallScreen
+import org.sipster.ui.screens.KeypadScreen
+import org.sipster.ui.screens.RecentsScreen
+import org.sipster.ui.screens.SettingsScreen
+import org.sipster.ui.screens.StatsScreen
+import org.sipster.ui.screens.formatActiveCallMetadata
+import org.sipster.viewmodel.MainTab
+import org.sipster.viewmodel.SipUiState
+import org.sipster.viewmodel.SipViewModel
+
+private sealed interface ActiveDialog {
+    data object None : ActiveDialog
+    data class EditAccount(val account: SavedAccount?) : ActiveDialog
+    data class AudioPicker(val inCall: Boolean) : ActiveDialog
+    data object Transfer : ActiveDialog
+    data class Backup(val exportedJson: String) : ActiveDialog
+    data object QuickMessage : ActiveDialog
+}
+
+private enum class RootDestination {
+    INCOMING_CALL,
+    ACTIVE_CALL,
+    SETTINGS,
+    MAIN,
+}
+
+/**
+ * Root responsive Material 3 Expressive Compose UI for both Android (`< 600dp`) and Desktop (`>= 600dp`).
+ */
+@Composable
+fun SipsterApp(
+    viewModel: SipViewModel,
+    onCheckAppUpdate: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var dialog by remember { mutableStateOf<ActiveDialog>(ActiveDialog.None) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { message ->
+            if (message.isNotBlank()) {
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+    }
+
+    LaunchedEffect(state.statusMessage) {
+        val message = state.statusMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    SipsterTheme(darkThemeMode = state.settings.darkThemeMode) {
+        BoxWithConstraints(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface),
+        ) {
+            val isDesktop = maxWidth >= 600.dp
+            val destination = resolveDestination(state)
+
+            if (isDesktop) {
+                DesktopScaffold(
+                    state = state,
+                    destination = destination,
+                    viewModel = viewModel,
+                    onOpenDialog = { dialog = it },
+                    onCheckAppUpdate = onCheckAppUpdate,
+                )
+            } else {
+                MobileScaffold(
+                    state = state,
+                    destination = destination,
+                    viewModel = viewModel,
+                    onOpenDialog = { dialog = it },
+                    onCheckAppUpdate = onCheckAppUpdate,
+                )
+            }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (!isDesktop && destination == RootDestination.MAIN) 88.dp else SipSpacing.GutterLg),
+            )
+
+            DialogHost(
+                dialog = dialog,
+                state = state,
+                viewModel = viewModel,
+                onDismiss = { dialog = ActiveDialog.None },
+            )
+        }
+    }
+}
+
+private fun resolveDestination(state: SipUiState): RootDestination = when {
+    state.call.isIncoming && !state.call.isMinimized -> RootDestination.INCOMING_CALL
+    state.call.isInCall && !state.call.isMinimized -> RootDestination.ACTIVE_CALL
+    state.isSettingsOpen -> RootDestination.SETTINGS
+    else -> RootDestination.MAIN
+}
+
+@Composable
+private fun MobileScaffold(
+    state: SipUiState,
+    destination: RootDestination,
+    viewModel: SipViewModel,
+    onOpenDialog: (ActiveDialog) -> Unit,
+    onCheckAppUpdate: (() -> Unit)?,
+) {
+    AnimatedContent(
+        targetState = destination,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(durationMillis = 200)) togetherWith
+                fadeOut(animationSpec = tween(durationMillis = 150))
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { dest ->
+        when (dest) {
+            RootDestination.INCOMING_CALL -> {
+                IncomingCallScreen(
+                    call = state.call,
+                    activeAccount = state.activeAccount,
+                    registration = state.registration,
+                    isDesktop = false,
+                    onSilence = viewModel::toggleSilenceIncoming,
+                    onMessage = { onOpenDialog(ActiveDialog.QuickMessage) },
+                    onDecline = viewModel::declineCall,
+                    onAnswer = viewModel::answerCall,
+                )
+            }
+
+            RootDestination.ACTIVE_CALL -> {
+                ActiveCallScreen(
+                    call = state.call,
+                    activeAccount = state.activeAccount,
+                    registration = state.registration,
+                    isDesktop = false,
+                    onMinimize = viewModel::minimizeCallScreen,
+                    onToggleMute = viewModel::toggleMute,
+                    onToggleKeypad = viewModel::toggleInCallDialpad,
+                    onToggleSpeaker = viewModel::toggleSpeaker,
+                    onToggleHold = viewModel::toggleHold,
+                    onToggleRecord = viewModel::toggleRecord,
+                    onOpenTransfer = { onOpenDialog(ActiveDialog.Transfer) },
+                    onOpenAudioPicker = {
+                        viewModel.refreshAudioDevices()
+                        onOpenDialog(ActiveDialog.AudioPicker(inCall = true))
+                    },
+                    onSendDtmf = viewModel::sendDtmf,
+                    onHangup = viewModel::hangupCall,
+                )
+            }
+
+            RootDestination.SETTINGS -> {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    SettingsTopAppBar(onBack = viewModel::closeSettings)
+                    SettingsScreen(
+                        isDesktop = false,
+                        accounts = state.accounts,
+                        activeAccount = state.activeAccount,
+                        registration = state.registration,
+                        settings = state.settings,
+                        appVersion = state.appVersion,
+                        onSelectAccount = viewModel::selectAccount,
+                        onEditAccount = { acc -> onOpenDialog(ActiveDialog.EditAccount(acc)) },
+                        onAddAccount = { onOpenDialog(ActiveDialog.EditAccount(null)) },
+                        onOpenAudioPicker = {
+                            viewModel.refreshAudioDevices()
+                            onOpenDialog(ActiveDialog.AudioPicker(inCall = false))
+                        },
+                        onToggleAudioEffects = viewModel::setAudioEffectsEnabled,
+                        onToggleAutoRecord = viewModel::setAutoRecordEnabled,
+                        onToggleIncomingCalls = viewModel::setIncomingCallsEnabled,
+                        onReRegister = viewModel::reRegister,
+                        onCheckUpdate = {
+                            onCheckAppUpdate?.invoke()
+                        },
+                        onToggleAutoUpdate = viewModel::setAutoUpdateEnabled,
+                        onCycleThemeMode = { viewModel.setDarkThemeMode(nextThemeMode(state.settings.darkThemeMode)) },
+                        onToggleStatusNotifications = viewModel::setStatusNotificationsEnabled,
+                        onOpenBackup = {
+                            val json = viewModel.exportBackupJson()
+                            onOpenDialog(ActiveDialog.Backup(json))
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            RootDestination.MAIN -> {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        SipTopAppBar(
+                            registration = state.registration,
+                            balanceCompactText = state.balanceCompactText,
+                            onOpenSettings = viewModel::openSettings,
+                        )
+                        if (state.call.isInCall && state.call.isMinimized) {
+                            ReturnToCallBanner(
+                                call = state.call,
+                                onRestore = viewModel::restoreCallScreen,
+                                onHangup = viewModel::hangupCall,
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            when (state.selectedTab) {
+                                MainTab.RECENTS -> RecentsScreen(
+                                    recentGroups = state.recentGroups,
+                                    onCallTarget = { number, name -> viewModel.placeCall(number, name) },
+                                    onSelectRecent = { group ->
+                                        viewModel.setDialedInput(group.number)
+                                        viewModel.selectTab(MainTab.KEYPAD)
+                                    },
+                                )
+
+                                MainTab.KEYPAD -> KeypadScreen(
+                                    dialedInput = state.dialedInput,
+                                    isUriMode = state.isUriMode,
+                                    dialpadMatches = state.dialpadMatches,
+                                    dialedRatePreview = state.dialedRatePreview,
+                                    activeAccount = state.activeAccount,
+                                    registration = state.registration,
+                                    onAppendChar = viewModel::appendDialChar,
+                                    onSetInput = viewModel::setDialedInput,
+                                    onBackspace = viewModel::backspaceDial,
+                                    onClearDial = viewModel::clearDial,
+                                    onToggleUriMode = viewModel::toggleUriMode,
+                                    onSelectContact = { contact ->
+                                        viewModel.placeCall(contact.number, contact.displayName)
+                                    },
+                                    onPlaceCall = { viewModel.placeCall() },
+                                )
+
+                                MainTab.STATS -> StatsScreen(
+                                    stats = state.stats,
+                                    isDesktop = false,
+                                    onSelectRange = viewModel::selectStatsRange,
+                                    onRefreshProvider = { viewModel.refreshProviderStats() },
+                                    onDeleteRecording = viewModel::deleteRecording,
+                                )
+                            }
+                        }
+                    }
+
+                    MobileBottomNavBar(
+                        selectedTab = state.selectedTab,
+                        onSelectTab = viewModel::selectTab,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopScaffold(
+    state: SipUiState,
+    destination: RootDestination,
+    viewModel: SipViewModel,
+    onOpenDialog: (ActiveDialog) -> Unit,
+    onCheckAppUpdate: (() -> Unit)?,
+) {
+    val accountSummary = state.activeAccount?.let { acc ->
+        val name = acc.label.ifBlank { acc.username }
+        "$name · ${acc.transport.uppercase()}"
+    } ?: if (state.registration.accountName.isNotBlank()) {
+        "${state.registration.accountName} · ${state.registration.transport.ifBlank { "UDP" }}"
+    } else {
+        ""
+    }
+
+    Row(modifier = Modifier.fillMaxSize()) {
+        DesktopNavigationRail(
+            selectedTab = state.selectedTab,
+            isSettingsOpen = destination == RootDestination.SETTINGS,
+            onSelectCalls = {
+                if (state.call.isInCall && state.call.isMinimized) {
+                    viewModel.restoreCallScreen()
+                }
+                viewModel.selectTab(MainTab.RECENTS)
+            },
+            onSelectStats = {
+                if (state.call.isInCall && !state.call.isMinimized) {
+                    viewModel.minimizeCallScreen()
+                }
+                viewModel.selectTab(MainTab.STATS)
+            },
+            onSelectSettings = {
+                if (state.call.isInCall && !state.call.isMinimized) {
+                    viewModel.minimizeCallScreen()
+                }
+                viewModel.openSettings()
+            },
+        )
+
+        Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+            DesktopTopAppBar(
+                title = if (destination == RootDestination.SETTINGS) "Settings" else "SIPster",
+                showStatusDot = destination != RootDestination.SETTINGS,
+                registration = state.registration,
+                accountSummary = accountSummary,
+                balanceCompactText = state.balanceCompactText,
+                trailingLockCodec = if (destination == RootDestination.ACTIVE_CALL) {
+                    formatActiveCallMetadata(state.call, state.activeAccount, state.registration)
+                } else {
+                    null
+                },
+            )
+
+            if (state.call.isInCall && state.call.isMinimized && destination != RootDestination.ACTIVE_CALL) {
+                ReturnToCallBanner(
+                    call = state.call,
+                    onRestore = viewModel::restoreCallScreen,
+                    onHangup = viewModel::hangupCall,
+                )
+            }
+
+            AnimatedContent(
+                targetState = destination,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(durationMillis = 200)) togetherWith
+                        fadeOut(animationSpec = tween(durationMillis = 150))
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { dest ->
+                when (dest) {
+                    RootDestination.INCOMING_CALL -> {
+                        IncomingCallScreen(
+                            call = state.call,
+                            activeAccount = state.activeAccount,
+                            registration = state.registration,
+                            isDesktop = true,
+                            onSilence = viewModel::toggleSilenceIncoming,
+                            onMessage = { onOpenDialog(ActiveDialog.QuickMessage) },
+                            onDecline = viewModel::declineCall,
+                            onAnswer = viewModel::answerCall,
+                        )
+                    }
+
+                    RootDestination.ACTIVE_CALL -> {
+                        ActiveCallScreen(
+                            call = state.call,
+                            activeAccount = state.activeAccount,
+                            registration = state.registration,
+                            isDesktop = true,
+                            onMinimize = viewModel::minimizeCallScreen,
+                            onToggleMute = viewModel::toggleMute,
+                            onToggleKeypad = viewModel::toggleInCallDialpad,
+                            onToggleSpeaker = viewModel::toggleSpeaker,
+                            onToggleHold = viewModel::toggleHold,
+                            onToggleRecord = viewModel::toggleRecord,
+                            onOpenTransfer = { onOpenDialog(ActiveDialog.Transfer) },
+                            onOpenAudioPicker = {
+                                viewModel.refreshAudioDevices()
+                                onOpenDialog(ActiveDialog.AudioPicker(inCall = true))
+                            },
+                            onSendDtmf = viewModel::sendDtmf,
+                            onHangup = viewModel::hangupCall,
+                        )
+                    }
+
+                    RootDestination.SETTINGS -> {
+                        SettingsScreen(
+                            isDesktop = true,
+                            accounts = state.accounts,
+                            activeAccount = state.activeAccount,
+                            registration = state.registration,
+                            settings = state.settings,
+                            appVersion = state.appVersion,
+                            onSelectAccount = viewModel::selectAccount,
+                            onEditAccount = { acc -> onOpenDialog(ActiveDialog.EditAccount(acc)) },
+                            onAddAccount = { onOpenDialog(ActiveDialog.EditAccount(null)) },
+                            onOpenAudioPicker = {
+                                viewModel.refreshAudioDevices()
+                                onOpenDialog(ActiveDialog.AudioPicker(inCall = false))
+                            },
+                            onToggleAudioEffects = viewModel::setAudioEffectsEnabled,
+                            onToggleAutoRecord = viewModel::setAutoRecordEnabled,
+                            onToggleIncomingCalls = viewModel::setIncomingCallsEnabled,
+                            onReRegister = viewModel::reRegister,
+                            onCheckUpdate = {
+                                onCheckAppUpdate?.invoke()
+                            },
+                            onToggleAutoUpdate = viewModel::setAutoUpdateEnabled,
+                            onCycleThemeMode = { viewModel.setDarkThemeMode(nextThemeMode(state.settings.darkThemeMode)) },
+                            onToggleStatusNotifications = viewModel::setStatusNotificationsEnabled,
+                            onOpenBackup = {
+                                val json = viewModel.exportBackupJson()
+                                onOpenDialog(ActiveDialog.Backup(json))
+                            },
+                        )
+                    }
+
+                    RootDestination.MAIN -> {
+                        if (state.selectedTab == MainTab.STATS) {
+                            StatsScreen(
+                                stats = state.stats,
+                                isDesktop = true,
+                                onSelectRange = viewModel::selectStatsRange,
+                                onRefreshProvider = { viewModel.refreshProviderStats() },
+                                onDeleteRecording = viewModel::deleteRecording,
+                            )
+                        } else {
+                            DesktopCallingHubScreen(
+                                recentGroups = state.recentGroups,
+                                dialedInput = state.dialedInput,
+                                isUriMode = state.isUriMode,
+                                dialpadMatches = state.dialpadMatches,
+                                dialedRatePreview = state.dialedRatePreview,
+                                activeAccount = state.activeAccount,
+                                registration = state.registration,
+                                onCallTarget = { number, name -> viewModel.placeCall(number, name) },
+                                onSelectRecent = { group -> viewModel.setDialedInput(group.number) },
+                                onAppendChar = viewModel::appendDialChar,
+                                onSetInput = viewModel::setDialedInput,
+                                onBackspace = viewModel::backspaceDial,
+                                onClearDial = viewModel::clearDial,
+                                onToggleUriMode = viewModel::toggleUriMode,
+                                onSelectContact = { contact ->
+                                    viewModel.placeCall(contact.number, contact.displayName)
+                                },
+                                onPlaceCall = { viewModel.placeCall() },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DialogHost(
+    dialog: ActiveDialog,
+    state: SipUiState,
+    viewModel: SipViewModel,
+    onDismiss: () -> Unit,
+) {
+    when (dialog) {
+        ActiveDialog.None -> Unit
+
+        is ActiveDialog.EditAccount -> {
+            AccountEditDialog(
+                initialAccount = dialog.account,
+                onDismiss = onDismiss,
+                onSave = { account ->
+                    viewModel.saveAccount(account, activate = true)
+                    onDismiss()
+                },
+                onDelete = dialog.account?.let { existing ->
+                    { accountId ->
+                        viewModel.deleteAccount(accountId)
+                        onDismiss()
+                    }
+                },
+            )
+        }
+
+        is ActiveDialog.AudioPicker -> {
+            AudioPickerDialog(
+                devices = state.audioDevices,
+                selectedInputId = state.settings.preferredInputDeviceId,
+                selectedOutputId = state.settings.preferredOutputDeviceId,
+                selectedCodec = state.settings.codecPreference,
+                isSpeakerOn = if (dialog.inCall) state.call.isSpeakerOn else null,
+                onToggleSpeaker = if (dialog.inCall) viewModel::setSpeakerOn else null,
+                onSelectDevices = viewModel::setAudioDevices,
+                onSelectCodec = if (!dialog.inCall) viewModel::setCodecPreference else null,
+                onRefreshDevices = viewModel::refreshAudioDevices,
+                onDismiss = onDismiss,
+            )
+        }
+
+        ActiveDialog.Transfer -> {
+            TransferDialog(
+                contacts = state.contacts,
+                recentGroups = state.recentGroups,
+                onDismiss = onDismiss,
+                onTransfer = viewModel::transferCall,
+            )
+        }
+
+        is ActiveDialog.Backup -> {
+            BackupDialog(
+                exportedJson = dialog.exportedJson,
+                onImportJson = { raw ->
+                    viewModel.importBackupJson(raw).isSuccess
+                },
+                onDismiss = onDismiss,
+            )
+        }
+
+        ActiveDialog.QuickMessage -> {
+            QuickMessageDialog(
+                callerTitle = state.call.callerTitle,
+                onDeclineWithMessage = { viewModel.declineCall() },
+                onDismiss = onDismiss,
+            )
+        }
+    }
+}
+
+private fun nextThemeMode(current: String): String = when (current.lowercase()) {
+    "system" -> "dark"
+    "dark" -> "light"
+    else -> "system"
+}

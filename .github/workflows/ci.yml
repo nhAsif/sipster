@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux audio & build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config cmake
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+          components: clippy
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-core/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust-core/Cargo.lock') }}
+
+      - name: Test & clippy Rust core
+        working-directory: rust-core
+        run: |
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Install Android SDK 36 & NDK 27
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          SDKMGR="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager | head -n 1)"
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
+
+      - name: Build Rust native libraries
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/ndk/27.0.12077973"
+          bash scripts/build-rust.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Desktop tests & assemble Android APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:desktopTest :composeApp:assembleDebug :composeApp:assembleRelease --no-daemon
+
+      - name: Audit Android release APK size (< 15 MB)
+        run: |
+          APK="composeApp/build/outputs/apk/release/composeApp-release.apk"
+          SIZE=$(stat -c%s "$APK")
+          echo "Release APK size: $SIZE bytes"
+          test "$SIZE" -lt 15728640
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sipster-debug-apk
+          path: composeApp/build/outputs/apk/debug/composeApp-debug.apk
+          if-no-files-found: error

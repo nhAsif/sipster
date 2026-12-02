@@ -1,0 +1,777 @@
+package org.sipster.viewmodel
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.sipster.domain.AmarIpGateway
+import org.sipster.domain.AudioDeviceSnapshot
+import org.sipster.domain.BalanceInfo
+import org.sipster.domain.CallQualitySnapshot
+import org.sipster.domain.CallRates
+import org.sipster.domain.CallRecordingStatus
+import org.sipster.domain.ContactsMatcher
+import org.sipster.domain.ProviderStats
+import org.sipster.domain.RecentCallGroup
+import org.sipster.domain.RecentsGrouper
+import org.sipster.domain.SipCallPhase
+import org.sipster.domain.SipCallSnapshot
+import org.sipster.domain.SipGateway
+import org.sipster.domain.SipRegistrationSnapshot
+import org.sipster.storage.AppSettingsSnapshot
+import org.sipster.storage.CallDirection
+import org.sipster.storage.CallHistoryEntry
+import org.sipster.storage.ContactEntry
+import org.sipster.storage.ImportResult
+import org.sipster.storage.OutgoingStatsSummary
+import org.sipster.storage.RecordingEntry
+import org.sipster.storage.SavedAccount
+import org.sipster.storage.SipStorage
+import org.sipster.storage.currentEpochMs
+
+enum class MainTab {
+    RECENTS,
+    KEYPAD,
+    STATS,
+}
+
+enum class StatsRange(val label: String, val days: Int?) {
+    ALL("All time", null),
+    DAYS_30("30d", 30),
+    DAYS_7("7d", 7),
+}
+
+data class PerNumberStatUi(
+    val number: String,
+    val displayName: String,
+    val totalDurationSec: Long,
+    val callCount: Long,
+    val ratePerMin: Double,
+    val rateFormatted: String,
+    val estimatedCostBdt: Double,
+    val costFormatted: String,
+    val progressFraction: Float,
+) {
+    val label: String
+        get() = displayName.ifBlank { number }
+}
+
+data class StatsUiState(
+    val range: StatsRange = StatsRange.ALL,
+    val summary: OutgoingStatsSummary = OutgoingStatsSummary(),
+    val avgDurationSec: Long = 0L,
+    val estimatedCostBdt: Double = 0.0,
+    val estimatedCostFormatted: String = "\u09F30.00",
+    val perNumberStats: List<PerNumberStatUi> = emptyList(),
+    val recordings: List<RecordingEntry> = emptyList(),
+    val providerStats: ProviderStats? = null,
+    val isRefreshingProviderStats: Boolean = false,
+)
+
+data class CallUiState(
+    val snapshot: SipCallSnapshot = SipCallSnapshot(),
+    val quality: CallQualitySnapshot? = null,
+    val recording: CallRecordingStatus = CallRecordingStatus(),
+    val elapsedSec: Long = 0L,
+    val timerText: String = "00:00",
+    val rateLabel: String = "Free",
+    val isSpeakerOn: Boolean = false,
+    val isIncomingSilenced: Boolean = false,
+    val isInCallDialpadOpen: Boolean = false,
+    val isMinimized: Boolean = false,
+    val dtmfHistory: String = "",
+) {
+    val isInCall: Boolean
+        get() = snapshot.phase != SipCallPhase.IDLE
+
+    val isIncoming: Boolean
+        get() = snapshot.phase == SipCallPhase.INCOMING
+
+    val callerNumber: String
+        get() = SipStorage.cleanSipNumber(snapshot.remoteUri).ifBlank { snapshot.remoteUri }
+
+    val callerTitle: String
+        get() = snapshot.displayName.takeIf { it.isNotBlank() } ?: callerNumber.ifBlank { "Unknown" }
+}
+
+data class SipUiState(
+    val selectedTab: MainTab = MainTab.RECENTS,
+    val isSettingsOpen: Boolean = false,
+    val registration: SipRegistrationSnapshot = SipRegistrationSnapshot(),
+    val accounts: List<SavedAccount> = emptyList(),
+    val activeAccount: SavedAccount? = null,
+    val balanceInfo: BalanceInfo? = null,
+    val balanceCompactText: String = "",
+    val balanceFullText: String = "",
+    val recentGroups: List<RecentCallGroup> = emptyList(),
+    val contacts: List<ContactEntry> = emptyList(),
+    val dialedInput: String = "",
+    val isUriMode: Boolean = false,
+    val dialpadMatches: List<ContactEntry> = emptyList(),
+    val dialedRatePreview: String = "",
+    val stats: StatsUiState = StatsUiState(),
+    val settings: AppSettingsSnapshot = AppSettingsSnapshot(),
+    val audioDevices: List<AudioDeviceSnapshot> = emptyList(),
+    val call: CallUiState = CallUiState(),
+    val appVersion: String = "v1.0.0",
+    val statusMessage: String? = null,
+)
+
+/**
+ * Shared MVI/MVVM state holder driving both Mobile and Desktop Compose UI screens.
+ */
+class SipViewModel(
+    private val storage: SipStorage,
+    private val sipGateway: SipGateway,
+    private val amarIpGateway: AmarIpGateway,
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val appVersion: String = "v1.0.0",
+) {
+    private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
+
+    private val selectedTab = MutableStateFlow(MainTab.RECENTS)
+    private val isSettingsOpen = MutableStateFlow(false)
+    private val dialedInput = MutableStateFlow("")
+    private val isUriMode = MutableStateFlow(false)
+    private val statsRange = MutableStateFlow(StatsRange.ALL)
+    private val balanceInfo = MutableStateFlow<BalanceInfo?>(null)
+    private val providerStats = MutableStateFlow<ProviderStats?>(null)
+    private val isRefreshingProviderStats = MutableStateFlow(false)
+    private val callElapsedSec = MutableStateFlow(0L)
+    private val isSpeakerOn = MutableStateFlow(false)
+    private val isIncomingSilenced = MutableStateFlow(false)
+    private val isInCallDialpadOpen = MutableStateFlow(false)
+    private val isCallMinimized = MutableStateFlow(false)
+    private val dtmfHistory = MutableStateFlow("")
+    private val statusMessage = MutableStateFlow<String?>(null)
+
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val events: SharedFlow<String> = _events.asSharedFlow()
+
+    private var timerJob: Job? = null
+
+    private val navigationAndDialFlow = combine(
+        selectedTab,
+        isSettingsOpen,
+        dialedInput,
+        isUriMode,
+        statusMessage,
+    ) { tab, settingsOpen, dial, uriMode, status ->
+        NavigationDialSlice(tab, settingsOpen, dial, uriMode, status)
+    }
+
+    private val storageCoreFlow = combine(
+        storage.accountsFlow,
+        storage.activeAccountFlow,
+        storage.recentCallsFlow(200),
+        storage.contactsFlow,
+        storage.recordingsFlow(100),
+        storage.settingsFlow,
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        StorageSlice(
+            accounts = values[0] as List<SavedAccount>,
+            activeAccount = values[1] as SavedAccount?,
+            recentCalls = values[2] as List<CallHistoryEntry>,
+            contacts = values[3] as List<ContactEntry>,
+            recordings = values[4] as List<RecordingEntry>,
+            settings = values[5] as AppSettingsSnapshot,
+        )
+    }
+
+    private val providerFlow = combine(
+        balanceInfo,
+        providerStats,
+        isRefreshingProviderStats,
+        statsRange,
+    ) { bal, stats, refreshing, range ->
+        ProviderSlice(bal, stats, refreshing, range)
+    }
+
+    private val callUiFlow = combine(
+        sipGateway.callState,
+        sipGateway.qualityStats,
+        sipGateway.recordingStatus,
+        callElapsedSec,
+        isSpeakerOn,
+        isIncomingSilenced,
+        isInCallDialpadOpen,
+        isCallMinimized,
+        dtmfHistory,
+    ) { values ->
+        val snapshot = values[0] as SipCallSnapshot
+        val quality = values[1] as CallQualitySnapshot?
+        val recording = values[2] as CallRecordingStatus
+        val elapsed = values[3] as Long
+        val speaker = values[4] as Boolean
+        val silenced = values[5] as Boolean
+        val dialpadOpen = values[6] as Boolean
+        val minimized = values[7] as Boolean
+        val dtmf = values[8] as String
+        val cleanNum = SipStorage.cleanSipNumber(snapshot.remoteUri)
+        val rateLabel = when {
+            snapshot.isHeld || snapshot.phase == SipCallPhase.HOLD -> "On hold"
+            snapshot.phase == SipCallPhase.DIALING -> "Calling…"
+            snapshot.phase == SipCallPhase.RINGING -> "Ringing…"
+            snapshot.phase == SipCallPhase.INCOMING -> "Ringing…"
+            else -> CallRates.formatRate(CallRates.ratePerMin(cleanNum))
+        }
+        CallUiState(
+            snapshot = snapshot,
+            quality = quality,
+            recording = recording,
+            elapsedSec = elapsed,
+            timerText = CallRates.formatCallTimer(elapsed),
+            rateLabel = rateLabel,
+            isSpeakerOn = speaker,
+            isIncomingSilenced = silenced,
+            isInCallDialpadOpen = dialpadOpen,
+            isMinimized = minimized,
+            dtmfHistory = dtmf,
+        )
+    }
+
+    val uiState: StateFlow<SipUiState> = combine(
+        navigationAndDialFlow,
+        storageCoreFlow,
+        providerFlow,
+        sipGateway.registrationState,
+        sipGateway.audioDevices,
+        callUiFlow,
+    ) { values ->
+        val nav = values[0] as NavigationDialSlice
+        val store = values[1] as StorageSlice
+        val prov = values[2] as ProviderSlice
+        val reg = values[3] as SipRegistrationSnapshot
+        @Suppress("UNCHECKED_CAST")
+        val devices = values[4] as List<AudioDeviceSnapshot>
+        val callUi = values[5] as CallUiState
+
+        val recentGroups = RecentsGrouper.group(store.recentCalls, limit = 60)
+        val matches = if (nav.uriMode) {
+            ContactsMatcher.filter(store.contacts, nav.dialedInput).take(5)
+        } else {
+            ContactsMatcher.matchDialpad(store.contacts, nav.dialedInput, limit = 3)
+        }
+        val ratePreview = if (!nav.uriMode && nav.dialedInput.isNotBlank()) {
+            CallRates.formatRate(CallRates.ratePerMin(nav.dialedInput))
+        } else {
+            ""
+        }
+
+        val statsUi = buildStatsUi(
+            range = prov.range,
+            recentCalls = store.recentCalls,
+            recordings = store.recordings,
+            providerStats = prov.stats,
+            isRefreshing = prov.refreshing,
+        )
+
+        val effectiveBalance = prov.stats?.balance ?: prov.balance
+        val compactBal = effectiveBalance?.let { amarIpGateway.formatCompactBalance(it) }.orEmpty()
+        val fullBal = effectiveBalance?.let { amarIpGateway.formatBalance(it) }.orEmpty()
+
+        SipUiState(
+            selectedTab = nav.tab,
+            isSettingsOpen = nav.settingsOpen,
+            registration = reg,
+            accounts = store.accounts,
+            activeAccount = store.activeAccount,
+            balanceInfo = effectiveBalance,
+            balanceCompactText = compactBal,
+            balanceFullText = fullBal,
+            recentGroups = recentGroups,
+            contacts = store.contacts,
+            dialedInput = nav.dialedInput,
+            isUriMode = nav.uriMode,
+            dialpadMatches = matches,
+            dialedRatePreview = ratePreview,
+            stats = statsUi,
+            settings = store.settings,
+            audioDevices = devices,
+            call = callUi,
+            appVersion = appVersion,
+            statusMessage = nav.statusMessage,
+        )
+    }.stateIn(
+        scope = scope,
+        started = SharingStarted.Eagerly,
+        initialValue = SipUiState(
+            accounts = storage.listAccounts(),
+            activeAccount = storage.getActiveAccount(),
+            settings = storage.getSettings(),
+            appVersion = appVersion,
+        ),
+    )
+
+    init {
+        sipGateway.errors
+            .onEach { _events.tryEmit(it) }
+            .launchIn(scope)
+
+        storage.activeAccountFlow
+            .distinctUntilChanged()
+            .onEach { account ->
+                if (account != null && isProviderSupported(account)) {
+                    balanceInfo.value = amarIpGateway.loadCachedBalance(account.username)
+                    providerStats.value = amarIpGateway.loadCachedStats(account.username)
+                    refreshProviderStats(account)
+                } else {
+                    balanceInfo.value = null
+                    providerStats.value = null
+                }
+            }
+            .launchIn(scope)
+
+        sipGateway.callState
+            .onEach { call ->
+                if (call.phase == SipCallPhase.IDLE) {
+                    stopCallTimer()
+                    callElapsedSec.value = 0L
+                    isIncomingSilenced.value = false
+                    isInCallDialpadOpen.value = false
+                    isCallMinimized.value = false
+                    dtmfHistory.value = ""
+                }
+            }
+            .launchIn(scope)
+
+        sipGateway.callConnectedAtMs
+            .onEach { connectedAt ->
+                if (connectedAt == null) {
+                    stopCallTimer()
+                    callElapsedSec.value = 0L
+                } else {
+                    startCallTimer(connectedAt)
+                }
+            }
+            .launchIn(scope)
+    }
+
+    fun initialize() {
+        sipGateway.initialize()
+        if (storage.getActiveAccount() != null) {
+            sipGateway.registerActiveAccount()
+        }
+    }
+
+    // --- Navigation ---
+
+    fun selectTab(tab: MainTab) {
+        selectedTab.value = tab
+        isSettingsOpen.value = false
+        if (tab == MainTab.STATS) {
+            refreshProviderStats()
+        }
+    }
+
+    fun openSettings() {
+        isSettingsOpen.value = true
+    }
+
+    fun closeSettings() {
+        isSettingsOpen.value = false
+    }
+
+    fun minimizeCallScreen() {
+        isCallMinimized.value = true
+    }
+
+    fun restoreCallScreen() {
+        isCallMinimized.value = false
+    }
+
+    fun clearStatusMessage() {
+        statusMessage.value = null
+    }
+
+    // --- Keypad & Calling ---
+
+    fun appendDialChar(ch: Char) {
+        dialedInput.value += ch
+    }
+
+    fun setDialedInput(value: String) {
+        dialedInput.value = value
+    }
+
+    fun backspaceDial() {
+        val current = dialedInput.value
+        if (current.isNotEmpty()) {
+            dialedInput.value = current.dropLast(1)
+        }
+    }
+
+    fun clearDial() {
+        dialedInput.value = ""
+    }
+
+    fun toggleUriMode() {
+        isUriMode.value = !isUriMode.value
+    }
+
+    fun placeCall(target: String = dialedInput.value, pendingDisplayName: String = "") {
+        val trimmed = target.trim()
+        if (trimmed.isEmpty()) {
+            _events.tryEmit("Enter a number or SIP URI")
+            return
+        }
+        val resolvedName = pendingDisplayName.ifBlank {
+            storage.resolveContactName(trimmed)
+        }
+        isCallMinimized.value = false
+        sipGateway.placeCall(trimmed, resolvedName)
+    }
+
+    fun answerCall() {
+        isCallMinimized.value = false
+        sipGateway.answerCall()
+    }
+
+    fun declineCall() {
+        sipGateway.hangupCall()
+    }
+
+    fun hangupCall() {
+        sipGateway.hangupCall()
+    }
+
+    fun toggleMute() {
+        val next = !uiState.value.call.snapshot.isMuted
+        sipGateway.setMuted(next)
+    }
+
+    fun toggleHold() {
+        val next = !uiState.value.call.snapshot.isHeld
+        sipGateway.setHold(next)
+    }
+
+    fun toggleRecord() {
+        val recording = uiState.value.call.recording.isRecording || uiState.value.call.snapshot.isRecording
+        if (recording) {
+            sipGateway.stopRecording()
+        } else {
+            sipGateway.startRecording()
+        }
+    }
+
+    fun toggleSpeaker() {
+        isSpeakerOn.value = !isSpeakerOn.value
+    }
+
+    fun setSpeakerOn(enabled: Boolean) {
+        isSpeakerOn.value = enabled
+    }
+
+    fun toggleSilenceIncoming() {
+        isIncomingSilenced.value = !isIncomingSilenced.value
+    }
+
+    fun toggleInCallDialpad() {
+        isInCallDialpadOpen.value = !isInCallDialpadOpen.value
+    }
+
+    fun sendDtmf(digit: String) {
+        if (digit.isEmpty()) return
+        dtmfHistory.value += digit
+        sipGateway.sendDtmf(digit)
+    }
+
+    fun transferCall(target: String) {
+        val trimmed = target.trim()
+        if (trimmed.isEmpty()) return
+        sipGateway.transferCall(trimmed)
+    }
+
+    // --- Stats & Provider Sync ---
+
+    fun selectStatsRange(range: StatsRange) {
+        statsRange.value = range
+    }
+
+    fun refreshProviderStats(accountOverride: SavedAccount? = null) {
+        val account = accountOverride ?: storage.getActiveAccount() ?: return
+        if (!isProviderSupported(account)) return
+        if (isRefreshingProviderStats.value) return
+
+        scope.launch {
+            isRefreshingProviderStats.value = true
+            try {
+                val serverUrl = storage.getSettings().amarIpServerUrl
+                val stats = amarIpGateway.fetchProviderStats(account, serverUrl)
+                if (stats != null) {
+                    providerStats.value = stats
+                    balanceInfo.value = stats.balance
+                } else {
+                    val bal = amarIpGateway.fetchBalance(account, serverUrl)
+                    if (bal != null) balanceInfo.value = bal
+                }
+            } finally {
+                isRefreshingProviderStats.value = false
+            }
+        }
+    }
+
+    fun deleteRecording(recordingId: Long) {
+        storage.deleteRecording(recordingId)
+    }
+
+    fun clearCallHistory() {
+        storage.clearCallHistory()
+    }
+
+    // --- Accounts & Settings ---
+
+    fun saveAccount(account: SavedAccount, activate: Boolean = true): SavedAccount {
+        val saved = storage.saveAccount(account, activate = activate)
+        if (activate) {
+            sipGateway.registerAccount(saved)
+        }
+        return saved
+    }
+
+    fun selectAccount(accountId: String) {
+        val selected = storage.selectAccount(accountId) ?: return
+        sipGateway.registerAccount(selected)
+    }
+
+    fun deleteAccount(accountId: String) {
+        val next = storage.deleteAccount(accountId)
+        if (next != null) {
+            sipGateway.registerAccount(next)
+        } else {
+            sipGateway.unregister()
+        }
+    }
+
+    fun reRegister() {
+        sipGateway.registerActiveAccount()
+    }
+
+    fun onNetworkChanged() {
+        sipGateway.onNetworkChanged()
+    }
+
+    fun setCodecPreference(codec: String) {
+        storage.setCodecPreference(codec)
+        sipGateway.registerActiveAccount()
+    }
+
+    fun setAudioEffectsEnabled(enabled: Boolean) {
+        storage.setAudioEffectsEnabled(enabled)
+        sipGateway.registerActiveAccount()
+    }
+
+    fun setAutoRecordEnabled(enabled: Boolean) {
+        storage.setAutoRecordEnabled(enabled)
+    }
+
+    fun setIncomingCallsEnabled(enabled: Boolean) {
+        storage.setIncomingCallsEnabled(enabled)
+    }
+
+    fun setStatusNotificationsEnabled(enabled: Boolean) {
+        storage.setStatusNotificationsEnabled(enabled)
+    }
+
+    fun setAutoUpdateEnabled(enabled: Boolean) {
+        storage.setAutoUpdateEnabled(enabled)
+    }
+
+    fun setDarkThemeMode(mode: String) {
+        storage.setDarkThemeMode(mode)
+    }
+
+    fun setAudioDevices(inputId: String?, outputId: String?) {
+        sipGateway.setAudioDevices(inputId, outputId)
+    }
+
+    fun refreshAudioDevices() {
+        sipGateway.refreshAudioDevices()
+    }
+
+    fun exportBackupJson(): String {
+        val json = storage.exportBackupJson()
+        statusMessage.value = "SIP configuration exported"
+        return json
+    }
+
+    fun importBackupJson(rawJson: String): Result<ImportResult> {
+        val result = runCatching { storage.importBackupJson(rawJson) }
+        result.onSuccess { imported ->
+            statusMessage.value = "Imported ${imported.importedAccounts} account(s)"
+            if (imported.activeAccountId != null) {
+                sipGateway.registerActiveAccount()
+            }
+        }.onFailure { err ->
+            _events.tryEmit(err.message ?: "Failed to import backup")
+        }
+        return result
+    }
+
+    fun close() {
+        stopCallTimer()
+        scope.cancel()
+    }
+
+    // --- Internal Helpers ---
+
+    private fun isProviderSupported(account: SavedAccount): Boolean {
+        val settings = storage.getSettings()
+        if (!settings.amarIpEnabled) return false
+        return amarIpGateway.isSupportedAccount(account) || settings.amarIpServerUrl.isNotBlank()
+    }
+
+    private fun startCallTimer(connectedAtMs: Long) {
+        timerJob?.cancel()
+        timerJob = scope.launch {
+            while (isActive) {
+                val now = currentEpochMs()
+                callElapsedSec.value = ((now - connectedAtMs) / 1000L).coerceAtLeast(0L)
+                delay(1_000L)
+            }
+        }
+    }
+
+    private fun stopCallTimer() {
+        timerJob?.cancel()
+        timerJob = null
+    }
+
+    private fun buildStatsUi(
+        range: StatsRange,
+        recentCalls: List<CallHistoryEntry>,
+        recordings: List<RecordingEntry>,
+        providerStats: ProviderStats?,
+        isRefreshing: Boolean,
+    ): StatsUiState {
+        val now = currentEpochMs()
+        val sinceMs = range.days?.let { days ->
+            (now - days.toLong() * 24L * 60L * 60L * 1000L).coerceAtLeast(0L)
+        } ?: 0L
+
+        val outgoing = recentCalls.filter {
+            it.direction == CallDirection.OUTGOING &&
+                it.startedAt >= sinceMs &&
+                it.accountId != "android_call_log"
+        }
+        val totalDuration = outgoing.sumOf { it.durationSec.coerceAtLeast(0L) }
+        val totalCalls = outgoing.size.toLong()
+        val answeredCalls = outgoing.count { it.durationSec > 0L }.toLong()
+        val recordedCalls = outgoing.count { !it.recordingPath.isNullOrBlank() }.toLong()
+        val avgDuration = if (answeredCalls > 0L) totalDuration / answeredCalls else 0L
+
+        val grouped = outgoing.groupBy { it.number }
+        val rawStats = grouped.entries.map { (number, calls) ->
+            val duration = calls.sumOf { it.durationSec.coerceAtLeast(0L) }
+            val resolvedName = calls.firstOrNull {
+                it.displayName.isNotBlank() && it.displayName != it.number
+            }?.displayName.orEmpty()
+            val rate = CallRates.ratePerMin(number)
+            val cost = CallRates.costFor(duration, rate)
+            RawPerNumber(
+                number = number,
+                displayName = resolvedName,
+                totalDurationSec = duration,
+                callCount = calls.size.toLong(),
+                lastAt = calls.maxOfOrNull { it.startedAt } ?: 0L,
+                ratePerMin = rate,
+                cost = cost,
+            )
+        }.sortedWith(
+            compareByDescending<RawPerNumber> { it.totalDurationSec }
+                .thenByDescending { it.callCount }
+                .thenByDescending { it.lastAt },
+        )
+
+        val maxDuration = rawStats.maxOfOrNull { it.totalDurationSec }?.coerceAtLeast(1L) ?: 1L
+        val perNumberUi = rawStats.map { item ->
+            val fraction = if (item.totalDurationSec > 0L) {
+                (item.totalDurationSec.toFloat() / maxDuration.toFloat()).coerceIn(0.08f, 1f)
+            } else {
+                0.08f
+            }
+            PerNumberStatUi(
+                number = item.number,
+                displayName = item.displayName,
+                totalDurationSec = item.totalDurationSec,
+                callCount = item.callCount,
+                ratePerMin = item.ratePerMin,
+                rateFormatted = CallRates.formatRate(item.ratePerMin),
+                estimatedCostBdt = item.cost,
+                costFormatted = if (item.ratePerMin <= 0.0) "Free" else CallRates.formatCost(item.cost),
+                progressFraction = fraction,
+            )
+        }
+
+        val totalCost = rawStats.sumOf { it.cost }
+        val summary = OutgoingStatsSummary(
+            totalDurationSec = totalDuration,
+            totalCalls = totalCalls,
+            recordedCalls = recordedCalls,
+            answeredCalls = answeredCalls,
+        )
+
+        return StatsUiState(
+            range = range,
+            summary = summary,
+            avgDurationSec = avgDuration,
+            estimatedCostBdt = totalCost,
+            estimatedCostFormatted = CallRates.formatCost(totalCost),
+            perNumberStats = perNumberUi,
+            recordings = recordings,
+            providerStats = providerStats,
+            isRefreshingProviderStats = isRefreshing,
+        )
+    }
+
+    private data class NavigationDialSlice(
+        val tab: MainTab,
+        val settingsOpen: Boolean,
+        val dialedInput: String,
+        val uriMode: Boolean,
+        val statusMessage: String?,
+    )
+
+    private data class StorageSlice(
+        val accounts: List<SavedAccount>,
+        val activeAccount: SavedAccount?,
+        val recentCalls: List<CallHistoryEntry>,
+        val contacts: List<ContactEntry>,
+        val recordings: List<RecordingEntry>,
+        val settings: AppSettingsSnapshot,
+    )
+
+    private data class ProviderSlice(
+        val balance: BalanceInfo?,
+        val stats: ProviderStats?,
+        val refreshing: Boolean,
+        val range: StatsRange,
+    )
+
+    private data class RawPerNumber(
+        val number: String,
+        val displayName: String,
+        val totalDurationSec: Long,
+        val callCount: Long,
+        val lastAt: Long,
+        val ratePerMin: Double,
+        val cost: Double,
+    )
+}

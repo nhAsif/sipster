@@ -1,0 +1,183 @@
+package org.sipster
+
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.russhwolf.settings.Settings
+import org.sipster.db.DatabaseDriverFactory
+import org.sipster.db.SipsterDatabase
+import org.sipster.domain.AmarIpClient
+import org.sipster.domain.SipCallPhase
+import org.sipster.platform.DesktopTray
+import org.sipster.platform.NativeLibraryLoader
+import org.sipster.sip.SipRepository
+import org.sipster.storage.SipStorage
+import org.sipster.ui.SipsterApp
+import org.sipster.viewmodel.SipViewModel
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.Dimension
+import java.awt.RenderingHints
+import java.awt.geom.RoundRectangle2D
+import java.awt.image.BufferedImage
+import java.io.File
+
+fun main() {
+    NativeLibraryLoader.load()
+
+    val driver = DatabaseDriverFactory().createDriver()
+    val database = SipsterDatabase(driver)
+    val settings = Settings()
+    val storage = SipStorage(database = database, settings = settings)
+    val amarIpClient = AmarIpClient(settings = settings)
+    val sipRepository = SipRepository(
+        storage = storage,
+        recordingsDirProvider = { desktopRecordingsDir() },
+    )
+    val viewModel = SipViewModel(
+        storage = storage,
+        sipGateway = sipRepository.asGateway(),
+        amarIpGateway = amarIpClient,
+        appVersion = "v1.0.0",
+    )
+    viewModel.initialize()
+
+    application(exitProcessOnExit = true) {
+        var isWindowVisible by remember { mutableStateOf(true) }
+        var bringToFrontTrigger by remember { mutableStateOf(0) }
+        val windowState = rememberWindowState(width = 1120.dp, height = 760.dp)
+        val uiState by viewModel.uiState.collectAsState()
+
+        val shutdownAndExit = remember {
+            {
+                runCatching { viewModel.close() }
+                runCatching { sipRepository.close() }
+                runCatching { driver.close() }
+                exitApplication()
+            }
+        }
+
+        val tray = remember {
+            DesktopTray(
+                onShowWindow = {
+                    isWindowVisible = true
+                    windowState.isMinimized = false
+                    bringToFrontTrigger++
+                },
+                onReRegister = { viewModel.reRegister() },
+                onHangup = { viewModel.hangupCall() },
+                onQuit = { shutdownAndExit() },
+            ).also { it.install() }
+        }
+
+        DisposableEffect(Unit) {
+            onDispose {
+                tray.close()
+                runCatching { viewModel.close() }
+                runCatching { sipRepository.close() }
+                runCatching { driver.close() }
+            }
+        }
+
+        LaunchedEffect(uiState.registration, uiState.call.snapshot) {
+            tray.updateState(uiState.registration, uiState.call.snapshot)
+        }
+
+        var previousPhase by remember { mutableStateOf(SipCallPhase.IDLE) }
+        LaunchedEffect(uiState.call.snapshot.phase) {
+            val currentPhase = uiState.call.snapshot.phase
+            if (currentPhase == SipCallPhase.INCOMING && previousPhase != SipCallPhase.INCOMING) {
+                tray.notifyIncomingCall(uiState.call.callerTitle, uiState.call.callerNumber)
+                isWindowVisible = true
+                windowState.isMinimized = false
+                bringToFrontTrigger++
+            }
+            previousPhase = currentPhase
+        }
+
+        val windowIcon = remember { BitmapPainter(renderAppIcon().toComposeImageBitmap()) }
+
+        Window(
+            onCloseRequest = {
+                if (tray.isInstalled) {
+                    isWindowVisible = false
+                } else {
+                    tray.close()
+                    shutdownAndExit()
+                }
+            },
+            visible = isWindowVisible,
+            state = windowState,
+            title = "SIPster",
+            icon = windowIcon,
+        ) {
+            LaunchedEffect(Unit) {
+                window.minimumSize = Dimension(420, 640)
+            }
+
+            LaunchedEffect(bringToFrontTrigger) {
+                if (bringToFrontTrigger > 0) {
+                    window.isVisible = true
+                    window.toFront()
+                    window.requestFocus()
+                }
+            }
+
+            SipsterApp(
+                viewModel = viewModel,
+                onCheckAppUpdate = {
+                    viewModel.refreshAudioDevices()
+                },
+            )
+        }
+    }
+}
+
+private fun desktopRecordingsDir(): File {
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    val base = when {
+        os.contains("win") -> {
+            val appData = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
+                ?: System.getenv("APPDATA")?.takeIf { it.isNotBlank() }
+            if (appData != null) File(appData, "SIPster")
+            else File(System.getProperty("user.home"), ".sipster")
+        }
+        os.contains("mac") -> File(System.getProperty("user.home"), "Library/Application Support/SIPster")
+        else -> {
+            val xdgData = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
+            if (xdgData != null) File(xdgData, "sipster")
+            else File(System.getProperty("user.home"), ".local/share/sipster")
+        }
+    }
+    return File(base, "recordings")
+}
+
+private fun renderAppIcon(): BufferedImage {
+    val size = 64
+    val image = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+    val g = image.createGraphics()
+    try {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.color = Color(0x16, 0x19, 0x23)
+        g.fill(RoundRectangle2D.Float(2f, 2f, size - 4f, size - 4f, 18f, 18f))
+
+        g.color = Color(0x4F, 0x9E, 0xFF)
+        g.stroke = BasicStroke(4.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g.drawArc(16, 16, 32, 32, 135, 180)
+        g.fillOval(16, 34, 9, 9)
+        g.fillOval(27, 14, 9, 9)
+    } finally {
+        g.dispose()
+    }
+    return image
+}
