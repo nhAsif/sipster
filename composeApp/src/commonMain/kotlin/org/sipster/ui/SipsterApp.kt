@@ -283,7 +283,6 @@ private fun MobileScaffold(
                                 MainTab.STATS -> StatsScreen(
                                     stats = state.stats,
                                     isDesktop = false,
-                                    onSelectRange = viewModel::selectStatsRange,
                                     onRefreshProvider = { viewModel.refreshProviderStats() },
                                     onDeleteRecording = viewModel::deleteRecording,
                                 )
@@ -446,7 +445,6 @@ private fun DesktopScaffold(
                             StatsScreen(
                                 stats = state.stats,
                                 isDesktop = true,
-                                onSelectRange = viewModel::selectStatsRange,
                                 onRefreshProvider = { viewModel.refreshProviderStats() },
                                 onDeleteRecording = viewModel::deleteRecording,
                             )

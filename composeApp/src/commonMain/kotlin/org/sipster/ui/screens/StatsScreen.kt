@@ -1,7 +1,6 @@
 package org.sipster.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.AmarIpJsonParser
@@ -42,7 +40,6 @@ import org.sipster.ui.components.MonogramAvatar
 import org.sipster.ui.components.SectionOverline
 import org.sipster.ui.icons.SipIcons
 import org.sipster.viewmodel.PerNumberStatUi
-import org.sipster.viewmodel.StatsRange
 import org.sipster.viewmodel.StatsUiState
 
 /**
@@ -53,7 +50,6 @@ import org.sipster.viewmodel.StatsUiState
 fun StatsScreen(
     stats: StatsUiState,
     isDesktop: Boolean,
-    onSelectRange: (StatsRange) -> Unit,
     onRefreshProvider: () -> Unit,
     onDeleteRecording: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -61,7 +57,6 @@ fun StatsScreen(
     if (isDesktop) {
         DesktopStatsContent(
             stats = stats,
-            onSelectRange = onSelectRange,
             onRefreshProvider = onRefreshProvider,
             onDeleteRecording = onDeleteRecording,
             modifier = modifier,
@@ -69,7 +64,6 @@ fun StatsScreen(
     } else {
         MobileStatsContent(
             stats = stats,
-            onSelectRange = onSelectRange,
             onRefreshProvider = onRefreshProvider,
             onDeleteRecording = onDeleteRecording,
             modifier = modifier,
@@ -80,7 +74,6 @@ fun StatsScreen(
 @Composable
 private fun MobileStatsContent(
     stats: StatsUiState,
-    onSelectRange: (StatsRange) -> Unit,
     onRefreshProvider: () -> Unit,
     onDeleteRecording: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -95,11 +88,9 @@ private fun MobileStatsContent(
         ),
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
     ) {
-        item(key = "stats_range_filter") {
-            StatsRangeFilterRow(
-                selected = stats.range,
+        item(key = "stats_sync_row") {
+            StatsSyncRow(
                 isRefreshing = stats.isRefreshingProviderStats,
-                onSelectRange = onSelectRange,
                 onRefreshProvider = onRefreshProvider,
             )
         }
@@ -134,7 +125,6 @@ private fun MobileStatsContent(
 @Composable
 private fun DesktopStatsContent(
     stats: StatsUiState,
-    onSelectRange: (StatsRange) -> Unit,
     onRefreshProvider: () -> Unit,
     onDeleteRecording: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -151,10 +141,8 @@ private fun DesktopStatsContent(
                 .padding(SipSpacing.GutterXl),
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
         ) {
-            StatsRangeFilterRow(
-                selected = stats.range,
+            StatsSyncRow(
                 isRefreshing = stats.isRefreshingProviderStats,
-                onSelectRange = onSelectRange,
                 onRefreshProvider = onRefreshProvider,
             )
 
@@ -231,53 +219,15 @@ private fun DesktopStatsContent(
 }
 
 @Composable
-private fun StatsRangeFilterRow(
-    selected: StatsRange,
+private fun StatsSyncRow(
     isRefreshing: Boolean,
-    onSelectRange: (StatsRange) -> Unit,
     onRefreshProvider: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .clip(SipShapeTokens.Full)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(SipSpacing.GutterXs),
-            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
-        ) {
-            for (range in StatsRange.entries) {
-                val active = range == selected
-                Box(
-                    modifier = Modifier
-                        .clip(SipShapeTokens.Full)
-                        .background(
-                            if (active) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
-                        )
-                        .clickable(role = Role.Tab) { onSelectRange(range) }
-                        .padding(horizontal = SipSpacing.GutterMd, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = range.label,
-                        style = SipTypeTokens.LabelSmall,
-                        color = if (active) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-            }
-        }
-
         TextButton(
             onClick = onRefreshProvider,
             enabled = !isRefreshing,

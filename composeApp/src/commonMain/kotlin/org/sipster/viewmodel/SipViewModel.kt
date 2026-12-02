@@ -51,12 +51,6 @@ enum class MainTab {
     STATS,
 }
 
-enum class StatsRange(val label: String, val days: Int?) {
-    ALL("All time", null),
-    DAYS_30("30d", 30),
-    DAYS_7("7d", 7),
-}
-
 data class PerNumberStatUi(
     val number: String,
     val displayName: String,
@@ -73,7 +67,6 @@ data class PerNumberStatUi(
 }
 
 data class StatsUiState(
-    val range: StatsRange = StatsRange.ALL,
     val summary: OutgoingStatsSummary = OutgoingStatsSummary(),
     val avgDurationSec: Long = 0L,
     val estimatedCostBdt: Double = 0.0,
@@ -149,7 +142,6 @@ class SipViewModel(
     private val isSettingsOpen = MutableStateFlow(false)
     private val dialedInput = MutableStateFlow("")
     private val isUriMode = MutableStateFlow(false)
-    private val statsRange = MutableStateFlow(StatsRange.ALL)
     private val balanceInfo = MutableStateFlow<BalanceInfo?>(null)
     private val providerStats = MutableStateFlow<ProviderStats?>(null)
     private val isRefreshingProviderStats = MutableStateFlow(false)
@@ -200,9 +192,8 @@ class SipViewModel(
         balanceInfo,
         providerStats,
         isRefreshingProviderStats,
-        statsRange,
-    ) { bal, stats, refreshing, range ->
-        ProviderSlice(bal, stats, refreshing, range)
+    ) { bal, stats, refreshing ->
+        ProviderSlice(bal, stats, refreshing)
     }
 
     private val callUiFlow = combine(
@@ -277,7 +268,6 @@ class SipViewModel(
         }
 
         val statsUi = buildStatsUi(
-            range = prov.range,
             recentCalls = store.recentCalls,
             recordings = store.recordings,
             providerStats = prov.stats,
@@ -510,10 +500,6 @@ class SipViewModel(
 
     // --- Stats & Provider Sync ---
 
-    fun selectStatsRange(range: StatsRange) {
-        statsRange.value = range
-    }
-
     fun refreshProviderStats(accountOverride: SavedAccount? = null) {
         val account = accountOverride ?: storage.getActiveAccount() ?: return
         if (!isProviderSupported(account)) return
@@ -692,20 +678,13 @@ class SipViewModel(
     }
 
     private fun buildStatsUi(
-        range: StatsRange,
         recentCalls: List<CallHistoryEntry>,
         recordings: List<RecordingEntry>,
         providerStats: ProviderStats?,
         isRefreshing: Boolean,
     ): StatsUiState {
-        val now = currentEpochMs()
-        val sinceMs = range.days?.let { days ->
-            (now - days.toLong() * 24L * 60L * 60L * 1000L).coerceAtLeast(0L)
-        } ?: 0L
-
         val outgoing = recentCalls.filter {
             it.direction == CallDirection.OUTGOING &&
-                it.startedAt >= sinceMs &&
                 it.accountId != "android_call_log"
         }
         val totalDuration = outgoing.sumOf { it.durationSec.coerceAtLeast(0L) }
@@ -766,7 +745,6 @@ class SipViewModel(
         )
 
         return StatsUiState(
-            range = range,
             summary = summary,
             avgDurationSec = avgDuration,
             estimatedCostBdt = totalCost,
@@ -799,7 +777,6 @@ class SipViewModel(
         val balance: BalanceInfo?,
         val stats: ProviderStats?,
         val refreshing: Boolean,
-        val range: StatsRange,
     )
 
     private data class RawPerNumber(
