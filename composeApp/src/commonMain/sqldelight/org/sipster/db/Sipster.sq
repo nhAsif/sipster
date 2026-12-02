@@ -1,0 +1,188 @@
+-- SIPster SQLDelight schema: SipAccount, CallHistory, Contact, CallRecording
+
+CREATE TABLE SipAccount (
+    id TEXT NOT NULL PRIMARY KEY,
+    label TEXT NOT NULL DEFAULT '',
+    username TEXT NOT NULL,
+    password TEXT NOT NULL DEFAULT '',
+    server TEXT NOT NULL,
+    port INTEGER NOT NULL DEFAULT 5060,
+    transport TEXT NOT NULL DEFAULT 'udp',
+    display_name TEXT NOT NULL DEFAULT '',
+    codec_preference TEXT NOT NULL DEFAULT 'auto',
+    stun_server TEXT NOT NULL DEFAULT '',
+    echo_cancellation INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE CallHistory (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    number TEXT NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    direction INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    duration_sec INTEGER NOT NULL DEFAULT 0,
+    recording_path TEXT,
+    account_id TEXT
+);
+
+CREATE INDEX idx_call_history_started ON CallHistory(started_at DESC);
+CREATE INDEX idx_call_history_number ON CallHistory(number);
+
+CREATE TABLE Contact (
+    id TEXT NOT NULL PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    number TEXT NOT NULL,
+    t9_digits TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'local',
+    updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_contact_number ON Contact(number);
+
+CREATE TABLE CallRecording (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    call_history_id INTEGER,
+    number TEXT NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    direction INTEGER NOT NULL DEFAULT 0,
+    started_at INTEGER NOT NULL,
+    duration_sec INTEGER NOT NULL DEFAULT 0,
+    file_path TEXT NOT NULL UNIQUE,
+    size_bytes INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_call_recording_started ON CallRecording(started_at DESC);
+
+-- SipAccount queries
+
+selectAllAccounts:
+SELECT * FROM SipAccount ORDER BY created_at ASC, id ASC;
+
+selectAccountById:
+SELECT * FROM SipAccount WHERE id = ?;
+
+upsertAccount:
+INSERT OR REPLACE INTO SipAccount(
+    id,
+    label,
+    username,
+    password,
+    server,
+    port,
+    transport,
+    display_name,
+    codec_preference,
+    stun_server,
+    echo_cancellation,
+    created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteAccountById:
+DELETE FROM SipAccount WHERE id = ?;
+
+deleteAllAccounts:
+DELETE FROM SipAccount;
+
+-- CallHistory queries
+
+insertCall:
+INSERT INTO CallHistory(
+    number,
+    display_name,
+    direction,
+    started_at,
+    duration_sec,
+    recording_path,
+    account_id
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+lastInsertedCallId:
+SELECT last_insert_rowid();
+
+selectRecentCalls:
+SELECT * FROM CallHistory ORDER BY started_at DESC LIMIT ?;
+
+selectOutgoingSummary:
+SELECT
+    COALESCE(SUM(duration_sec), 0) AS total_duration_sec,
+    COUNT(*) AS total_calls,
+    COALESCE(SUM(CASE WHEN recording_path IS NOT NULL AND recording_path != '' THEN 1 ELSE 0 END), 0) AS recorded_calls,
+    COALESCE(SUM(CASE WHEN duration_sec > 0 THEN 1 ELSE 0 END), 0) AS answered_calls
+FROM CallHistory
+WHERE direction = 0 AND started_at >= ?;
+
+selectPerNumberOutgoingStats:
+SELECT
+    number,
+    MAX(CASE WHEN display_name != '' AND display_name != number THEN display_name ELSE '' END) AS resolved_name,
+    COALESCE(SUM(duration_sec), 0) AS total_sec,
+    COUNT(*) AS call_count,
+    MAX(started_at) AS last_at,
+    COALESCE(SUM(CASE WHEN recording_path IS NOT NULL AND recording_path != '' THEN 1 ELSE 0 END), 0) AS rec_count
+FROM CallHistory
+WHERE direction = 0 AND started_at >= ?
+GROUP BY number
+ORDER BY total_sec DESC, last_at DESC
+LIMIT ?;
+
+clearCallHistoryRecordingPath:
+UPDATE CallHistory SET recording_path = NULL WHERE recording_path = ?;
+
+deleteCallById:
+DELETE FROM CallHistory WHERE id = ?;
+
+clearCallHistory:
+DELETE FROM CallHistory;
+
+-- Contact queries
+
+selectAllContacts:
+SELECT * FROM Contact ORDER BY display_name COLLATE NOCASE ASC, number ASC;
+
+searchContacts:
+SELECT * FROM Contact
+WHERE display_name LIKE '%' || :query || '%'
+   OR number LIKE '%' || :query || '%'
+   OR t9_digits LIKE '%' || :query || '%'
+ORDER BY display_name COLLATE NOCASE ASC
+LIMIT :limit;
+
+selectContactByNumber:
+SELECT * FROM Contact WHERE number = ? LIMIT 1;
+
+upsertContact:
+INSERT OR REPLACE INTO Contact(id, display_name, number, t9_digits, source, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+deleteContactById:
+DELETE FROM Contact WHERE id = ?;
+
+deleteContactsBySource:
+DELETE FROM Contact WHERE source = ?;
+
+-- CallRecording queries
+
+insertOrReplaceRecording:
+INSERT OR REPLACE INTO CallRecording(
+    call_history_id,
+    number,
+    display_name,
+    direction,
+    started_at,
+    duration_sec,
+    file_path,
+    size_bytes
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+selectRecordings:
+SELECT * FROM CallRecording ORDER BY started_at DESC LIMIT ?;
+
+selectRecordingById:
+SELECT * FROM CallRecording WHERE id = ?;
+
+deleteRecordingById:
+DELETE FROM CallRecording WHERE id = ?;
+
+countRecordings:
+SELECT COUNT(*) FROM CallRecording;

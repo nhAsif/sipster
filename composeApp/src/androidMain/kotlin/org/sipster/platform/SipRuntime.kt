@@ -1,0 +1,261 @@
+package org.sipster.platform
+
+import android.content.Context
+import com.russhwolf.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import org.sipster.db.DatabaseDriverFactory
+import org.sipster.db.SipsterDatabase
+import org.sipster.domain.AmarIpClient
+import org.sipster.domain.SipCallPhase
+import org.sipster.sip.SipRepository
+import org.sipster.storage.SipStorage
+import org.sipster.viewmodel.SipViewModel
+import uniffi.sipster_core.CallPhase
+import java.io.File
+
+/**
+ * Process-wide Android runtime coordinating [SipRepository], [SipAudioEngine], [SipCallService],
+ * [SipConnectionService], [SipNetworkMonitor], and the shared [SipViewModel].
+ */
+class SipRuntime private constructor(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val settings: Settings = Settings()
+    private val database: SipsterDatabase = SipsterDatabase(DatabaseDriverFactory(appContext).createDriver())
+    val storage: SipStorage = SipStorage(database = database, settings = settings)
+    private val amarIpClient: AmarIpClient = AmarIpClient(settings = settings)
+
+    val repository: SipRepository = SipRepository(
+        storage = storage,
+        recordingsDirProvider = { File(appContext.filesDir, "recordings") },
+    )
+
+    val audioEngine: SipAudioEngine = SipAudioEngine(
+        context = appContext,
+        pushCapturePcm = { samples -> repository.pushCapturePcm(samples) },
+        popPlaybackPcm = { count -> repository.popPlaybackPcm(count) },
+    )
+
+    val viewModel: SipViewModel = SipViewModel(
+        storage = storage,
+        sipGateway = repository.asGateway(),
+        amarIpGateway = amarIpClient,
+        appVersion = "v1.0.0",
+    )
+
+    @Volatile
+    private var appInForeground: Boolean = false
+
+    @Volatile
+    private var previousPhase: SipCallPhase = SipCallPhase.IDLE
+
+    init {
+        SipConnectionService.registerPhoneAccount(appContext)
+
+        audioEngine.setOnRouteChangedListener {
+            viewModel.setSpeakerOn(audioEngine.isSpeakerOn())
+        }
+
+        storage.settingsFlow
+            .map { it.audioEffectsEnabled }
+            .distinctUntilChanged()
+            .onEach { enabled -> audioEngine.setAudioEffectsEnabled(enabled) }
+            .launchIn(scope)
+
+        storage.settingsFlow
+            .map { it.preferredOutputDeviceId }
+            .distinctUntilChanged()
+            .onEach { outputId -> audioEngine.applyPreferredOutputDevice(outputId) }
+            .launchIn(scope)
+
+        viewModel.uiState
+            .map { it.call.isSpeakerOn }
+            .distinctUntilChanged()
+            .onEach { speakerOn ->
+                if (audioEngine.isSpeakerOn() != speakerOn) {
+                    audioEngine.setSpeaker(speakerOn)
+                }
+            }
+            .launchIn(scope)
+
+        repository.callState
+            .onEach { call -> handleCallTransition(call.phase.toDomainPhase()) }
+            .launchIn(scope)
+
+        repository.registrationState
+            .onEach { reg ->
+                if (reg.registered) {
+                    SipNetworkMonitor.start(appContext) { repository.onNetworkChanged() }
+                } else if (storage.getActiveAccount() == null) {
+                    SipNetworkMonitor.stop()
+                }
+                updateForegroundService()
+            }
+            .launchIn(scope)
+
+        storage.settingsFlow
+            .map { it.statusNotificationsEnabled }
+            .distinctUntilChanged()
+            .onEach { updateForegroundService() }
+            .launchIn(scope)
+
+        viewModel.initialize()
+    }
+
+    fun onAppForeground() {
+        appInForeground = true
+        val active = storage.getActiveAccount()
+        val reg = repository.registrationState.value
+        if (active != null && !reg.registered && reg.status != "Connecting...") {
+            repository.registerAccount(active)
+        }
+        AndroidContactsSync.syncAsync(appContext, storage, settings)
+    }
+
+    fun onAppBackground() {
+        appInForeground = false
+        val callPhase = viewModel.uiState.value.call.snapshot.phase
+        if (!storage.getSettings().incomingCallsEnabled && callPhase == SipCallPhase.IDLE) {
+            repository.unregister()
+        }
+    }
+
+    fun answerCall() {
+        viewModel.answerCall()
+    }
+
+    fun hangupCall() {
+        viewModel.hangupCall()
+    }
+
+    fun setHold(held: Boolean) {
+        repository.setHold(held)
+    }
+
+    fun setMutedFromTelecom(muted: Boolean) {
+        audioEngine.setMuted(muted)
+        repository.setMuted(muted)
+    }
+
+    fun setSpeakerFromTelecom(on: Boolean) {
+        audioEngine.setSpeaker(on)
+        viewModel.setSpeakerOn(on)
+    }
+
+    fun setBluetoothFromTelecom(on: Boolean) {
+        audioEngine.setBluetooth(on)
+    }
+
+    private fun handleCallTransition(phase: SipCallPhase) {
+        val state = viewModel.uiState.value.call
+        val prev = previousPhase
+        previousPhase = phase
+
+        when (phase) {
+            SipCallPhase.INCOMING -> {
+                if (!storage.getSettings().incomingCallsEnabled) {
+                    repository.hangupCall()
+                    return
+                }
+                if (prev == SipCallPhase.IDLE) {
+                    SipConnectionService.notifyIncomingCall(
+                        context = appContext,
+                        remoteUri = state.snapshot.remoteUri,
+                        displayName = state.callerTitle,
+                    )
+                }
+                SipConnectionService.syncCallPhase(phase)
+            }
+
+            SipCallPhase.DIALING, SipCallPhase.RINGING -> {
+                if (prev == SipCallPhase.IDLE) {
+                    SipConnectionService.notifyOutgoingCall(
+                        context = appContext,
+                        remoteUri = state.snapshot.remoteUri,
+                        displayName = state.callerTitle,
+                    )
+                }
+                SipConnectionService.syncCallPhase(phase)
+            }
+
+            SipCallPhase.ACTIVE -> {
+                audioEngine.setAudioEffectsEnabled(storage.getSettings().audioEffectsEnabled)
+                audioEngine.applyPreferredOutputDevice(storage.getSettings().preferredOutputDeviceId)
+                audioEngine.setSpeaker(state.isSpeakerOn)
+                audioEngine.setMuted(state.snapshot.isMuted)
+                audioEngine.start()
+                SipConnectionService.syncCallPhase(phase)
+            }
+
+            SipCallPhase.HOLD -> {
+                audioEngine.stop()
+                SipConnectionService.syncCallPhase(phase)
+            }
+
+            SipCallPhase.IDLE -> {
+                audioEngine.release()
+                SipConnectionService.syncCallPhase(phase)
+                if (!appInForeground && !storage.getSettings().incomingCallsEnabled) {
+                    repository.unregister()
+                }
+            }
+        }
+
+        if (phase == SipCallPhase.ACTIVE) {
+            audioEngine.setMuted(state.snapshot.isMuted)
+        }
+        updateForegroundService()
+    }
+
+    private fun updateForegroundService() {
+        val callState = repository.callState.value
+        val reg = repository.registrationState.value
+        val settingsSnapshot = storage.getSettings()
+        val caller = viewModel.uiState.value.call.callerTitle
+
+        when {
+            callState.phase != CallPhase.IDLE -> {
+                SipCallService.startCall(
+                    context = appContext,
+                    caller = caller,
+                    incoming = callState.phase == CallPhase.INCOMING,
+                    onHold = callState.phase == CallPhase.HOLD,
+                )
+            }
+            reg.registered && settingsSnapshot.statusNotificationsEnabled -> {
+                val label = reg.accountName.ifBlank { "Registered" }
+                SipCallService.startStatus(appContext, "Connected · $label")
+            }
+            else -> SipCallService.stop(appContext)
+        }
+    }
+
+    private fun CallPhase.toDomainPhase(): SipCallPhase = when (this) {
+        CallPhase.IDLE -> SipCallPhase.IDLE
+        CallPhase.INCOMING -> SipCallPhase.INCOMING
+        CallPhase.DIALING -> SipCallPhase.DIALING
+        CallPhase.RINGING -> SipCallPhase.RINGING
+        CallPhase.ACTIVE -> SipCallPhase.ACTIVE
+        CallPhase.HOLD -> SipCallPhase.HOLD
+    }
+
+    companion object {
+        @Volatile
+        private var instance: SipRuntime? = null
+
+        fun getOrInit(context: Context): SipRuntime {
+            instance?.let { return it }
+            return synchronized(this) {
+                instance ?: SipRuntime(context).also { instance = it }
+            }
+        }
+    }
+}

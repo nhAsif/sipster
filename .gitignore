@@ -1,0 +1,26 @@
+# Gradle & Kotlin build outputs
+build/
+composeApp/build/
+.gradle/
+.kotlin/
+local.properties
+
+# IDE files
+.idea/
+*.iml
+
+# Rust build cache & generated native binaries (built via scripts/build-rust.sh)
+rust-core/target/
+composeApp/src/androidMain/jniLibs/
+composeApp/src/desktopMain/resources/native/
+
+# Release artifacts & signing secrets (never commit keystores)
+dist/
+*.keystore
+*.jks
+keystore.b64
+SHA256SUMS.txt
+
+# OS clutter
+.DS_Store
+Thumbs.db

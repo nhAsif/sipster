@@ -1,0 +1,342 @@
+package org.sipster.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.russhwolf.settings.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.sipster.db.SipsterDatabase
+import org.sipster.domain.AmarIpGateway
+import org.sipster.domain.AmarIpJsonParser
+import org.sipster.domain.AudioDeviceSnapshot
+import org.sipster.domain.BalanceInfo
+import org.sipster.domain.CallQualitySnapshot
+import org.sipster.domain.CallRecordingStatus
+import org.sipster.domain.CdrEntry
+import org.sipster.domain.DashboardSummary
+import org.sipster.domain.ProviderStats
+import org.sipster.domain.SipCallPhase
+import org.sipster.domain.SipCallSnapshot
+import org.sipster.domain.SipGateway
+import org.sipster.domain.SipRegistrationSnapshot
+import org.sipster.storage.CallDirection
+import org.sipster.storage.ContactEntry
+import org.sipster.storage.SavedAccount
+import org.sipster.storage.SipStorage
+import org.sipster.viewmodel.SipViewModel
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class SipsterUiTest {
+
+    @Test
+    fun mobileNavigationDialingActiveCallStatsAndSettingsFlow() = runComposeUiTest {
+        val harness = createTestHarness()
+        try {
+            setContent {
+                Box(modifier = Modifier.size(width = 390.dp, height = 844.dp)) {
+                    SipsterApp(viewModel = harness.viewModel)
+                }
+            }
+            waitForIdle()
+
+            // 1. Mobile Recents tab
+            onNodeWithText("TODAY").assertIsDisplayed()
+            onNodeWithText("Mom1 (2)").assertIsDisplayed()
+            onNodeWithText("৳8.26").assertIsDisplayed()
+
+            // 2. Navigate to Keypad tab, dial "66" (T9 matches Mom1), place call
+            onNodeWithText("Keypad").performClick()
+            waitForIdle()
+            onNodeWithText("Enter number").assertIsDisplayed()
+            onNode(hasText("6") and hasClickAction()).performClick()
+            onNode(hasText("6") and hasClickAction()).performClick()
+            waitForIdle()
+            onNodeWithText("66").assertIsDisplayed()
+            onNodeWithText("Mom1").assertIsDisplayed()
+
+            onNodeWithContentDescription("Place SIP call").performClick()
+            waitForIdle()
+
+            // 3. Active Call screen displays caller, controls, and minimize flow
+            onNodeWithText("End call").assertIsDisplayed()
+            onNodeWithText("Mute").assertIsDisplayed()
+            onNodeWithText("Hold").assertIsDisplayed()
+            onNodeWithContentDescription("Minimize call").performClick()
+            waitForIdle()
+
+            // Minimized banner returns user to call or allows hangup
+            onNodeWithText("00:00 · Tap to return").assertIsDisplayed()
+            onNodeWithContentDescription("End call").performClick()
+            waitForIdle()
+
+            // 4. Navigate to Stats tab
+            onNodeWithText("Stats").performClick()
+            waitForIdle()
+            onNodeWithText("OUTGOING CALL TIME").assertIsDisplayed()
+            onNodeWithText("OUTGOING BY NUMBER").assertIsDisplayed()
+            onNodeWithText("AMARIP ACCOUNT").assertIsDisplayed()
+            onNodeWithText("7d").performClick()
+            waitForIdle()
+
+            // 5. Open Settings and return
+            onNodeWithContentDescription("Open settings").performClick()
+            waitForIdle()
+            onNodeWithText("Settings").assertIsDisplayed()
+            onNodeWithText("ACCOUNTS").assertIsDisplayed()
+            onNodeWithText("CALLING & AUDIO").assertIsDisplayed()
+            onNodeWithText("Export SIP configuration").performScrollTo().assertIsDisplayed()
+
+            onNodeWithContentDescription("Back to SIPster").performClick()
+            waitForIdle()
+            onNodeWithText("OUTGOING CALL TIME").assertIsDisplayed()
+        } finally {
+            harness.viewModel.close()
+        }
+    }
+
+    @Test
+    fun desktopCallingHubStatsSettingsAndIncomingToActiveCallFlow() = runComposeUiTest {
+        val harness = createTestHarness()
+        try {
+            setContent {
+                Box(modifier = Modifier.size(width = 1280.dp, height = 800.dp)) {
+                    SipsterApp(viewModel = harness.viewModel)
+                }
+            }
+            waitForIdle()
+
+            // 1. Desktop Calling Hub shows two-pane Recents + Companion Dialpad
+            onNodeWithText("TODAY").assertIsDisplayed()
+            onNodeWithText("Call number").assertIsDisplayed()
+            onNodeWithText("amrip · UDP").assertIsDisplayed()
+
+            // 2. Navigate via Desktop NavigationRail to Stats & Settings
+            onNodeWithText("Stats").performClick()
+            waitForIdle()
+            onNodeWithText("AMARIP ACCOUNT").assertIsDisplayed()
+            onNodeWithText("OUTGOING BY NUMBER").assertIsDisplayed()
+
+            onNodeWithContentDescription("Settings").performClick()
+            waitForIdle()
+            onNodeWithText("Settings").assertIsDisplayed()
+            onNodeWithText("ACCOUNTS").assertIsDisplayed()
+            onNodeWithText("NETWORK & SYSTEM").assertIsDisplayed()
+
+            // 3. Incoming call overlay inside Desktop shell
+            harness.sipGateway.simulateIncoming(uri = "sip:+8801763680018@103.170.231.10", name = "Mom1")
+            waitForIdle()
+            onNodeWithText("Ringing…").assertIsDisplayed()
+            onNodeWithText("Silence").performClick()
+            waitForIdle()
+            onNodeWithText("Ringer silenced").assertIsDisplayed()
+
+            // 4. Answer transitions to Desktop 7:5 Active Call + side-by-side DTMF keypad
+            onNodeWithText("Answer").performClick()
+            waitForIdle()
+            onNodeWithText("DTMF tones").assertIsDisplayed()
+            onNodeWithText("Transfer").assertIsDisplayed()
+
+            onNodeWithText("5").performClick()
+            onNodeWithText("9").performClick()
+            waitForIdle()
+            assertEquals("9", harness.sipGateway.lastDtmf)
+            onNodeWithText("59").assertIsDisplayed()
+
+            onNodeWithText("End call").performClick()
+            waitForIdle()
+            assertEquals(SipCallPhase.IDLE, harness.sipGateway.callState.value.phase)
+        } finally {
+            harness.viewModel.close()
+        }
+    }
+
+    private data class TestHarness(
+        val viewModel: SipViewModel,
+        val sipGateway: UiFakeSipGateway,
+    )
+
+    private fun createTestHarness(): TestHarness {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SipsterDatabase.Schema.create(driver)
+        val storage = SipStorage(
+            database = SipsterDatabase(driver),
+            settings = UiMemorySettings(),
+            queryContext = Dispatchers.Unconfined,
+        )
+        storage.upsertContact(ContactEntry("c1", "Mom1", "+8801763680018", ""))
+        storage.recordCall("+8801763680018", "Mom1", CallDirection.OUTGOING, 2_000_000L, 7L)
+        storage.recordCall("+8801763680018", "Mom1", CallDirection.OUTGOING, 1_900_000L, 0L)
+        storage.saveAccount(
+            SavedAccount(
+                id = "acc_1",
+                label = "amrip",
+                username = "amrip",
+                password = "secret",
+                server = "103.170.231.10",
+                transport = "udp",
+            ),
+            activate = true,
+        )
+
+        val sipGateway = UiFakeSipGateway()
+        sipGateway.registerActiveAccount()
+        val vm = SipViewModel(
+            storage = storage,
+            sipGateway = sipGateway,
+            amarIpGateway = UiFakeAmarIpGateway(),
+            mainDispatcher = Dispatchers.Unconfined,
+            appVersion = "v1.0.0",
+        )
+        return TestHarness(vm, sipGateway)
+    }
+}
+
+private class UiFakeSipGateway : SipGateway {
+    override val registrationState = MutableStateFlow(
+        SipRegistrationSnapshot(registered = true, status = "Registered", accountName = "amrip", transport = "UDP"),
+    )
+    override val callState = MutableStateFlow(SipCallSnapshot())
+    override val qualityStats = MutableStateFlow<CallQualitySnapshot?>(null)
+    override val recordingStatus = MutableStateFlow(CallRecordingStatus())
+    override val audioDevices = MutableStateFlow(
+        listOf(
+            AudioDeviceSnapshot("in_default", "Built-in Mic", isInput = true, isOutput = false, isDefault = true, backend = "ALSA"),
+            AudioDeviceSnapshot("out_default", "Speakers", isInput = false, isOutput = true, isDefault = true, backend = "ALSA"),
+        ),
+    )
+    override val callConnectedAtMs = MutableStateFlow<Long?>(null)
+    override val errors = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    var lastDtmf: String? = null
+
+    fun simulateIncoming(uri: String, name: String) {
+        callState.value = SipCallSnapshot(
+            phase = SipCallPhase.INCOMING,
+            remoteUri = uri,
+            displayName = name,
+        )
+    }
+
+    override fun initialize() {}
+    override fun registerAccount(account: SavedAccount) {
+        registrationState.value = SipRegistrationSnapshot(true, "Registered", account.label.ifBlank { account.username }, account.transport.uppercase())
+    }
+    override fun registerActiveAccount() {}
+    override fun unregister() {
+        registrationState.value = SipRegistrationSnapshot()
+    }
+    override fun placeCall(target: String, pendingDisplayName: String) {
+        callState.value = SipCallSnapshot(
+            phase = SipCallPhase.ACTIVE,
+            remoteUri = target,
+            displayName = pendingDisplayName,
+            codecName = "Opus",
+            sampleRate = 48000,
+        )
+    }
+    override fun answerCall() {
+        callState.value = callState.value.copy(phase = SipCallPhase.ACTIVE, codecName = "Opus", sampleRate = 48000)
+    }
+    override fun hangupCall() {
+        callState.value = SipCallSnapshot(phase = SipCallPhase.IDLE)
+    }
+    override fun setHold(held: Boolean) {
+        callState.value = callState.value.copy(isHeld = held)
+    }
+    override fun transferCall(target: String) {}
+    override fun sendDtmf(digits: String) {
+        lastDtmf = digits
+    }
+    override fun setMuted(muted: Boolean) {
+        callState.value = callState.value.copy(isMuted = muted)
+    }
+    override fun startRecording(customPath: String?) {}
+    override fun stopRecording() {}
+    override fun refreshAudioDevices() {}
+    override fun setAudioDevices(inputId: String?, outputId: String?) {}
+    override fun onNetworkChanged() {}
+}
+
+private class UiFakeAmarIpGateway : AmarIpGateway {
+    private val sample = ProviderStats(
+        balance = BalanceInfo(8.26, "BDT"),
+        billingType = "prepaid",
+        creditLimit = 0.0,
+        isActive = true,
+        ratePlanName = "SCL_Low",
+        concurrentLimit = 2,
+        callerId = "09649513872",
+        callForwardEnabled = false,
+        callForwardNumber = "",
+        dashboard = DashboardSummary(todayCalls = 38, todayDurationSec = 0L, todayAsr = 0.0, todayAcdSec = 0.0),
+        cdrs = listOf(
+            CdrEntry(
+                calleeNumber = "+8809649513872",
+                status = "failed",
+                sipStatusCode = 487,
+                hangupCause = "trunk_cancel",
+                startTime = "12/2/26 6:36 PM",
+                durationSec = 0L,
+                billableDurationSec = 0L,
+                callCost = 0.0,
+                ratePerMinute = 0.0,
+                network = "IPTSP",
+                pdd = 0.1,
+            ),
+        ),
+        payments = emptyList(),
+        rates = emptyList(),
+    )
+
+    override fun isSupportedAccount(account: SavedAccount?): Boolean =
+        account != null && AmarIpJsonParser.isSupportedServer(account.server)
+
+    override fun formatBalance(info: BalanceInfo): String = AmarIpJsonParser.formatBalance(info)
+    override fun formatCompactBalance(info: BalanceInfo): String = AmarIpJsonParser.formatCompactBalance(info)
+    override fun loadCachedBalance(username: String): BalanceInfo = sample.balance
+    override fun loadCachedStats(username: String): ProviderStats = sample
+    override suspend fun fetchBalance(account: SavedAccount, serverOverride: String): BalanceInfo = sample.balance
+    override suspend fun fetchProviderStats(account: SavedAccount, serverOverride: String): ProviderStats = sample
+}
+
+private class UiMemorySettings : Settings {
+    private val map = linkedMapOf<String, Any>()
+    override val keys: Set<String> get() = map.keys.toSet()
+    override val size: Int get() = map.size
+    override fun clear() = map.clear()
+    override fun remove(key: String) { map.remove(key) }
+    override fun hasKey(key: String): Boolean = map.containsKey(key)
+    override fun putInt(key: String, value: Int) { map[key] = value }
+    override fun getInt(key: String, defaultValue: Int): Int = map[key] as? Int ?: defaultValue
+    override fun getIntOrNull(key: String): Int? = map[key] as? Int
+    override fun putLong(key: String, value: Long) { map[key] = value }
+    override fun getLong(key: String, defaultValue: Long): Long = map[key] as? Long ?: defaultValue
+    override fun getLongOrNull(key: String): Long? = map[key] as? Long
+    override fun putString(key: String, value: String) { map[key] = value }
+    override fun getString(key: String, defaultValue: String): String = map[key] as? String ?: defaultValue
+    override fun getStringOrNull(key: String): String? = map[key] as? String
+    override fun putFloat(key: String, value: Float) { map[key] = value }
+    override fun getFloat(key: String, defaultValue: Float): Float = map[key] as? Float ?: defaultValue
+    override fun getFloatOrNull(key: String): Float? = map[key] as? Float
+    override fun putDouble(key: String, value: Double) { map[key] = value }
+    override fun getDouble(key: String, defaultValue: Double): Double = map[key] as? Double ?: defaultValue
+    override fun getDoubleOrNull(key: String): Double? = map[key] as? Double
+    override fun putBoolean(key: String, value: Boolean) { map[key] = value }
+    override fun getBoolean(key: String, defaultValue: Boolean): Boolean = map[key] as? Boolean ?: defaultValue
+    override fun getBooleanOrNull(key: String): Boolean? = map[key] as? Boolean
+}

@@ -1,0 +1,579 @@
+package org.sipster.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.sipster.domain.SipRegistrationSnapshot
+import org.sipster.storage.AppSettingsSnapshot
+import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipShapeTokens
+import org.sipster.theme.SipSpacing
+import org.sipster.theme.SipTypeTokens
+import org.sipster.ui.components.M3ESwitch
+import org.sipster.ui.components.SectionOverline
+import org.sipster.ui.components.codecDisplayLabel
+import org.sipster.ui.icons.SipIcons
+
+/**
+ * Responsive Settings screen matching `designs/sipster_m3e_settings/code.html` (mobile)
+ * and `designs/sipster_m3e_desktop_settings/code.html` (6:6 desktop grid).
+ */
+@Composable
+fun SettingsScreen(
+    isDesktop: Boolean,
+    accounts: List<SavedAccount>,
+    activeAccount: SavedAccount?,
+    registration: SipRegistrationSnapshot,
+    settings: AppSettingsSnapshot,
+    appVersion: String,
+    onSelectAccount: (String) -> Unit,
+    onEditAccount: (SavedAccount) -> Unit,
+    onAddAccount: () -> Unit,
+    onOpenAudioPicker: () -> Unit,
+    onToggleAudioEffects: (Boolean) -> Unit,
+    onToggleAutoRecord: (Boolean) -> Unit,
+    onToggleIncomingCalls: (Boolean) -> Unit,
+    onReRegister: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onToggleAutoUpdate: (Boolean) -> Unit,
+    onCycleThemeMode: () -> Unit,
+    onToggleStatusNotifications: (Boolean) -> Unit,
+    onOpenBackup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (isDesktop) {
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 1152.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(SipSpacing.GutterXl),
+                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
+                ) {
+                    AccountsSettingsGroup(
+                        accounts = accounts,
+                        activeAccount = activeAccount,
+                        registration = registration,
+                        onSelectAccount = onSelectAccount,
+                        onEditAccount = onEditAccount,
+                        onAddAccount = onAddAccount,
+                    )
+                    CallingAudioSettingsGroup(
+                        settings = settings,
+                        onOpenAudioPicker = onOpenAudioPicker,
+                        onToggleAudioEffects = onToggleAudioEffects,
+                        onToggleAutoRecord = onToggleAutoRecord,
+                        onToggleIncomingCalls = onToggleIncomingCalls,
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
+                ) {
+                    NetworkSystemSettingsGroup(
+                        activeAccount = activeAccount,
+                        registration = registration,
+                        settings = settings,
+                        appVersion = appVersion,
+                        onReRegister = onReRegister,
+                        onCheckUpdate = onCheckUpdate,
+                        onToggleAutoUpdate = onToggleAutoUpdate,
+                        onCycleThemeMode = onCycleThemeMode,
+                    )
+                    NotificationsSettingsGroup(
+                        enabled = settings.statusNotificationsEnabled,
+                        onToggle = onToggleStatusNotifications,
+                    )
+                    BackupRestoreSettingsGroup(onOpenBackup = onOpenBackup)
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = SipSpacing.PageMargin,
+                    end = SipSpacing.PageMargin,
+                    top = SipSpacing.GutterXs,
+                    bottom = SipSpacing.GutterXl,
+                ),
+            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
+        ) {
+            AccountsSettingsGroup(
+                accounts = accounts,
+                activeAccount = activeAccount,
+                registration = registration,
+                onSelectAccount = onSelectAccount,
+                onEditAccount = onEditAccount,
+                onAddAccount = onAddAccount,
+            )
+            CallingAudioSettingsGroup(
+                settings = settings,
+                onOpenAudioPicker = onOpenAudioPicker,
+                onToggleAudioEffects = onToggleAudioEffects,
+                onToggleAutoRecord = onToggleAutoRecord,
+                onToggleIncomingCalls = onToggleIncomingCalls,
+            )
+            NetworkSystemSettingsGroup(
+                activeAccount = activeAccount,
+                registration = registration,
+                settings = settings,
+                appVersion = appVersion,
+                onReRegister = onReRegister,
+                onCheckUpdate = onCheckUpdate,
+                onToggleAutoUpdate = onToggleAutoUpdate,
+                onCycleThemeMode = onCycleThemeMode,
+            )
+            NotificationsSettingsGroup(
+                enabled = settings.statusNotificationsEnabled,
+                onToggle = onToggleStatusNotifications,
+            )
+            BackupRestoreSettingsGroup(onOpenBackup = onOpenBackup)
+        }
+    }
+}
+
+@Composable
+private fun AccountsSettingsGroup(
+    accounts: List<SavedAccount>,
+    activeAccount: SavedAccount?,
+    registration: SipRegistrationSnapshot,
+    onSelectAccount: (String) -> Unit,
+    onEditAccount: (SavedAccount) -> Unit,
+    onAddAccount: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
+        SectionOverline("Accounts")
+        Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
+            accounts.forEachIndexed { index, account ->
+                val isActive = account.id == activeAccount?.id
+                val shape = when {
+                    index == 0 -> SipShapeTokens.GroupTop
+                    else -> SipShapeTokens.ExtraSmall
+                }
+                val statusText = when {
+                    isActive && registration.registered -> "Connected"
+                    isActive -> registration.status.ifBlank { "Connecting…" }
+                    else -> "${account.username}@${account.server}"
+                }
+                val statusColor = if (isActive && registration.registered) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .clickable { onSelectAccount(account.id) }
+                        .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isActive) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = SipIcons.Person,
+                                contentDescription = null,
+                                tint = if (isActive) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = account.label.ifBlank { account.username },
+                                style = SipTypeTokens.TitleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = statusText,
+                                style = SipTypeTokens.BodyMedium,
+                                color = statusColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .padding(start = SipSpacing.GutterSm)
+                            .clip(SipShapeTokens.Full)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable(role = Role.Button) { onEditAccount(account) }
+                            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterXs),
+                    ) {
+                        Text(
+                            text = "Edit",
+                            style = SipTypeTokens.LabelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            val addShape = if (accounts.isEmpty()) SipShapeTokens.Large else SipShapeTokens.GroupBottom
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(addShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .clickable(role = Role.Button, onClick = onAddAccount)
+                    .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+            ) {
+                Icon(
+                    imageVector = SipIcons.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "Add account",
+                    style = SipTypeTokens.TitleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallingAudioSettingsGroup(
+    settings: AppSettingsSnapshot,
+    onOpenAudioPicker: () -> Unit,
+    onToggleAudioEffects: (Boolean) -> Unit,
+    onToggleAutoRecord: (Boolean) -> Unit,
+    onToggleIncomingCalls: (Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
+        SectionOverline("Calling & audio")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SipShapeTokens.Large),
+            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+        ) {
+            SettingsActionRow(
+                title = "Call audio",
+                leadingIcon = SipIcons.GraphicEq,
+                trailingText = codecDisplayLabel(settings.codecPreference),
+                onClick = onOpenAudioPicker,
+            )
+            SettingsToggleRow(
+                title = "Echo & noise cancellation",
+                leadingIcon = SipIcons.Mic,
+                checked = settings.audioEffectsEnabled,
+                onCheckedChange = onToggleAudioEffects,
+            )
+            SettingsToggleRow(
+                title = "Auto-record calls",
+                leadingIcon = SipIcons.RadioButtonChecked,
+                checked = settings.autoRecordEnabled,
+                onCheckedChange = onToggleAutoRecord,
+            )
+            SettingsToggleRow(
+                title = "Receive incoming calls",
+                description = "Keep connected in background; turn off to disconnect when leaving app",
+                leadingIcon = SipIcons.CallReceived,
+                checked = settings.incomingCallsEnabled,
+                onCheckedChange = onToggleIncomingCalls,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NetworkSystemSettingsGroup(
+    activeAccount: SavedAccount?,
+    registration: SipRegistrationSnapshot,
+    settings: AppSettingsSnapshot,
+    appVersion: String,
+    onReRegister: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onToggleAutoUpdate: (Boolean) -> Unit,
+    onCycleThemeMode: () -> Unit,
+) {
+    val transportLabel = activeAccount?.transport?.uppercase()
+        ?: registration.transport.ifBlank { "UDP" }
+    val themeLabel = when (settings.darkThemeMode.lowercase()) {
+        "light" -> "Light"
+        "dark" -> "Dark"
+        else -> "System"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
+        SectionOverline("Network & system")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SipShapeTokens.Large),
+            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+        ) {
+            SettingsActionRow(
+                title = "Re-register",
+                leadingIcon = SipIcons.Wifi,
+                trailingText = transportLabel,
+                trailingMono = true,
+                onClick = onReRegister,
+            )
+            SettingsActionRow(
+                title = "Version",
+                trailingText = appVersion,
+                trailingMono = true,
+                onClick = null,
+            )
+            SettingsActionRow(
+                title = "App update",
+                trailingText = "Tap to check",
+                trailingPrimary = true,
+                onClick = onCheckUpdate,
+            )
+            SettingsToggleRow(
+                title = "Auto-download updates",
+                checked = settings.autoUpdateEnabled,
+                onCheckedChange = onToggleAutoUpdate,
+            )
+            SettingsActionRow(
+                title = "Theme",
+                trailingText = themeLabel,
+                onClick = onCycleThemeMode,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationsSettingsGroup(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
+        SectionOverline("Notifications")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SipShapeTokens.Large),
+        ) {
+            SettingsToggleRow(
+                title = "Show status notification",
+                leadingIcon = if (enabled) SipIcons.Notifications else SipIcons.NotificationsOff,
+                checked = enabled,
+                onCheckedChange = onToggle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackupRestoreSettingsGroup(
+    onOpenBackup: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
+        SectionOverline("Backup & restore")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SipShapeTokens.Large)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .clickable(role = Role.Button, onClick = onOpenBackup)
+                .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+            ) {
+                Icon(
+                    imageVector = SipIcons.CloudUpload,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "Export SIP configuration",
+                    style = SipTypeTokens.TitleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Icon(
+                imageVector = SipIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    leadingIcon: ImageVector? = null,
+    trailingText: String,
+    trailingMono: Boolean = false,
+    trailingPrimary: Boolean = false,
+    shape: Shape = SipShapeTokens.ExtraSmall,
+    onClick: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = title,
+                style = SipTypeTokens.TitleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = trailingText,
+            style = if (trailingMono) SipTypeTokens.MonoSmall else SipTypeTokens.BodyMedium,
+            color = if (trailingPrimary) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.padding(start = SipSpacing.GutterMd),
+        )
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    description: String? = null,
+    leadingIcon: ImageVector? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SipShapeTokens.ExtraSmall)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).padding(end = SipSpacing.GutterMd),
+            verticalAlignment = if (description != null) Alignment.Top else Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(top = if (description != null) 2.dp else 0.dp)
+                        .size(18.dp),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
+                Text(
+                    text = title,
+                    style = SipTypeTokens.TitleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (description != null) {
+                    Text(
+                        text = description,
+                        style = SipTypeTokens.BodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        M3ESwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            contentDescription = title,
+        )
+    }
+}
