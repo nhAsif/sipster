@@ -334,7 +334,7 @@ private fun CallingAudioSettingsGroup(
             )
             SettingsToggleRow(
                 title = "Receive incoming calls",
-                description = "Keep connected in background; turn off to disconnect when leaving app",
+                description = "Keep connected to SIP server; turn off to connect only when dialing",
                 leadingIcon = SipIcons.CallReceived,
                 checked = settings.incomingCallsEnabled,
                 onCheckedChange = onToggleIncomingCalls,

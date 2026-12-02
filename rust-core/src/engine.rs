@@ -28,6 +28,7 @@ use crate::storage::{
 const TICK_INTERVAL: Duration = Duration::from_millis(5);
 const STATS_INTERVAL: Duration = Duration::from_secs(1);
 const FRAME_PACE: Duration = Duration::from_millis(20);
+const REGISTER_WAIT_TIMEOUT: Duration = Duration::from_millis(1500);
 const MAX_APP_SAMPLES: usize = 2_048;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -85,6 +86,10 @@ pub enum EngineCmd {
     ConfigureAndRegister(SipAccountConfig),
     Unregister,
     PlaceCall(String),
+    PlaceCallWithConfig {
+        config: SipAccountConfig,
+        target: String,
+    },
     AnswerCall,
     HangupCall,
     SetHold(bool),
@@ -246,6 +251,11 @@ fn bind_rtp_pair() -> std::io::Result<(StdUdpSocket, StdUdpSocket)> {
     Ok((rtp, rtcp))
 }
 
+struct PendingDial {
+    target: String,
+    started_at: Instant,
+}
+
 struct ActiveEndpoint {
     config: SipAccountConfig,
     remote_addr: SocketAddr,
@@ -254,6 +264,8 @@ struct ActiveEndpoint {
     agent: UserAgent,
     engine: MediaEngine,
     account_id: AccountId,
+    registered: bool,
+    pending_dial: Option<PendingDial>,
     media: HashMap<CallHandle, MediaSocket>,
     active_call: Option<CallHandle>,
     call_state: SipCallState,
@@ -478,6 +490,8 @@ async fn setup_endpoint(
         agent,
         engine,
         account_id,
+        registered: false,
+        pending_dial: None,
         media: HashMap::new(),
         active_call: None,
         call_state,
@@ -509,6 +523,111 @@ fn send_sip_transmit(ep: &ActiveEndpoint, destination: SocketAddr, payload: Vec<
 fn abort_endpoint(ep: ActiveEndpoint) {
     for h in &ep._io_abort {
         h.abort();
+    }
+}
+
+fn same_account_endpoint(a: &SipAccountConfig, b: &SipAccountConfig) -> bool {
+    a.username == b.username
+        && a.password == b.password
+        && a.server == b.server
+        && a.port == b.port
+        && a.transport == b.transport
+        && a.codec_preference == b.codec_preference
+        && a.stun_server == b.stun_server
+        && a.echo_cancellation == b.echo_cancellation
+}
+
+fn reset_call_state_to_idle(
+    ep: &mut ActiveEndpoint,
+    detail: String,
+    listener: &Arc<dyn SipEventListener>,
+) {
+    ep.call_state = SipCallState {
+        phase: CallPhase::Idle,
+        remote_uri: String::new(),
+        display_name: String::new(),
+        codec_name: String::new(),
+        sample_rate: 8_000,
+        detail,
+        is_held: false,
+        is_muted: false,
+        is_recording: false,
+    };
+    listener.on_call_changed(ep.call_state.clone());
+}
+
+fn queue_pending_dial(
+    ep: &mut ActiveEndpoint,
+    target: &str,
+    remote_uri: String,
+    muted: &AtomicBool,
+    listener: &Arc<dyn SipEventListener>,
+    now: Instant,
+) {
+    ep.pending_dial = Some(PendingDial {
+        target: target.to_owned(),
+        started_at: now,
+    });
+    ep.call_state = SipCallState {
+        phase: CallPhase::Dialing,
+        remote_uri,
+        display_name: clean_sip_user(target),
+        codec_name: String::new(),
+        sample_rate: 8_000,
+        detail: "Connecting...".to_owned(),
+        is_held: false,
+        is_muted: muted.load(Ordering::Relaxed),
+        is_recording: false,
+    };
+    listener.on_call_changed(ep.call_state.clone());
+}
+
+fn start_outgoing_call(
+    ep: &mut ActiveEndpoint,
+    target: &str,
+    muted: &AtomicBool,
+    listener: &Arc<dyn SipEventListener>,
+    now: Instant,
+) {
+    let err_msg = match build_target_uri(target, &ep.config.server) {
+        Ok(uri) => match MediaSocket::bind(now) {
+            Ok(media) => {
+                let port = media.port().unwrap_or(0);
+                let local_media = SocketAddr::new(ep.local_addr.ip(), port);
+                let outgoing = OutgoingCall::new(uri.clone())
+                    .to_address(ep.transport_id, ep.remote_addr);
+                match ep
+                    .engine
+                    .place(&mut ep.agent, ep.account_id, outgoing, local_media, now)
+                {
+                    Ok(call) => {
+                        ep.media.insert(call, media);
+                        ep.active_call = Some(call);
+                        ep.call_state = SipCallState {
+                            phase: CallPhase::Dialing,
+                            remote_uri: uri.to_string(),
+                            display_name: clean_sip_user(target),
+                            codec_name: String::new(),
+                            sample_rate: 8_000,
+                            detail: "Dialing...".to_owned(),
+                            is_held: false,
+                            is_muted: muted.load(Ordering::Relaxed),
+                            is_recording: false,
+                        };
+                        listener.on_call_changed(ep.call_state.clone());
+                        return;
+                    }
+                    Err(e) => format!("Place call failed: {e}"),
+                }
+            }
+            Err(e) => format!("RTP socket bind failed: {e}"),
+        },
+        Err(e) => e,
+    };
+
+    listener.on_error(err_msg.clone());
+    if ep.call_state.phase != CallPhase::Idle {
+        reset_call_state_to_idle(ep, err_msg, listener);
     }
 }
 
@@ -552,55 +671,142 @@ async fn run_engine_loop(
                         }
                     }
                     EngineCmd::Unregister => {
-                        if let Some(ep) = endpoint.as_mut() {
-                            let _ = ep.agent.unregister(ep.account_id, Instant::now());
-                            while let Some(tx) = ep.agent.poll_transmit() {
-                                send_sip_transmit(ep, tx.destination, tx.payload.to_vec());
+                        if let Some(mut ep) = endpoint.take() {
+                            if ep.active_call.take().is_some() || ep.pending_dial.take().is_some() {
+                                ep.media.clear();
+                                ep.audio_session = None;
+                                muted.store(false, Ordering::Relaxed);
+                                if let Some(path) = ep.recording_path.take() {
+                                    listener.on_recording_changed(false, path);
+                                }
+                                reset_call_state_to_idle(&mut ep, "Disconnected".to_owned(), &listener);
                             }
+                            let _ = ep.agent.unregister(ep.account_id, Instant::now());
+                            let mut transmits = Vec::new();
+                            while let Some(tx) = ep.agent.poll_transmit() {
+                                transmits.push((tx.destination, tx.payload.to_vec()));
+                            }
+                            if let Some(udp) = &ep.sip_udp {
+                                for (dest, payload) in transmits {
+                                    let _ = udp.send_to(&payload, dest).await;
+                                }
+                            } else if let Some(tcp_tx) = &ep.tcp_tx {
+                                for (_, payload) in transmits {
+                                    let _ = tcp_tx.send(payload);
+                                }
+                                tokio::time::sleep(Duration::from_millis(50)).await;
+                            }
+                            let username = ep.config.username.clone();
+                            let transport = ep.config.transport.label().to_owned();
+                            abort_endpoint(ep);
+                            bridge.clear();
+                            let (_dead_tx, rx) = unbounded_channel();
+                            sip_in_rx = rx;
                             listener.on_registration_changed(SipRegistrationState {
                                 registered: false,
                                 status: "Offline".to_owned(),
-                                account_name: ep.config.username.clone(),
-                                transport: ep.config.transport.label().to_owned(),
+                                account_name: username,
+                                transport,
+                            });
+                        } else {
+                            listener.on_registration_changed(SipRegistrationState {
+                                registered: false,
+                                status: "Offline".to_owned(),
+                                account_name: String::new(),
+                                transport: String::new(),
                             });
                         }
                     }
                     EngineCmd::PlaceCall(target) => {
                         if let Some(ep) = endpoint.as_mut() {
-                            let now = Instant::now();
-                            match build_target_uri(&target, &ep.config.server) {
-                                Ok(uri) => match MediaSocket::bind(now) {
-                                    Ok(media) => {
-                                        let port = media.port().unwrap_or(0);
-                                        let local_media = SocketAddr::new(ep.local_addr.ip(), port);
-                                        let outgoing = OutgoingCall::new(uri.clone())
-                                            .to_address(ep.transport_id, ep.remote_addr);
-                                        match ep.engine.place(&mut ep.agent, ep.account_id, outgoing, local_media, now) {
-                                            Ok(call) => {
-                                                ep.media.insert(call, media);
-                                                ep.active_call = Some(call);
-                                                ep.call_state = SipCallState {
-                                                    phase: CallPhase::Dialing,
-                                                    remote_uri: uri.to_string(),
-                                                    display_name: clean_sip_user(&target),
-                                                    codec_name: String::new(),
-                                                    sample_rate: 8_000,
-                                                    detail: "Dialing...".to_owned(),
-                                                    is_held: false,
-                                                    is_muted: muted.load(Ordering::Relaxed),
-                                                    is_recording: false,
-                                                };
-                                                listener.on_call_changed(ep.call_state.clone());
-                                            }
-                                            Err(e) => listener.on_error(format!("Place call failed: {e}")),
-                                        }
-                                    }
-                                    Err(e) => listener.on_error(format!("RTP socket bind failed: {e}")),
-                                },
-                                Err(e) => listener.on_error(e),
+                            if ep.active_call.is_some() || ep.pending_dial.is_some() {
+                                listener.on_error("Call already active".to_owned());
+                            } else if ep.registered {
+                                start_outgoing_call(ep, &target, &muted, &listener, Instant::now());
+                            } else {
+                                match build_target_uri(&target, &ep.config.server) {
+                                    Ok(uri) => queue_pending_dial(
+                                        ep,
+                                        &target,
+                                        uri.to_string(),
+                                        &muted,
+                                        &listener,
+                                        Instant::now(),
+                                    ),
+                                    Err(e) => listener.on_error(e),
+                                }
                             }
                         } else {
                             listener.on_error("No SIP account configured".to_owned());
+                        }
+                    }
+                    EngineCmd::PlaceCallWithConfig { config, target } => {
+                        let parsed_uri = match build_target_uri(&target, &config.server) {
+                            Ok(uri) => uri,
+                            Err(e) => {
+                                listener.on_error(e);
+                                continue;
+                            }
+                        };
+
+                        let should_recreate = endpoint.as_ref().is_some_and(|ep| {
+                            ep.active_call.is_none()
+                                && ep.pending_dial.is_none()
+                                && !same_account_endpoint(&ep.config, &config)
+                        });
+                        if should_recreate && let Some(old) = endpoint.take() {
+                            abort_endpoint(old);
+                            bridge.clear();
+                        }
+
+                        if endpoint.is_none() {
+                            let (tx, rx) = unbounded_channel();
+                            sip_in_rx = rx;
+                            match setup_endpoint(
+                                config,
+                                selected_in.clone(),
+                                selected_out.clone(),
+                                tx,
+                                &listener,
+                            )
+                            .await
+                            {
+                                Ok(mut ep) => {
+                                    queue_pending_dial(
+                                        &mut ep,
+                                        &target,
+                                        parsed_uri.to_string(),
+                                        &muted,
+                                        &listener,
+                                        Instant::now(),
+                                    );
+                                    endpoint = Some(ep);
+                                }
+                                Err(err) => {
+                                    listener.on_error(err.clone());
+                                    listener.on_registration_changed(SipRegistrationState {
+                                        registered: false,
+                                        status: err,
+                                        account_name: String::new(),
+                                        transport: String::new(),
+                                    });
+                                }
+                            }
+                        } else if let Some(ep) = endpoint.as_mut() {
+                            if ep.active_call.is_some() || ep.pending_dial.is_some() {
+                                listener.on_error("Call already active".to_owned());
+                            } else if ep.registered {
+                                start_outgoing_call(ep, &target, &muted, &listener, Instant::now());
+                            } else {
+                                queue_pending_dial(
+                                    ep,
+                                    &target,
+                                    parsed_uri.to_string(),
+                                    &muted,
+                                    &listener,
+                                    Instant::now(),
+                                );
+                            }
                         }
                     }
                     EngineCmd::AnswerCall => {
@@ -623,14 +829,16 @@ async fn run_engine_loop(
                         }
                     }
                     EngineCmd::HangupCall => {
-                        if let Some(ep) = endpoint.as_mut()
-                            && let Some(call) = ep.active_call
-                        {
-                            let now = Instant::now();
-                            if ep.call_state.phase == CallPhase::Incoming {
-                                let _ = ep.agent.reject(call, sipral::StatusCode::BUSY_HERE, now);
-                            } else {
-                                let _ = ep.agent.hangup(call, now);
+                        if let Some(ep) = endpoint.as_mut() {
+                            if ep.pending_dial.take().is_some() && ep.active_call.is_none() {
+                                reset_call_state_to_idle(ep, "Canceled".to_owned(), &listener);
+                            } else if let Some(call) = ep.active_call {
+                                let now = Instant::now();
+                                if ep.call_state.phase == CallPhase::Incoming {
+                                    let _ = ep.agent.reject(call, sipral::StatusCode::BUSY_HERE, now);
+                                } else {
+                                    let _ = ep.agent.hangup(call, now);
+                                }
                             }
                         }
                     }
@@ -763,6 +971,14 @@ async fn run_engine_loop(
                     while let Some(event) = ep.engine.poll_event(&mut ep.agent, now) {
                         handle_sipral_event(ep, event, &listener, &bridge, &muted, now);
                     }
+                    if ep
+                        .pending_dial
+                        .as_ref()
+                        .is_some_and(|p| now.duration_since(p.started_at) >= REGISTER_WAIT_TIMEOUT)
+                        && let Some(pending) = ep.pending_dial.take()
+                    {
+                        start_outgoing_call(ep, &pending.target, &muted, &listener, now);
+                    }
                     ep.engine.handle_timeout(now);
                     ep.agent.handle_timeout(now);
 
@@ -826,14 +1042,19 @@ fn handle_sipral_event(
 ) {
     match event {
         Event::Signalling(UaEvent::Registered { .. }) => {
+            ep.registered = true;
             listener.on_registration_changed(SipRegistrationState {
                 registered: true,
                 status: "Connected".to_owned(),
                 account_name: ep.config.username.clone(),
                 transport: ep.config.transport.label().to_owned(),
             });
+            if let Some(pending) = ep.pending_dial.take() {
+                start_outgoing_call(ep, &pending.target, muted, listener, now);
+            }
         }
         Event::Signalling(UaEvent::RegistrationFailed { reason, status, .. }) => {
+            ep.registered = false;
             let code = status.map(|s| format!(" ({s})")).unwrap_or_default();
             listener.on_registration_changed(SipRegistrationState {
                 registered: false,
@@ -841,8 +1062,12 @@ fn handle_sipral_event(
                 account_name: ep.config.username.clone(),
                 transport: ep.config.transport.label().to_owned(),
             });
+            if let Some(pending) = ep.pending_dial.take() {
+                start_outgoing_call(ep, &pending.target, muted, listener, now);
+            }
         }
         Event::Signalling(UaEvent::Unregistered { .. }) => {
+            ep.registered = false;
             listener.on_registration_changed(SipRegistrationState {
                 registered: false,
                 status: "Offline".to_owned(),
@@ -851,7 +1076,7 @@ fn handle_sipral_event(
             });
         }
         Event::Signalling(UaEvent::IncomingCall { call, identity, .. }) => {
-            if ep.active_call.is_some() {
+            if ep.active_call.is_some() || ep.pending_dial.is_some() {
                 let _ = ep.agent.reject(call, sipral::StatusCode::BUSY_HERE, now);
                 return;
             }
@@ -963,23 +1188,51 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
-    struct DummyListener(Mutex<Vec<String>>);
+    struct DummyListener {
+        statuses: Mutex<Vec<String>>,
+        phases: Mutex<Vec<CallPhase>>,
+    }
+
+    impl DummyListener {
+        fn new() -> Self {
+            Self {
+                statuses: Mutex::new(Vec::new()),
+                phases: Mutex::new(Vec::new()),
+            }
+        }
+    }
 
     impl SipEventListener for DummyListener {
         fn on_registration_changed(&self, state: SipRegistrationState) {
-            self.0.lock().unwrap().push(state.status);
+            self.statuses.lock().unwrap().push(state.status);
         }
-        fn on_call_changed(&self, _state: SipCallState) {}
+        fn on_call_changed(&self, state: SipCallState) {
+            self.phases.lock().unwrap().push(state.phase);
+        }
         fn on_quality_stats(&self, _stats: CallQualityStats) {}
         fn on_recording_changed(&self, _recording: bool, _path: String) {}
         fn on_error(&self, message: String) {
-            self.0.lock().unwrap().push(message);
+            self.statuses.lock().unwrap().push(message);
+        }
+    }
+
+    fn sample_config(port: u16) -> SipAccountConfig {
+        SipAccountConfig {
+            username: "alice".to_owned(),
+            password: "secret".to_owned(),
+            server: "127.0.0.1".to_owned(),
+            port,
+            transport: SipTransport::Udp,
+            display_name: "Alice".to_owned(),
+            codec_preference: crate::storage::CodecPreference::Auto,
+            stun_server: "".to_owned(),
+            echo_cancellation: true,
         }
     }
 
     #[test]
     fn engine_handle_starts_and_rejects_empty_config() {
-        let listener = Arc::new(DummyListener(Mutex::new(Vec::new())));
+        let listener = Arc::new(DummyListener::new());
         let handle = EngineHandle::start(listener.clone()).unwrap();
         handle.send(EngineCmd::ConfigureAndRegister(SipAccountConfig {
             username: "".to_owned(),
@@ -993,7 +1246,45 @@ mod tests {
             echo_cancellation: true,
         }));
         std::thread::sleep(Duration::from_millis(50));
-        let msgs = listener.0.lock().unwrap();
+        let msgs = listener.statuses.lock().unwrap();
         assert!(msgs.iter().any(|m| m.contains("required")));
+    }
+
+    #[test]
+    fn unregister_tears_down_endpoint_so_network_change_stays_offline() {
+        let listener = Arc::new(DummyListener::new());
+        let handle = EngineHandle::start(listener.clone()).unwrap();
+        handle.send(EngineCmd::ConfigureAndRegister(sample_config(59_991)));
+        std::thread::sleep(Duration::from_millis(50));
+        handle.send(EngineCmd::Unregister);
+        std::thread::sleep(Duration::from_millis(50));
+        let count_after_unregister = listener.statuses.lock().unwrap().len();
+        handle.send(EngineCmd::NetworkChanged);
+        std::thread::sleep(Duration::from_millis(50));
+
+        let statuses = listener.statuses.lock().unwrap();
+        assert_eq!(statuses.last().map(String::as_str), Some("Offline"));
+        assert_eq!(statuses.len(), count_after_unregister);
+    }
+
+    #[test]
+    fn place_call_with_config_dials_and_hangup_plus_unregister_returns_offline() {
+        let listener = Arc::new(DummyListener::new());
+        let handle = EngineHandle::start(listener.clone()).unwrap();
+        handle.send(EngineCmd::PlaceCallWithConfig {
+            config: sample_config(59_992),
+            target: "100".to_owned(),
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        handle.send(EngineCmd::HangupCall);
+        handle.send(EngineCmd::Unregister);
+        std::thread::sleep(Duration::from_millis(50));
+
+        let statuses = listener.statuses.lock().unwrap();
+        assert!(statuses.iter().any(|s| s == "Connecting..."));
+        assert_eq!(statuses.last().map(String::as_str), Some("Offline"));
+
+        let phases = listener.phases.lock().unwrap();
+        assert_eq!(phases.as_slice(), &[CallPhase::Dialing, CallPhase::Idle]);
     }
 }

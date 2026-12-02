@@ -791,6 +791,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_sipster_core_checksum_method_sipcore_place_call(
     ): Int
+    external fun uniffi_sipster_core_checksum_method_sipcore_place_call_with_config(
+    ): Int
     external fun uniffi_sipster_core_checksum_method_sipcore_pop_playback_pcm(
     ): Int
     external fun uniffi_sipster_core_checksum_method_sipcore_push_capture_pcm(
@@ -862,6 +864,8 @@ internal object UniffiLib {
     external fun uniffi_sipster_core_fn_method_sipcore_on_network_changed(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_sipster_core_fn_method_sipcore_place_call(`ptr`: Long,`target`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_sipster_core_fn_method_sipcore_place_call_with_config(`ptr`: Long,`config`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_sipster_core_fn_method_sipcore_pop_playback_pcm(`ptr`: Long,`frameSamples`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1034,6 +1038,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_sipster_core_checksum_method_sipcore_place_call() and 0xFFFF) != 11032) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_sipster_core_checksum_method_sipcore_place_call_with_config() and 0xFFFF) != 52396) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_sipster_core_checksum_method_sipcore_pop_playback_pcm() and 0xFFFF) != 49984) {
@@ -1581,6 +1588,8 @@ public interface SipCoreInterface {
     
     fun `placeCall`(`target`: kotlin.String)
     
+    fun `placeCallWithConfig`(`config`: SipAccountConfig, `target`: kotlin.String)
+    
     fun `popPlaybackPcm`(`frameSamples`: kotlin.UInt): List<kotlin.Short>
     
     fun `pushCapturePcm`(`samples`: List<kotlin.Short>)
@@ -1788,6 +1797,20 @@ open class SipCore: Disposable, AutoCloseable, SipCoreInterface
     UniffiLib.uniffi_sipster_core_fn_method_sipcore_place_call(
         it,
         
+        FfiConverterString.lower(`target`),_status)
+}
+    }
+    
+    
+
+    override fun `placeCallWithConfig`(`config`: SipAccountConfig, `target`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_sipster_core_fn_method_sipcore_place_call_with_config(
+        it,
+        
+        FfiConverterTypeSipAccountConfig.lower(`config`),
         FfiConverterString.lower(`target`),_status)
 }
     }

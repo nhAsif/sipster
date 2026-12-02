@@ -66,6 +66,11 @@ impl SipCore {
         self.handle.send(EngineCmd::PlaceCall(target));
     }
 
+    pub fn place_call_with_config(&self, config: SipAccountConfig, target: String) {
+        self.handle
+            .send(EngineCmd::PlaceCallWithConfig { config, target });
+    }
+
     pub fn answer_call(&self) {
         self.handle.send(EngineCmd::AnswerCall);
     }
