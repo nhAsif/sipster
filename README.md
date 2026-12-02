@@ -40,14 +40,14 @@ Cross-platform SIP/VoIP softphone for **Android (`arm64-v8a`)**, **Linux**, and 
 
 ## GitHub Release
 
-See [.github/RELEASE_SIGNING.md](.github/RELEASE_SIGNING.md) for signing configuration, then create and publish a tagged release with:
+See [.github/RELEASE_SIGNING.md](.github/RELEASE_SIGNING.md) for signing configuration. Releases are built and published exclusively via GitHub Actions (`.github/workflows/release.yml`):
 
 ```bash
 ./scripts/release.sh v1.0.0
 ```
 
-Or stage and verify artifacts locally without pushing/publishing:
+Or re-trigger an existing version via `workflow_dispatch`:
 
 ```bash
-./scripts/release.sh v1.0.0 --build-only
+./scripts/release.sh v1.0.0 --dispatch
 ```

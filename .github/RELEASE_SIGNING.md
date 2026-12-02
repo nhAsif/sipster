@@ -32,12 +32,8 @@ gh secret set KEY_PASSWORD      --body 'YOUR_PASSWORD'
 gh secret set KEY_ALIAS         --body 'sipster'
 ```
 
-## Local Signed Release Build
+## Triggering a Release (GitHub Actions Only)
 
 ```bash
-SIPSTER_KEYSTORE=release.keystore \
-SIPSTER_STORE_PASSWORD='YOUR_PASSWORD' \
-SIPSTER_KEY_ALIAS=sipster \
-SIPSTER_KEY_PASSWORD='YOUR_PASSWORD' \
-  ./scripts/release.sh v1.0.0 --build-only
+./scripts/release.sh v1.0.0
 ```
