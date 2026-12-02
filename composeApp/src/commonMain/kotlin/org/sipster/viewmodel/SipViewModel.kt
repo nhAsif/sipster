@@ -165,6 +165,7 @@ class SipViewModel(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     private var timerJob: Job? = null
+    private var previousCallPhase: SipCallPhase = sipGateway.callState.value.phase
 
     private val navigationAndDialFlow = combine(
         selectedTab,
@@ -341,6 +342,11 @@ class SipViewModel(
 
         sipGateway.callState
             .onEach { call ->
+                val prev = previousCallPhase
+                previousCallPhase = call.phase
+                if (call.phase == SipCallPhase.INCOMING && !storage.getSettings().incomingCallsEnabled) {
+                    sipGateway.hangupCall()
+                }
                 if (call.phase == SipCallPhase.IDLE) {
                     stopCallTimer()
                     callElapsedSec.value = 0L
@@ -348,6 +354,9 @@ class SipViewModel(
                     isInCallDialpadOpen.value = false
                     isCallMinimized.value = false
                     dtmfHistory.value = ""
+                    if (prev != SipCallPhase.IDLE && !storage.getSettings().incomingCallsEnabled) {
+                        sipGateway.unregister()
+                    }
                 }
             }
             .launchIn(scope)
@@ -366,7 +375,7 @@ class SipViewModel(
 
     fun initialize() {
         sipGateway.initialize()
-        if (storage.getActiveAccount() != null) {
+        if (storage.getSettings().incomingCallsEnabled && storage.getActiveAccount() != null) {
             sipGateway.registerActiveAccount()
         }
     }
@@ -541,19 +550,27 @@ class SipViewModel(
     fun saveAccount(account: SavedAccount, activate: Boolean = true): SavedAccount {
         val saved = storage.saveAccount(account, activate = activate)
         if (activate) {
-            sipGateway.registerAccount(saved)
+            if (storage.getSettings().incomingCallsEnabled) {
+                sipGateway.registerAccount(saved)
+            } else if (sipGateway.callState.value.phase == SipCallPhase.IDLE) {
+                sipGateway.unregister()
+            }
         }
         return saved
     }
 
     fun selectAccount(accountId: String) {
         val selected = storage.selectAccount(accountId) ?: return
-        sipGateway.registerAccount(selected)
+        if (storage.getSettings().incomingCallsEnabled) {
+            sipGateway.registerAccount(selected)
+        } else if (sipGateway.callState.value.phase == SipCallPhase.IDLE) {
+            sipGateway.unregister()
+        }
     }
 
     fun deleteAccount(accountId: String) {
         val next = storage.deleteAccount(accountId)
-        if (next != null) {
+        if (next != null && storage.getSettings().incomingCallsEnabled) {
             sipGateway.registerAccount(next)
         } else {
             sipGateway.unregister()
@@ -561,21 +578,32 @@ class SipViewModel(
     }
 
     fun reRegister() {
+        if (!storage.getSettings().incomingCallsEnabled && sipGateway.callState.value.phase == SipCallPhase.IDLE) {
+            sipGateway.unregister()
+            _events.tryEmit("Incoming calls are off — connects only when dialing")
+            return
+        }
         sipGateway.registerActiveAccount()
     }
 
     fun onNetworkChanged() {
-        sipGateway.onNetworkChanged()
+        if (storage.getSettings().incomingCallsEnabled || sipGateway.callState.value.phase != SipCallPhase.IDLE) {
+            sipGateway.onNetworkChanged()
+        }
     }
 
     fun setCodecPreference(codec: String) {
         storage.setCodecPreference(codec)
-        sipGateway.registerActiveAccount()
+        if (storage.getSettings().incomingCallsEnabled) {
+            sipGateway.registerActiveAccount()
+        }
     }
 
     fun setAudioEffectsEnabled(enabled: Boolean) {
         storage.setAudioEffectsEnabled(enabled)
-        sipGateway.registerActiveAccount()
+        if (storage.getSettings().incomingCallsEnabled) {
+            sipGateway.registerActiveAccount()
+        }
     }
 
     fun setAutoRecordEnabled(enabled: Boolean) {
@@ -584,6 +612,13 @@ class SipViewModel(
 
     fun setIncomingCallsEnabled(enabled: Boolean) {
         storage.setIncomingCallsEnabled(enabled)
+        if (enabled) {
+            if (storage.getActiveAccount() != null) {
+                sipGateway.registerActiveAccount()
+            }
+        } else if (sipGateway.callState.value.phase == SipCallPhase.IDLE) {
+            sipGateway.unregister()
+        }
     }
 
     fun setStatusNotificationsEnabled(enabled: Boolean) {
@@ -616,8 +651,10 @@ class SipViewModel(
         val result = runCatching { storage.importBackupJson(rawJson) }
         result.onSuccess { imported ->
             statusMessage.value = "Imported ${imported.importedAccounts} account(s)"
-            if (imported.activeAccountId != null) {
+            if (imported.activeAccountId != null && storage.getSettings().incomingCallsEnabled) {
                 sipGateway.registerActiveAccount()
+            } else if (sipGateway.callState.value.phase == SipCallPhase.IDLE) {
+                sipGateway.unregister()
             }
         }.onFailure { err ->
             _events.tryEmit(err.message ?: "Failed to import backup")

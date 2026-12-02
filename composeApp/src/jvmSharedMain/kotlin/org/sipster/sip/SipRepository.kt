@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -56,6 +57,7 @@ class SipRepository(
 ) : AutoCloseable {
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val commandQueue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private val coreLock = Any()
 
     @Volatile
@@ -127,38 +129,32 @@ class SipRepository(
         }
     }
 
+    init {
+        scope.launch {
+            for (action in commandQueue) {
+                action()
+            }
+        }
+    }
+
     /** Ensures the native [SipCore] engine is initialized and refreshes audio devices. */
     fun initialize() {
-        scope.launch {
-            runCatching {
-                val instance = ensureCore()
-                _audioDevices.value = instance.listAudioDevices()
-            }.onFailure { err ->
-                _errors.tryEmit(err.message ?: "Failed to initialize SIP core")
-            }
+        enqueueCommand("Failed to initialize SIP core") {
+            val instance = ensureCore()
+            _audioDevices.value = instance.listAudioDevices()
         }
     }
 
     fun registerAccount(account: SavedAccount) {
-        scope.launch {
-            runCatching {
-                val instance = ensureCore()
-                val settings = storage.getSettings()
-                val effectiveConfig = account.copy(
-                    codecPreference = account.codecPreference.takeIf { it.isNotBlank() && it != "auto" }
-                        ?: settings.codecPreference,
-                    echoCancellation = settings.audioEffectsEnabled && account.echoCancellation,
-                ).toUniffiConfig()
-                instance.configureAndRegister(effectiveConfig)
-                applyPreferredAudioDevices(instance)
-            }.onFailure { err ->
-                _errors.tryEmit(err.message ?: "Registration failed")
-            }
+        enqueueCommand("Registration failed") {
+            val instance = ensureCore()
+            instance.configureAndRegister(effectiveUniffiConfig(account))
+            applyPreferredAudioDevices(instance)
         }
     }
 
     fun registerActiveAccount() {
-        scope.launch {
+        enqueueCommand("Registration failed") {
             val active = storage.getActiveAccount()
             if (active == null) {
                 _registrationState.value = SipRegistrationState(
@@ -167,16 +163,28 @@ class SipRepository(
                     accountName = "",
                     transport = "",
                 )
-                return@launch
+                return@enqueueCommand
             }
-            registerAccount(active)
+            val instance = ensureCore()
+            instance.configureAndRegister(effectiveUniffiConfig(active))
+            applyPreferredAudioDevices(instance)
         }
     }
 
     fun unregister() {
-        scope.launch {
-            runCatching { ensureCore().unregister() }
-                .onFailure { err -> _errors.tryEmit(err.message ?: "Unregister failed") }
+        enqueueCommand("Unregister failed") {
+            val instance = core
+            if (instance != null) {
+                instance.unregister()
+            } else {
+                val active = storage.getActiveAccount()
+                _registrationState.value = SipRegistrationState(
+                    registered = false,
+                    status = "Offline",
+                    accountName = active?.username.orEmpty(),
+                    transport = active?.transport?.uppercase().orEmpty(),
+                )
+            }
         }
     }
 
@@ -186,9 +194,15 @@ class SipRepository(
         synchronized(sessionLock) {
             pendingOutgoingName = pendingDisplayName.trim()
         }
-        scope.launch {
-            runCatching { ensureCore().placeCall(trimmed) }
-                .onFailure { err -> _errors.tryEmit(err.message ?: "Failed to place call") }
+        enqueueCommand("Failed to place call") {
+            val instance = ensureCore()
+            val active = storage.getActiveAccount()
+            if (active != null) {
+                instance.placeCallWithConfig(effectiveUniffiConfig(active), trimmed)
+                applyPreferredAudioDevices(instance)
+            } else {
+                instance.placeCall(trimmed)
+            }
         }
     }
 
@@ -274,9 +288,10 @@ class SipRepository(
     }
 
     fun onNetworkChanged() {
-        scope.launch {
-            runCatching { ensureCore().onNetworkChanged() }
-                .onFailure { err -> _errors.tryEmit(err.message ?: "Network rebind failed") }
+        enqueueCommand("Network rebind failed") {
+            if (storage.getSettings().incomingCallsEnabled || _callState.value.phase != CallPhase.IDLE) {
+                core?.onNetworkChanged()
+            }
         }
     }
 
@@ -353,6 +368,7 @@ class SipRepository(
     }
 
     override fun close() {
+        commandQueue.close()
         scope.cancel()
         synchronized(coreLock) {
             val instance = core
@@ -361,6 +377,22 @@ class SipRepository(
                 runCatching { instance.close() }
             }
         }
+    }
+
+    private fun enqueueCommand(fallbackError: String, block: suspend () -> Unit) {
+        commandQueue.trySend {
+            runCatching { block() }
+                .onFailure { err -> _errors.tryEmit(err.message ?: fallbackError) }
+        }
+    }
+
+    private fun effectiveUniffiConfig(account: SavedAccount): SipAccountConfig {
+        val settings = storage.getSettings()
+        return account.copy(
+            codecPreference = account.codecPreference.takeIf { it.isNotBlank() && it != "auto" }
+                ?: settings.codecPreference,
+            echoCancellation = settings.audioEffectsEnabled && account.echoCancellation,
+        ).toUniffiConfig()
     }
 
     private fun ensureCore(): SipCoreInterface {
@@ -382,6 +414,10 @@ class SipRepository(
     }
 
     private fun handleCallStateUpdate(state: SipCallState) {
+        if (state.phase == CallPhase.INCOMING && !storage.getSettings().incomingCallsEnabled) {
+            hangupCall()
+            return
+        }
         val now = currentEpochMs()
         var finalizedCall: FinalizedCall? = null
         var shouldAutoRecord = false

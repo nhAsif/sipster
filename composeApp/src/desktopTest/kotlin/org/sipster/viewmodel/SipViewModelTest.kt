@@ -75,6 +75,84 @@ class SipViewModelTest {
 
         vm.close()
     }
+
+    @Test
+    fun disablingIncomingCallsDisconnectsImmediatelyAndOnlyConnectsWhenDialing() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SipsterDatabase.Schema.create(driver)
+        val storage = SipStorage(
+            database = SipsterDatabase(driver),
+            settings = VmMemorySettings(),
+            queryContext = Dispatchers.Unconfined,
+        )
+        val account = SavedAccount(id = "acc1", username = "amrip", password = "pw", server = "103.170.231.10")
+        storage.saveAccount(account, activate = true)
+
+        val sipGateway = FakeSipGateway()
+        val vm = SipViewModel(
+            storage = storage,
+            sipGateway = sipGateway,
+            amarIpGateway = FakeAmarIpGateway(),
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+
+        // Default incomingCallsEnabled = true -> initialize connects
+        vm.initialize()
+        assertTrue(vm.uiState.value.registration.registered)
+        assertEquals(1, sipGateway.registerActiveCalls)
+
+        // Turning off incoming calls immediately unregisters when idle
+        vm.setIncomingCallsEnabled(false)
+        assertFalse(vm.uiState.value.settings.incomingCallsEnabled)
+        assertFalse(vm.uiState.value.registration.registered)
+        assertEquals(1, sipGateway.unregisterCalls)
+        vm.close()
+
+        // Startup, settings changes, and account changes do NOT reconnect while incoming calls are off
+        val vmRestarted = SipViewModel(
+            storage = storage,
+            sipGateway = sipGateway,
+            amarIpGateway = FakeAmarIpGateway(),
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+        sipGateway.registerActiveCalls = 0
+        sipGateway.unregisterCalls = 0
+        vmRestarted.initialize()
+        assertEquals(0, sipGateway.registerActiveCalls)
+        assertFalse(vmRestarted.uiState.value.registration.registered)
+
+        vmRestarted.setCodecPreference("opus_first")
+        vmRestarted.setAudioEffectsEnabled(false)
+        vmRestarted.saveAccount(account.copy(displayName = "Updated"), activate = true)
+        vmRestarted.reRegister()
+        assertEquals(0, sipGateway.registerActiveCalls)
+        assertEquals(0, sipGateway.registerAccountCalls)
+        assertFalse(vmRestarted.uiState.value.registration.registered)
+
+        // Dialing connects for the call and disconnects automatically when the call ends
+        vmRestarted.placeCall("01763680018")
+        assertTrue(vmRestarted.uiState.value.call.isInCall)
+        assertTrue(vmRestarted.uiState.value.registration.registered)
+        vmRestarted.hangupCall()
+        assertFalse(vmRestarted.uiState.value.call.isInCall)
+        assertFalse(vmRestarted.uiState.value.registration.registered)
+
+        // Turning incoming calls back on reconnects right away
+        vmRestarted.setIncomingCallsEnabled(true)
+        assertTrue(vmRestarted.uiState.value.registration.registered)
+
+        // Turning off during an active call waits until the call ends, then unregisters
+        vmRestarted.placeCall("01763680018")
+        assertTrue(vmRestarted.uiState.value.call.isInCall)
+        val unregistersBeforeHangup = sipGateway.unregisterCalls
+        vmRestarted.setIncomingCallsEnabled(false)
+        assertEquals(unregistersBeforeHangup, sipGateway.unregisterCalls)
+        vmRestarted.hangupCall()
+        assertEquals(unregistersBeforeHangup + 1, sipGateway.unregisterCalls)
+        assertFalse(vmRestarted.uiState.value.registration.registered)
+
+        vmRestarted.close()
+    }
 }
 
 private class FakeSipGateway : SipGateway {
@@ -87,17 +165,26 @@ private class FakeSipGateway : SipGateway {
     override val errors = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     var lastPlacedTarget: String? = null
+    var registerActiveCalls: Int = 0
+    var registerAccountCalls: Int = 0
+    var unregisterCalls: Int = 0
 
     override fun initialize() {}
     override fun registerAccount(account: SavedAccount) {
+        registerAccountCalls++
         registrationState.value = SipRegistrationSnapshot(true, "Registered", account.username, account.transport.uppercase())
     }
-    override fun registerActiveAccount() {}
+    override fun registerActiveAccount() {
+        registerActiveCalls++
+        registrationState.value = SipRegistrationSnapshot(true, "Registered", "amrip", "UDP")
+    }
     override fun unregister() {
-        registrationState.value = SipRegistrationSnapshot()
+        unregisterCalls++
+        registrationState.value = SipRegistrationSnapshot(registered = false, status = "Offline")
     }
     override fun placeCall(target: String, pendingDisplayName: String) {
         lastPlacedTarget = target
+        registrationState.value = SipRegistrationSnapshot(true, "Connected", "amrip", "UDP")
         callState.value = SipCallSnapshot(
             phase = SipCallPhase.ACTIVE,
             remoteUri = target,

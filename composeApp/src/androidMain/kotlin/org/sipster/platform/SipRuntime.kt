@@ -94,7 +94,10 @@ class SipRuntime private constructor(context: Context) {
             .onEach { reg ->
                 if (reg.registered) {
                     SipNetworkMonitor.start(appContext) { repository.onNetworkChanged() }
-                } else if (storage.getActiveAccount() == null) {
+                } else if (
+                    storage.getActiveAccount() == null ||
+                    (!storage.getSettings().incomingCallsEnabled && repository.callState.value.phase == CallPhase.IDLE)
+                ) {
                     SipNetworkMonitor.stop()
                 }
                 updateForegroundService()
@@ -112,10 +115,12 @@ class SipRuntime private constructor(context: Context) {
 
     fun onAppForeground() {
         appInForeground = true
-        val active = storage.getActiveAccount()
-        val reg = repository.registrationState.value
-        if (active != null && !reg.registered && reg.status != "Connecting...") {
-            repository.registerAccount(active)
+        if (storage.getSettings().incomingCallsEnabled) {
+            val active = storage.getActiveAccount()
+            val reg = repository.registrationState.value
+            if (active != null && !reg.registered && reg.status != "Connecting...") {
+                repository.registerAccount(active)
+            }
         }
         AndroidContactsSync.syncAsync(appContext, storage, settings)
     }
@@ -203,7 +208,7 @@ class SipRuntime private constructor(context: Context) {
             SipCallPhase.IDLE -> {
                 audioEngine.release()
                 SipConnectionService.syncCallPhase(phase)
-                if (!appInForeground && !storage.getSettings().incomingCallsEnabled) {
+                if (!storage.getSettings().incomingCallsEnabled) {
                     repository.unregister()
                 }
             }
