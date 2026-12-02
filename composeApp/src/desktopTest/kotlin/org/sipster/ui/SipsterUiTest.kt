@@ -90,8 +90,7 @@ class SipsterUiTest {
             onNodeWithText("OUTGOING CALL TIME").assertIsDisplayed()
             onNodeWithText("OUTGOING BY NUMBER").assertIsDisplayed()
             onNodeWithText("AMARIP ACCOUNT").assertIsDisplayed()
-            onNodeWithText("7d").performClick()
-            waitForIdle()
+            onNodeWithText("Sync server").assertIsDisplayed()
 
             // 5. Open Settings and return
             onNodeWithContentDescription("Open settings").performClick()
