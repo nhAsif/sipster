@@ -28,9 +28,11 @@ import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.io.FilenameFilter
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
 
 fun main() {
     NativeLibraryLoader.load()
@@ -139,7 +141,7 @@ fun main() {
                     viewModel.refreshAudioDevices()
                 },
                 onExportBackupFile = ::saveDesktopBackupJsonToDownloads,
-                onImportBackupFile = ::pickDesktopBackupJsonFile,
+                onImportBackupFile = { onLoaded -> pickDesktopBackupJsonFile(window, onLoaded) },
             )
         }
     }
@@ -154,19 +156,25 @@ private fun saveDesktopBackupJsonToDownloads(json: String): Result<String> = run
     "Downloads/$fileName"
 }
 
-private fun pickDesktopBackupJsonFile(onLoaded: (Result<String>) -> Unit) {
-    val dialog = FileDialog(null as Frame?, "Import SIP Configuration JSON", FileDialog.LOAD).apply {
-        val downloadsDir = File(System.getProperty("user.home"), "Downloads")
-        if (downloadsDir.isDirectory) {
-            directory = downloadsDir.absolutePath
+private fun pickDesktopBackupJsonFile(
+    owner: Frame?,
+    onLoaded: (Result<String>) -> Unit,
+) {
+    SwingUtilities.invokeLater {
+        val dialog = FileDialog(owner, "Import SIP Configuration JSON", FileDialog.LOAD).apply {
+            val downloadsDir = File(System.getProperty("user.home"), "Downloads")
+            if (downloadsDir.isDirectory) {
+                directory = downloadsDir.absolutePath
+            }
+            filenameFilter = FilenameFilter { _, name -> name.endsWith(".json", ignoreCase = true) }
+            file = "*.json"
+            isVisible = true
         }
-        file = "*.json"
-        isVisible = true
-    }
-    val selectedDir = dialog.directory
-    val selectedFile = dialog.file
-    if (selectedDir != null && selectedFile != null) {
-        onLoaded(runCatching { File(selectedDir, selectedFile).readText(Charsets.UTF_8) })
+        val selectedDir = dialog.directory
+        val selectedFile = dialog.file
+        if (selectedDir != null && selectedFile != null) {
+            onLoaded(runCatching { File(selectedDir, selectedFile).readText(Charsets.UTF_8) })
+        }
     }
 }
 
