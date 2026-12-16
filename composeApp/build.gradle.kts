@@ -110,7 +110,7 @@ val appVersionName = System.getenv("SIPSTER_VERSION_NAME")
     ?.trim()
     ?.removePrefix("v")
     ?.takeIf { it.isNotBlank() }
-    ?: "1.0.9"
+    ?: "2.0.0"
 val appVersionCode = System.getenv("SIPSTER_VERSION_CODE")
     ?.trim()
     ?.toIntOrNull()
