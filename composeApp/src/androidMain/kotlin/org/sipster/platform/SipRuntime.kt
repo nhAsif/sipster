@@ -49,7 +49,7 @@ class SipRuntime private constructor(context: Context) {
         storage = storage,
         sipGateway = repository.asGateway(),
         amarIpGateway = amarIpClient,
-        appVersion = "v1.0.5",
+        appVersion = "v1.0.6",
     )
 
     @Volatile
