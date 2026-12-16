@@ -55,18 +55,20 @@ class SipsterUiTest {
             waitForIdle()
 
             // 1. Mobile Recents tab
-            onNodeWithText("TODAY").assertIsDisplayed()
-            onNodeWithText("Mona (2)").assertIsDisplayed()
-            onNodeWithText("৳8.26").assertIsDisplayed()
+            onNodeWithText("Today").assertIsDisplayed()
+            onNodeWithText("Mona").assertIsDisplayed()
+            onNodeWithText("All calls").assertIsDisplayed()
+            onNodeWithText("Missed").assertIsDisplayed()
+            onNodeWithText("· ৳8.26").assertIsDisplayed()
 
             // 1b. Navigate to Contacts tab
-            onNodeWithText("Contacts").performClick()
+            onNodeWithContentDescription("Contacts").performClick()
             waitForIdle()
             onNodeWithText("CONTACTS").assertIsDisplayed()
             onNodeWithText("Mona").assertIsDisplayed()
 
             // 2. Navigate to Keypad tab, dial "66" (T9 matches Mona), place call
-            onNodeWithText("Keypad").performClick()
+            onNodeWithContentDescription("Keypad").performClick()
             waitForIdle()
             onNodeWithText("Enter number").assertIsDisplayed()
             onNode(hasText("6") and hasClickAction()).performClick()
@@ -91,7 +93,7 @@ class SipsterUiTest {
             waitForIdle()
 
             // 4. Navigate to Stats tab
-            onNodeWithText("Stats").performClick()
+            onNodeWithContentDescription("Stats").performClick()
             waitForIdle()
             onNodeWithText("OUTGOING CALL TIME").assertIsDisplayed()
             onNodeWithText("OUTGOING BY NUMBER").assertIsDisplayed()

@@ -1,9 +1,15 @@
 package org.sipster.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -157,6 +163,13 @@ private fun resolveDestination(state: SipUiState): RootDestination = when {
     else -> RootDestination.MAIN
 }
 
+private fun tabOrder(tab: MainTab): Int = when (tab) {
+    MainTab.RECENTS -> 0
+    MainTab.CONTACTS -> 1
+    MainTab.STATS -> 2
+    MainTab.KEYPAD -> 3
+}
+
 @Composable
 private fun MobileScaffold(
     state: SipUiState,
@@ -168,9 +181,38 @@ private fun MobileScaffold(
     AnimatedContent(
         targetState = destination,
         transitionSpec = {
-            fadeIn(animationSpec = tween(durationMillis = 200)) togetherWith
-                fadeOut(animationSpec = tween(durationMillis = 150))
+            when {
+                targetState == RootDestination.SETTINGS && initialState == RootDestination.MAIN -> {
+                    (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 4 } +
+                        fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(160)))
+                }
+
+                targetState == RootDestination.MAIN && initialState == RootDestination.SETTINGS -> {
+                    (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 6 } +
+                        fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(160)))
+                }
+
+                targetState == RootDestination.ACTIVE_CALL || targetState == RootDestination.INCOMING_CALL -> {
+                    (slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 5 } +
+                        scaleIn(initialScale = 0.96f, animationSpec = tween(280)) +
+                        fadeIn(tween(220))) togetherWith
+                        fadeOut(tween(180))
+                }
+
+                initialState == RootDestination.ACTIVE_CALL || initialState == RootDestination.INCOMING_CALL -> {
+                    fadeIn(tween(220)) togetherWith
+                        (slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it / 5 } +
+                            fadeOut(tween(180)))
+                }
+
+                else -> {
+                    fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                }
+            }
         },
+        label = "MobileRootDestination",
         modifier = Modifier.fillMaxSize(),
     ) { dest ->
         when (dest) {
@@ -252,6 +294,7 @@ private fun MobileScaffold(
                             registration = state.registration,
                             balanceCompactText = state.balanceCompactText,
                             onOpenSettings = viewModel::openSettings,
+                            selectedTab = state.selectedTab,
                             onSyncServer = { viewModel.refreshProviderStats() },
                             isSyncing = state.stats.isRefreshingProviderStats,
                         )
@@ -262,8 +305,21 @@ private fun MobileScaffold(
                                 onHangup = viewModel::hangupCall,
                             )
                         }
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            when (state.selectedTab) {
+                        AnimatedContent(
+                            targetState = state.selectedTab,
+                            transitionSpec = {
+                                val forward = tabOrder(targetState) >= tabOrder(initialState)
+                                val enterOffset = { fullWidth: Int -> if (forward) fullWidth / 6 else -fullWidth / 6 }
+                                val exitOffset = { fullWidth: Int -> if (forward) -fullWidth / 8 else fullWidth / 8 }
+                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing), enterOffset) +
+                                    scaleIn(initialScale = 0.97f, animationSpec = tween(260)) +
+                                    fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(tween(200), exitOffset) + fadeOut(tween(150)))
+                            },
+                            label = "MobileMainTab",
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        ) { currentTab ->
+                            when (currentTab) {
                                 MainTab.RECENTS -> RecentsScreen(
                                     recentGroups = state.recentGroups,
                                     onCallTarget = { number, name -> viewModel.placeCall(number, name) },
@@ -393,9 +449,11 @@ private fun DesktopScaffold(
             AnimatedContent(
                 targetState = destination,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(durationMillis = 200)) togetherWith
-                        fadeOut(animationSpec = tween(durationMillis = 150))
+                    (slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 16 } +
+                        fadeIn(tween(220))) togetherWith
+                        fadeOut(tween(150))
                 },
+                label = "DesktopRootDestination",
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) { dest ->
                 when (dest) {
@@ -467,34 +525,46 @@ private fun DesktopScaffold(
                     }
 
                     RootDestination.MAIN -> {
-                        if (state.selectedTab == MainTab.STATS) {
-                            StatsScreen(
-                                stats = state.stats,
-                                isDesktop = true,
-                                onRefreshProvider = { viewModel.refreshProviderStats() },
-                                onDeleteRecording = viewModel::deleteRecording,
-                            )
-                        } else {
-                            DesktopCallingHubScreen(
-                                recentGroups = state.recentGroups,
-                                dialedInput = state.dialedInput,
-                                isUriMode = state.isUriMode,
-                                dialpadMatches = state.dialpadMatches,
-                                dialedRatePreview = state.dialedRatePreview,
-                                activeAccount = state.activeAccount,
-                                registration = state.registration,
-                                onCallTarget = { number, name -> viewModel.placeCall(number, name) },
-                                onSelectRecent = { group -> viewModel.setDialedInput(group.number) },
-                                onAppendChar = viewModel::appendDialChar,
-                                onSetInput = viewModel::setDialedInput,
-                                onBackspace = viewModel::backspaceDial,
-                                onClearDial = viewModel::clearDial,
-                                onToggleUriMode = viewModel::toggleUriMode,
-                                onSelectContact = { contact ->
-                                    viewModel.placeCall(contact.number, contact.displayName)
-                                },
-                                onPlaceCall = { viewModel.placeCall() },
-                            )
+                        AnimatedContent(
+                            targetState = state.selectedTab == MainTab.STATS,
+                            transitionSpec = {
+                                (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) {
+                                    if (targetState) it / 10 else -it / 10
+                                } + fadeIn(tween(200))) togetherWith
+                                    fadeOut(tween(150))
+                            },
+                            label = "DesktopMainTab",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { isStats ->
+                            if (isStats) {
+                                StatsScreen(
+                                    stats = state.stats,
+                                    isDesktop = true,
+                                    onRefreshProvider = { viewModel.refreshProviderStats() },
+                                    onDeleteRecording = viewModel::deleteRecording,
+                                )
+                            } else {
+                                DesktopCallingHubScreen(
+                                    recentGroups = state.recentGroups,
+                                    dialedInput = state.dialedInput,
+                                    isUriMode = state.isUriMode,
+                                    dialpadMatches = state.dialpadMatches,
+                                    dialedRatePreview = state.dialedRatePreview,
+                                    activeAccount = state.activeAccount,
+                                    registration = state.registration,
+                                    onCallTarget = { number, name -> viewModel.placeCall(number, name) },
+                                    onSelectRecent = { group -> viewModel.setDialedInput(group.number) },
+                                    onAppendChar = viewModel::appendDialChar,
+                                    onSetInput = viewModel::setDialedInput,
+                                    onBackspace = viewModel::backspaceDial,
+                                    onClearDial = viewModel::clearDial,
+                                    onToggleUriMode = viewModel::toggleUriMode,
+                                    onSelectContact = { contact ->
+                                        viewModel.placeCall(contact.number, contact.displayName)
+                                    },
+                                    onPlaceCall = { viewModel.placeCall() },
+                                )
+                            }
                         }
                     }
                 }

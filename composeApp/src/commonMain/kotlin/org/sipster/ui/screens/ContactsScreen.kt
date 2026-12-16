@@ -18,10 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +37,7 @@ import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
 import org.sipster.ui.components.MonogramAvatar
+import org.sipster.ui.components.PillSearchBar
 import org.sipster.ui.components.SectionOverline
 import org.sipster.ui.icons.SipIcons
 
@@ -64,40 +62,22 @@ fun ContactsScreen(
             start = SipSpacing.PageMargin,
             end = SipSpacing.PageMargin,
             top = SipSpacing.GutterXs,
-            bottom = 112.dp,
+            bottom = 104.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
     ) {
-        item(key = "contacts_header") {
-            ContactsHeaderRow(count = filteredContacts.size)
-            Spacer(modifier = Modifier.height(SipSpacing.GutterSm))
+        item(key = "contacts_search") {
+            PillSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = "Search people or numbers",
+            )
+            Spacer(modifier = Modifier.height(SipSpacing.GutterMd))
         }
 
-        item(key = "contacts_search") {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search contacts") },
-                singleLine = true,
-                trailingIcon = if (searchQuery.isNotEmpty()) {
-                    {
-                        TextButton(onClick = { searchQuery = "" }) {
-                            Text("Clear")
-                        }
-                    }
-                } else {
-                    null
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                shape = SipShapeTokens.Full,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(SipSpacing.GutterSm))
+        item(key = "contacts_header") {
+            ContactsHeaderRow(count = filteredContacts.size)
+            Spacer(modifier = Modifier.height(SipSpacing.GutterXs))
         }
 
         if (filteredContacts.isEmpty()) {

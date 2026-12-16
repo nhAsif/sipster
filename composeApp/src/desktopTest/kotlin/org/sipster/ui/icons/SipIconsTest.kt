@@ -20,6 +20,7 @@ class SipIconsTest {
             "check",
             "chevron_right",
             "circle",
+            "close",
             "cloud_upload",
             "dialpad",
             "expand_more",
@@ -37,11 +38,12 @@ class SipIconsTest {
             "radio_button_checked",
             "refresh",
             "schedule",
+            "search",
             "settings",
             "volume_up",
             "wifi",
         )
-        assertEquals(33, SipIcons.all.size)
+        assertEquals(35, SipIcons.all.size)
         assertEquals(expectedNames, SipIcons.all.keys)
     }
 }

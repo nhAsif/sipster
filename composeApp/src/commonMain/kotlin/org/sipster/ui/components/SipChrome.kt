@@ -1,7 +1,18 @@
 package org.sipster.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +42,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,14 +59,16 @@ import org.sipster.viewmodel.CallUiState
 import org.sipster.viewmodel.MainTab
 
 /**
- * Shared mobile top app bar matching `designs/sipster_m3e_recents/code.html`:
- * `"SIPster"` + live SIP status dot on left, compact balance + `40.dp` settings icon button on right.
+ * Expressive mobile top app bar matching the screenshot:
+ * Compact `"SIPster"` + live SIP status dot + balance eyebrow above a large colored tab title
+ * (`Recents`, `Contacts`, `Keypad`, `Stats`), with circular action buttons on the right.
  */
 @Composable
 fun SipTopAppBar(
     registration: SipRegistrationSnapshot,
     balanceCompactText: String,
     onOpenSettings: () -> Unit,
+    selectedTab: MainTab = MainTab.RECENTS,
     onSyncServer: (() -> Unit)? = null,
     isSyncing: Boolean = false,
     modifier: Modifier = Modifier,
@@ -63,6 +79,12 @@ fun SipTopAppBar(
         animationSpec = tween(durationMillis = 150),
     )
     val statusLabel = if (registration.registered) "SIP Online" else registration.status.ifBlank { "Offline" }
+    val tabTitle = when (selectedTab) {
+        MainTab.RECENTS -> "Recents"
+        MainTab.CONTACTS -> "Contacts"
+        MainTab.KEYPAD -> "Keypad"
+        MainTab.STATS -> "Stats"
+    }
 
     Row(
         modifier = modifier
@@ -72,44 +94,67 @@ fun SipTopAppBar(
             .padding(
                 start = SipSpacing.PageMargin,
                 end = SipSpacing.PageMargin,
-                top = SipSpacing.GutterLg,
-                bottom = SipSpacing.GutterMd,
+                top = SipSpacing.GutterMd,
+                bottom = SipSpacing.GutterSm,
             ),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+        Column(
             modifier = Modifier.weight(1f, fill = false),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                text = "SIPster",
-                style = SipTypeTokens.HeadlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Icon(
-                imageVector = SipIcons.Circle,
-                contentDescription = statusLabel,
-                tint = statusColor,
-                modifier = Modifier.size(12.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+            ) {
+                Text(
+                    text = "SIPster",
+                    style = SipTypeTokens.LabelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = SipIcons.Circle,
+                    contentDescription = statusLabel,
+                    tint = statusColor,
+                    modifier = Modifier.size(8.dp),
+                )
+                if (balanceCompactText.isNotBlank()) {
+                    Text(
+                        text = "· $balanceCompactText",
+                        style = SipTypeTokens.LabelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            AnimatedContent(
+                targetState = tabTitle,
+                transitionSpec = {
+                    (slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 3 } +
+                        fadeIn(tween(200))) togetherWith
+                        (slideOutVertically(tween(150)) { -it / 3 } + fadeOut(tween(140)))
+                },
+                label = "TopBarTitle",
+            ) { title ->
+                Text(
+                    text = title,
+                    style = SipTypeTokens.DisplayLargeMobile,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+            modifier = Modifier.padding(bottom = 2.dp),
         ) {
-            if (balanceCompactText.isNotBlank()) {
-                Text(
-                    text = balanceCompactText,
-                    style = SipTypeTokens.TitleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
             if (onSyncServer != null) {
                 Box(
                     modifier = Modifier
@@ -328,8 +373,8 @@ fun DesktopTopAppBar(
 }
 
 /**
- * Mobile M3E bottom navigation bar with 4 tabs (`Recents`, `Contacts`, `Keypad`, `Stats`) and
- * `64x32dp` `secondaryContainer` pill indicator.
+ * Floating M3E pill navigation bar (`Recents`, `Contacts`, `Stats`) + detached squircle `Keypad` FAB
+ * matching the expressive Phone app layout.
  */
 @Composable
 fun MobileBottomNavBar(
@@ -337,51 +382,98 @@ fun MobileBottomNavBar(
     onSelectTab: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    val isKeypadSelected = selectedTab == MainTab.KEYPAD
+    val keypadBg by animateColorAsState(
+        targetValue = if (isKeypadSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        animationSpec = tween(durationMillis = 200),
+    )
+    val keypadTint by animateColorAsState(
+        targetValue = if (isKeypadSelected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        },
+        animationSpec = tween(durationMillis = 200),
+    )
+    val keypadScale by animateFloatAsState(
+        targetValue = if (isKeypadSelected) 1.05f else 1f,
+        animationSpec = tween(durationMillis = 180),
+    )
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .navigationBarsPadding()
+            .padding(
+                start = SipSpacing.PageMargin,
+                end = SipSpacing.PageMargin,
+                bottom = SipSpacing.GutterMd,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = SipSpacing.GutterMd, vertical = SipSpacing.GutterSm),
-            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = SipShapeTokens.Full,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 4.dp,
+            shadowElevation = 8.dp,
         ) {
-            MobileNavItem(
-                label = "Recents",
-                icon = SipIcons.Schedule,
-                selected = selectedTab == MainTab.RECENTS,
-                onClick = { onSelectTab(MainTab.RECENTS) },
-                modifier = Modifier.weight(1f),
-            )
-            MobileNavItem(
-                label = "Contacts",
-                icon = SipIcons.Person,
-                selected = selectedTab == MainTab.CONTACTS,
-                onClick = { onSelectTab(MainTab.CONTACTS) },
-                modifier = Modifier.weight(1f),
-            )
-            MobileNavItem(
-                label = "Keypad",
-                icon = SipIcons.Dialpad,
-                selected = selectedTab == MainTab.KEYPAD,
-                onClick = { onSelectTab(MainTab.KEYPAD) },
-                modifier = Modifier.weight(1f),
-            )
-            MobileNavItem(
-                label = "Stats",
-                icon = SipIcons.BarChart,
-                selected = selectedTab == MainTab.STATS,
-                onClick = { onSelectTab(MainTab.STATS) },
-                modifier = Modifier.weight(1f),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MobileNavItem(
+                    label = "Recents",
+                    icon = SipIcons.Schedule,
+                    selected = selectedTab == MainTab.RECENTS,
+                    onClick = { onSelectTab(MainTab.RECENTS) },
+                )
+                MobileNavItem(
+                    label = "Contacts",
+                    icon = SipIcons.Person,
+                    selected = selectedTab == MainTab.CONTACTS,
+                    onClick = { onSelectTab(MainTab.CONTACTS) },
+                )
+                MobileNavItem(
+                    label = "Stats",
+                    icon = SipIcons.BarChart,
+                    selected = selectedTab == MainTab.STATS,
+                    onClick = { onSelectTab(MainTab.STATS) },
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .size(56.dp)
+                .scale(keypadScale)
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(
+                    role = Role.Tab,
+                    onClickLabel = "Keypad",
+                    onClick = { onSelectTab(MainTab.KEYPAD) },
+                )
+                .semantics { contentDescription = "Keypad" },
+            shape = RoundedCornerShape(18.dp),
+            color = keypadBg,
+            shadowElevation = 8.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = SipIcons.Dialpad,
+                    contentDescription = "Keypad",
+                    tint = keypadTint,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
     }
 }
@@ -396,52 +488,52 @@ private fun MobileNavItem(
 ) {
     val indicatorColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            Color.Transparent
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = tween(durationMillis = 200),
     )
-    val contentTint = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val labelColor = if (selected) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val contentTint by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(durationMillis = 180),
+    )
 
-    Column(
+    Row(
         modifier = modifier
-            .clip(SipShapeTokens.Small)
+            .height(44.dp)
+            .clip(SipShapeTokens.Full)
+            .background(indicatorColor)
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(vertical = SipSpacing.GutterXs),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+            .padding(horizontal = if (selected) 18.dp else 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .width(64.dp)
-                .height(32.dp)
-                .clip(SipShapeTokens.Full)
-                .background(indicatorColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = contentTint,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Text(
-            text = label,
-            style = SipTypeTokens.LabelSmall,
-            color = labelColor,
-            maxLines = 1,
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = contentTint,
+            modifier = Modifier.size(20.dp),
         )
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+            exit = shrinkHorizontally(tween(160)) + fadeOut(tween(120)),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    style = SipTypeTokens.LabelLarge,
+                    color = contentTint,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
