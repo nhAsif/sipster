@@ -96,7 +96,7 @@ class SipsterUiTest {
             // 4. Navigate to Stats tab
             onNodeWithContentDescription("Stats").performClick()
             waitForIdle()
-            onNodeWithText("OUTGOING CALL TIME").assertIsDisplayed()
+            onNodeWithText("ACCOUNT BALANCE").assertIsDisplayed()
             onNodeWithText("OUTGOING BY NUMBER").assertIsDisplayed()
             onNodeWithText("AMARIP ACCOUNT").assertIsDisplayed()
             onNodeWithContentDescription("Sync server").assertIsDisplayed()
@@ -112,7 +112,7 @@ class SipsterUiTest {
 
             onNodeWithContentDescription("Back to SIPster").performClick()
             waitForIdle()
-            onNodeWithText("OUTGOING CALL TIME").assertIsDisplayed()
+            onNodeWithText("ACCOUNT BALANCE").assertIsDisplayed()
         } finally {
             harness.viewModel.close()
         }
