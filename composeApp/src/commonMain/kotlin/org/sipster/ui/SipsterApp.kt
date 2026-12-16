@@ -252,6 +252,8 @@ private fun MobileScaffold(
                             registration = state.registration,
                             balanceCompactText = state.balanceCompactText,
                             onOpenSettings = viewModel::openSettings,
+                            onSyncServer = { viewModel.refreshProviderStats() },
+                            isSyncing = state.stats.isRefreshingProviderStats,
                         )
                         if (state.call.isInCall && state.call.isMinimized) {
                             ReturnToCallBanner(
@@ -372,6 +374,12 @@ private fun DesktopScaffold(
                 } else {
                     null
                 },
+                onSyncServer = if (destination != RootDestination.SETTINGS) {
+                    { viewModel.refreshProviderStats() }
+                } else {
+                    null
+                },
+                isSyncing = state.stats.isRefreshingProviderStats,
             )
 
             if (state.call.isInCall && state.call.isMinimized && destination != RootDestination.ACTIVE_CALL) {

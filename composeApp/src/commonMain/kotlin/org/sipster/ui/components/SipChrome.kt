@@ -53,6 +53,8 @@ fun SipTopAppBar(
     registration: SipRegistrationSnapshot,
     balanceCompactText: String,
     onOpenSettings: () -> Unit,
+    onSyncServer: (() -> Unit)? = null,
+    isSyncing: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val semantics = LocalSipSemanticColors.current
@@ -107,6 +109,32 @@ fun SipTopAppBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
+            }
+            if (onSyncServer != null) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(
+                            enabled = !isSyncing,
+                            onClickLabel = "Sync server",
+                            role = Role.Button,
+                            onClick = onSyncServer,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SipIcons.Refresh,
+                        contentDescription = if (isSyncing) "Syncing server" else "Sync server",
+                        tint = if (isSyncing) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -184,6 +212,8 @@ fun DesktopTopAppBar(
     accountSummary: String,
     balanceCompactText: String,
     trailingLockCodec: String? = null,
+    onSyncServer: (() -> Unit)? = null,
+    isSyncing: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val semantics = LocalSipSemanticColors.current
@@ -260,6 +290,32 @@ fun DesktopTopAppBar(
                             style = SipTypeTokens.TitleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    if (onSyncServer != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable(
+                                    enabled = !isSyncing,
+                                    onClickLabel = "Sync server",
+                                    role = Role.Button,
+                                    onClick = onSyncServer,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = SipIcons.Refresh,
+                                contentDescription = if (isSyncing) "Syncing server" else "Sync server",
+                                tint = if (isSyncing) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }

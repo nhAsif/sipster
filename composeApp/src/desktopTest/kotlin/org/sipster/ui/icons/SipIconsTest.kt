@@ -35,12 +35,13 @@ class SipIconsTest {
             "person",
             "phone_forwarded",
             "radio_button_checked",
+            "refresh",
             "schedule",
             "settings",
             "volume_up",
             "wifi",
         )
-        assertEquals(32, SipIcons.all.size)
+        assertEquals(33, SipIcons.all.size)
         assertEquals(expectedNames, SipIcons.all.keys)
     }
 }

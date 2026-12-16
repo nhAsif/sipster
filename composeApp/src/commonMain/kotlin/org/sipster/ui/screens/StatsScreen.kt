@@ -88,12 +88,6 @@ private fun MobileStatsContent(
         ),
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
     ) {
-        item(key = "stats_sync_row") {
-            StatsSyncRow(
-                isRefreshing = stats.isRefreshingProviderStats,
-                onRefreshProvider = onRefreshProvider,
-            )
-        }
         item(key = "stats_hero") {
             OutgoingHeroCard(stats = stats, isDesktop = false)
         }
@@ -141,11 +135,6 @@ private fun DesktopStatsContent(
                 .padding(SipSpacing.GutterXl),
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
         ) {
-            StatsSyncRow(
-                isRefreshing = stats.isRefreshingProviderStats,
-                onRefreshProvider = onRefreshProvider,
-            )
-
             // Top Row: 7:5 Outgoing Call Time + AmarIP Account
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
@@ -214,29 +203,6 @@ private fun DesktopStatsContent(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun StatsSyncRow(
-    isRefreshing: Boolean,
-    onRefreshProvider: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(
-            onClick = onRefreshProvider,
-            enabled = !isRefreshing,
-        ) {
-            Text(
-                text = if (isRefreshing) "Syncing…" else "Sync server",
-                style = SipTypeTokens.LabelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
         }
     }
 }
