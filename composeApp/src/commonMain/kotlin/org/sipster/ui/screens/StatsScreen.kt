@@ -52,6 +52,8 @@ fun StatsScreen(
     isDesktop: Boolean,
     onRefreshProvider: () -> Unit,
     onDeleteRecording: (Long) -> Unit,
+    onOpenRecording: ((String) -> Unit)? = null,
+    onShareRecording: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (isDesktop) {
@@ -59,6 +61,8 @@ fun StatsScreen(
             stats = stats,
             onRefreshProvider = onRefreshProvider,
             onDeleteRecording = onDeleteRecording,
+            onOpenRecording = onOpenRecording,
+            onShareRecording = onShareRecording,
             modifier = modifier,
         )
     } else {
@@ -66,6 +70,8 @@ fun StatsScreen(
             stats = stats,
             onRefreshProvider = onRefreshProvider,
             onDeleteRecording = onDeleteRecording,
+            onOpenRecording = onOpenRecording,
+            onShareRecording = onShareRecording,
             modifier = modifier,
         )
     }
@@ -76,6 +82,8 @@ private fun MobileStatsContent(
     stats: StatsUiState,
     onRefreshProvider: () -> Unit,
     onDeleteRecording: (Long) -> Unit,
+    onOpenRecording: ((String) -> Unit)?,
+    onShareRecording: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -98,6 +106,8 @@ private fun MobileStatsContent(
             RecordingsSection(
                 recordings = stats.recordings,
                 onDeleteRecording = onDeleteRecording,
+                onOpenRecording = onOpenRecording,
+                onShareRecording = onShareRecording,
             )
         }
         item(key = "stats_amarip") {
@@ -121,6 +131,8 @@ private fun DesktopStatsContent(
     stats: StatsUiState,
     onRefreshProvider: () -> Unit,
     onDeleteRecording: (Long) -> Unit,
+    onOpenRecording: ((String) -> Unit)?,
+    onShareRecording: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -168,6 +180,8 @@ private fun DesktopStatsContent(
                     RecordingsSection(
                         recordings = stats.recordings,
                         onDeleteRecording = onDeleteRecording,
+                        onOpenRecording = onOpenRecording,
+                        onShareRecording = onShareRecording,
                     )
                 }
 
@@ -441,6 +455,8 @@ private fun PerNumberStatRow(
 private fun RecordingsSection(
     recordings: List<RecordingEntry>,
     onDeleteRecording: (Long) -> Unit,
+    onOpenRecording: ((String) -> Unit)?,
+    onShareRecording: ((String) -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
         SectionOverline("Recordings")
@@ -496,6 +512,24 @@ private fun RecordingsSection(
                                 style = SipTypeTokens.MonoSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                        if (onOpenRecording != null) {
+                            TextButton(onClick = { onOpenRecording(rec.filePath) }) {
+                                Text(
+                                    text = "Play",
+                                    style = SipTypeTokens.LabelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        if (onShareRecording != null) {
+                            TextButton(onClick = { onShareRecording(rec.filePath) }) {
+                                Text(
+                                    text = "Share",
+                                    style = SipTypeTokens.LabelLarge,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
                         }
                         TextButton(onClick = { onDeleteRecording(rec.id) }) {
                             Text(

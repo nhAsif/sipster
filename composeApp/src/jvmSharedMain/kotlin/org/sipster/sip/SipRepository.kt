@@ -41,6 +41,9 @@ import uniffi.sipster_core.SipEventListener
 import uniffi.sipster_core.SipRegistrationState
 import uniffi.sipster_core.SipTransport
 import java.io.File
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 data class RecordingStatus(
     val isRecording: Boolean = false,
@@ -55,6 +58,7 @@ class SipRepository(
     private val storage: SipStorage,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val recordingsDirProvider: () -> File = { defaultRecordingsDir() },
+    private val onRecordingSaved: (File) -> Unit = {},
     private val coreFactory: (SipEventListener) -> SipCoreInterface = { listener -> SipCore(listener) },
     private val hasNetworkConnectivity: () -> Boolean = { true },
 ) : AutoCloseable {
@@ -575,6 +579,9 @@ class SipRepository(
                 val recFile = call.recordingPath?.let(::File)
                 val validRecPath = recFile?.takeIf { it.exists() && it.length() > 44L }?.absolutePath
                 val recBytes = recFile?.takeIf { validRecPath != null }?.length() ?: 0L
+                if (validRecPath != null && recFile != null) {
+                    runCatching { onRecordingSaved(recFile) }
+                }
                 storage.recordCall(
                     number = call.number,
                     displayName = resolvedName,
@@ -668,10 +675,40 @@ class SipRepository(
     private fun nextRecordingPath(): String {
         val dir = recordingsDirProvider()
         dir.mkdirs()
-        val number = synchronized(sessionLock) { sessionNumber }
+        val rawNumber: String
+        val rawName: String
+        val direction: Int
+        synchronized(sessionLock) {
+            rawNumber = sessionNumber
+            rawName = sessionDisplayName
+            direction = sessionDirection
+        }
+        val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
+            .format(ZonedDateTime.now())
+        val dirTag = if (direction == CallDirection.INCOMING) "in" else "out"
+        val number = rawNumber
             .replace(Regex("[^A-Za-z0-9_+-]"), "")
             .ifBlank { "call" }
-        return File(dir, "sipster_${number}_${currentEpochMs()}.wav").absolutePath
+        val resolvedName = if (rawName.isBlank() || rawName == rawNumber) {
+            storage.resolveContactName(rawNumber)
+        } else {
+            rawName
+        }
+        val safeName = resolvedName
+            .trim()
+            .replace(Regex("[^A-Za-z0-9_.-]+"), "_")
+            .trim('_')
+            .takeIf { it.isNotBlank() && it != number }
+        val filename = buildString {
+            append(timestamp)
+            append('_').append(dirTag)
+            append('_').append(number)
+            if (safeName != null) {
+                append('_').append(safeName)
+            }
+            append(".wav")
+        }
+        return File(dir, filename).absolutePath
     }
 
     private data class FinalizedCall(

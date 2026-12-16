@@ -1,6 +1,11 @@
 package org.sipster.platform
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Log
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +41,7 @@ class SipRuntime private constructor(context: Context) {
     val repository: SipRepository = SipRepository(
         storage = storage,
         recordingsDirProvider = { File(appContext.filesDir, "recordings") },
+        onRecordingSaved = { file -> exportRecordingToSipRecordings(appContext, file) },
         hasNetworkConnectivity = { SipNetworkMonitor.hasValidatedInternet() },
     )
 
@@ -341,6 +347,39 @@ class SipRuntime private constructor(context: Context) {
             instance?.let { return it }
             return synchronized(this) {
                 instance ?: SipRuntime(context).also { instance = it }
+            }
+        }
+
+        private fun exportRecordingToSipRecordings(context: Context, sourceFile: File) {
+            if (!sourceFile.exists() || sourceFile.length() <= 44L) return
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Audio.Media.DISPLAY_NAME, sourceFile.name)
+                        put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                        put(
+                            MediaStore.Audio.Media.RELATIVE_PATH,
+                            "${Environment.DIRECTORY_RECORDINGS}/siprecordings",
+                        )
+                        put(MediaStore.Audio.Media.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: return
+                    resolver.openOutputStream(uri)?.use { out ->
+                        sourceFile.inputStream().use { input -> input.copyTo(out) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                } else {
+                    @Suppress("DEPRECATION")
+                    val root = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_RECORDINGS)
+                    val targetDir = File(root, "siprecordings").apply { mkdirs() }
+                    sourceFile.copyTo(File(targetDir, sourceFile.name), overwrite = true)
+                }
+            }.onFailure { err ->
+                Log.w("SipRuntime", "Failed to export recording to siprecordings: ${err.message}")
             }
         }
     }

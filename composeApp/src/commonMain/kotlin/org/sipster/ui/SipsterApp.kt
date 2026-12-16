@@ -85,6 +85,8 @@ fun SipsterApp(
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)? = null,
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
+    onOpenRecording: ((String) -> Unit)? = null,
+    onShareRecording: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -134,6 +136,8 @@ fun SipsterApp(
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
                     onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                    onOpenRecording = onOpenRecording,
+                    onShareRecording = onShareRecording,
                 )
             } else {
                 MobileScaffold(
@@ -145,6 +149,8 @@ fun SipsterApp(
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
                     onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                    onOpenRecording = onOpenRecording,
+                    onShareRecording = onShareRecording,
                 )
             }
 
@@ -189,6 +195,8 @@ private fun MobileScaffold(
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
     onOpenSystemCallingAccounts: (() -> Unit)?,
+    onOpenRecording: ((String) -> Unit)?,
+    onShareRecording: ((String) -> Unit)?,
 ) {
     AnimatedContent(
         targetState = destination,
@@ -379,6 +387,8 @@ private fun MobileScaffold(
                                     isDesktop = false,
                                     onRefreshProvider = { viewModel.refreshProviderStats() },
                                     onDeleteRecording = viewModel::deleteRecording,
+                                    onOpenRecording = onOpenRecording,
+                                    onShareRecording = onShareRecording,
                                 )
                             }
                         }
@@ -405,6 +415,8 @@ private fun DesktopScaffold(
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
     onOpenSystemCallingAccounts: (() -> Unit)?,
+    onOpenRecording: ((String) -> Unit)?,
+    onShareRecording: ((String) -> Unit)?,
 ) {
     val accountSummary = state.activeAccount?.let { acc ->
         val name = acc.label.ifBlank { acc.username }
@@ -569,6 +581,8 @@ private fun DesktopScaffold(
                                     isDesktop = true,
                                     onRefreshProvider = { viewModel.refreshProviderStats() },
                                     onDeleteRecording = viewModel::deleteRecording,
+                                    onOpenRecording = onOpenRecording,
+                                    onShareRecording = onShareRecording,
                                 )
                             } else {
                                 DesktopCallingHubScreen(
