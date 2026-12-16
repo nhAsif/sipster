@@ -63,6 +63,9 @@ fun SettingsScreen(
     onCycleThemeMode: () -> Unit,
     onToggleStatusNotifications: (Boolean) -> Unit,
     onOpenBackup: () -> Unit,
+    systemCallingAccountEnabled: Boolean = false,
+    onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
+    onOpenSystemCallingAccounts: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (isDesktop) {
@@ -101,6 +104,9 @@ fun SettingsScreen(
                             onToggleAudioEffects = onToggleAudioEffects,
                             onToggleAutoRecord = onToggleAutoRecord,
                             onToggleIncomingCalls = onToggleIncomingCalls,
+                            systemCallingAccountEnabled = systemCallingAccountEnabled,
+                            onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
+                            onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
                         )
                     }
 
@@ -155,6 +161,9 @@ fun SettingsScreen(
                 onToggleAudioEffects = onToggleAudioEffects,
                 onToggleAutoRecord = onToggleAutoRecord,
                 onToggleIncomingCalls = onToggleIncomingCalls,
+                systemCallingAccountEnabled = systemCallingAccountEnabled,
+                onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
+                onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
             )
             NetworkSystemSettingsGroup(
                 activeAccount = activeAccount,
@@ -313,6 +322,9 @@ private fun CallingAudioSettingsGroup(
     onToggleAudioEffects: (Boolean) -> Unit,
     onToggleAutoRecord: (Boolean) -> Unit,
     onToggleIncomingCalls: (Boolean) -> Unit,
+    systemCallingAccountEnabled: Boolean = false,
+    onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
+    onOpenSystemCallingAccounts: (() -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
         SectionOverline("Calling & audio")
@@ -347,6 +359,23 @@ private fun CallingAudioSettingsGroup(
                 checked = settings.incomingCallsEnabled,
                 onCheckedChange = onToggleIncomingCalls,
             )
+            if (onOpenSystemCallingAccounts != null) {
+                SettingsToggleRow(
+                    title = "System dialer integration",
+                    description = "Dial via SIPster from your phone's native dialer and SIM picker",
+                    leadingIcon = SipIcons.Dialpad,
+                    checked = settings.systemDialerIntegrationEnabled,
+                    onCheckedChange = onToggleSystemDialerIntegration,
+                )
+                if (settings.systemDialerIntegrationEnabled) {
+                    SettingsActionRow(
+                        title = "Calling accounts",
+                        leadingIcon = SipIcons.Call,
+                        trailingText = if (systemCallingAccountEnabled) "Enabled" else "Enable in system",
+                        onClick = onOpenSystemCallingAccounts,
+                    )
+                }
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,8 +17,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.sipster.platform.AndroidContactsSync
 import org.sipster.platform.SipCallService
+import org.sipster.platform.SipConnectionService
 import org.sipster.platform.SipRuntime
 import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.MainTab
@@ -29,6 +33,7 @@ import org.sipster.viewmodel.MainTab
 class MainActivity : ComponentActivity() {
 
     private lateinit var runtime: SipRuntime
+    private var systemCallingAccountEnabled by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -72,7 +77,12 @@ class MainActivity : ComponentActivity() {
                 setShowWhenLocked(state.call.isInCall)
                 setTurnScreenOn(state.call.isInCall)
             }
-            SipsterApp(viewModel = runtime.viewModel)
+            SipsterApp(
+                viewModel = runtime.viewModel,
+                systemCallingAccountEnabled = systemCallingAccountEnabled,
+                onToggleSystemDialerIntegration = ::handleSystemDialerIntegrationToggle,
+                onOpenSystemCallingAccounts = ::openSystemCallingAccounts,
+            )
         }
     }
 
@@ -85,6 +95,56 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         runtime.onAppForeground()
+        refreshSystemCallingAccountState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSystemCallingAccountState()
+    }
+
+    private fun refreshSystemCallingAccountState() {
+        systemCallingAccountEnabled = SipConnectionService.isCallProviderAccountEnabled(applicationContext)
+    }
+
+    private fun handleSystemDialerIntegrationToggle(enabled: Boolean) {
+        runtime.viewModel.setSystemDialerIntegrationEnabled(enabled)
+        if (enabled) {
+            requestSystemDialerPermissions()
+            SipConnectionService.registerCallProviderAccount(applicationContext)
+            refreshSystemCallingAccountState()
+            if (!systemCallingAccountEnabled) {
+                openSystemCallingAccounts()
+            }
+        } else {
+            SipConnectionService.unregisterCallProviderAccount(applicationContext)
+            refreshSystemCallingAccountState()
+        }
+    }
+
+    private fun openSystemCallingAccounts() {
+        SipConnectionService.registerCallProviderAccount(applicationContext)
+        val opened = SipConnectionService.openCallingAccountsSettings(this)
+        if (opened) {
+            Toast.makeText(this, "Enable calling account for SIPster", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, "Open Phone app > Settings > Calling accounts to enable SIPster", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun requestSystemDialerPermissions() {
+        val needed = buildList {
+            add(Manifest.permission.CALL_PHONE)
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+        }.filter { perm ->
+            checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED
+        }
+        if (needed.isNotEmpty()) {
+            permissionLauncher.launch(needed.toTypedArray())
+        }
     }
 
     override fun onStop() {

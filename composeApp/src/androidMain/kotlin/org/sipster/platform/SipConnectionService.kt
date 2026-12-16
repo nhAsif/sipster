@@ -3,7 +3,9 @@ package org.sipster.platform
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,32 +18,43 @@ import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
+import org.sipster.R
 import org.sipster.domain.SipCallPhase
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Self-managed Android [ConnectionService] (`MANAGE_OWN_CALLS`) integrating SIPster calls with
- * system Telecom audio routing, Bluetooth call buttons, and DND/automotive call awareness.
+ * Android [ConnectionService] integrating SIPster with Telecom:
+ * - Self-managed (`CAPABILITY_SELF_MANAGED`) for default audio routing, Bluetooth, and DND awareness.
+ * - Managed Call Provider (`CAPABILITY_CALL_PROVIDER`) for native system dialer / SIM-picker integration.
  */
 class SipConnectionService : ConnectionService() {
 
     companion object {
         private const val TAG = "SipConnectionService"
-        private const val ACCOUNT_ID = "sipster_self_managed"
+        private const val ACCOUNT_ID_SELF_MANAGED = "sipster_self_managed"
+        private const val ACCOUNT_ID_CALL_PROVIDER = "sipster_call_provider"
         private const val EXTRA_REMOTE_URI = "org.sipster.telecom.REMOTE_URI"
         private const val EXTRA_DISPLAY_NAME = "org.sipster.telecom.DISPLAY_NAME"
+        private const val EXTRA_INITIATED_BY_SIPSTER = "org.sipster.telecom.INITIATED_BY_SIPSTER"
 
         private val activeConnectionRef = AtomicReference<SipConnection?>(null)
 
-        fun accountHandle(context: Context): PhoneAccountHandle = PhoneAccountHandle(
+        fun accountHandle(context: Context): PhoneAccountHandle = selfManagedHandle(context)
+
+        fun selfManagedHandle(context: Context): PhoneAccountHandle = PhoneAccountHandle(
             ComponentName(context.applicationContext, SipConnectionService::class.java),
-            ACCOUNT_ID,
+            ACCOUNT_ID_SELF_MANAGED,
+        )
+
+        fun callProviderHandle(context: Context): PhoneAccountHandle = PhoneAccountHandle(
+            ComponentName(context.applicationContext, SipConnectionService::class.java),
+            ACCOUNT_ID_CALL_PROVIDER,
         )
 
         fun registerPhoneAccount(context: Context) {
             val telecom = context.applicationContext.getSystemService(TelecomManager::class.java) ?: return
             runCatching {
-                val account = PhoneAccount.builder(accountHandle(context), "SIPster")
+                val account = PhoneAccount.builder(selfManagedHandle(context), "SIPster")
                     .setCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
                     .addSupportedUriScheme(PhoneAccount.SCHEME_SIP)
                     .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
@@ -52,33 +65,103 @@ class SipConnectionService : ConnectionService() {
             }
         }
 
+        fun registerCallProviderAccount(context: Context) {
+            val appContext = context.applicationContext
+            val telecom = appContext.getSystemService(TelecomManager::class.java) ?: return
+            runCatching {
+                val account = PhoneAccount.builder(callProviderHandle(appContext), "SIPster")
+                    .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER)
+                    .setIcon(Icon.createWithResource(appContext, R.mipmap.ic_launcher))
+                    .setShortDescription("SIPster VoIP calling")
+                    .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                    .addSupportedUriScheme(PhoneAccount.SCHEME_SIP)
+                    .build()
+                telecom.registerPhoneAccount(account)
+            }.onFailure { err ->
+                Log.w(TAG, "registerCallProviderAccount failed: ${err.message}")
+            }
+        }
+
+        fun unregisterCallProviderAccount(context: Context) {
+            val appContext = context.applicationContext
+            val telecom = appContext.getSystemService(TelecomManager::class.java) ?: return
+            runCatching {
+                telecom.unregisterPhoneAccount(callProviderHandle(appContext))
+            }.onFailure { err ->
+                Log.w(TAG, "unregisterCallProviderAccount skipped: ${err.message}")
+            }
+        }
+
+        fun isCallProviderAccountEnabled(context: Context): Boolean {
+            val appContext = context.applicationContext
+            val telecom = appContext.getSystemService(TelecomManager::class.java) ?: return false
+            return runCatching {
+                telecom.getPhoneAccount(callProviderHandle(appContext))?.isEnabled == true
+            }.getOrDefault(false)
+        }
+
+        fun openCallingAccountsSettings(context: Context): Boolean {
+            val intent = Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            return runCatching {
+                context.startActivity(intent)
+                true
+            }.getOrDefault(false)
+        }
+
+        fun hasActiveConnection(): Boolean = activeConnectionRef.get() != null
+
         fun notifyIncomingCall(context: Context, remoteUri: String, displayName: String) {
-            if (!hasManageOwnCalls(context)) return
-            val telecom = context.applicationContext.getSystemService(TelecomManager::class.java) ?: return
-            registerPhoneAccount(context)
+            val appContext = context.applicationContext
+            val telecom = appContext.getSystemService(TelecomManager::class.java) ?: return
+            val useCallProvider = shouldUseCallProvider(appContext)
+            val handle = when {
+                useCallProvider -> {
+                    registerCallProviderAccount(appContext)
+                    callProviderHandle(appContext)
+                }
+                hasManageOwnCalls(appContext) -> {
+                    registerPhoneAccount(appContext)
+                    selfManagedHandle(appContext)
+                }
+                else -> return
+            }
             val extras = Bundle().apply {
                 putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, parseAddress(remoteUri))
                 putString(EXTRA_REMOTE_URI, remoteUri)
                 putString(EXTRA_DISPLAY_NAME, displayName)
             }
             runCatching {
-                telecom.addNewIncomingCall(accountHandle(context), extras)
+                telecom.addNewIncomingCall(handle, extras)
             }.onFailure { err ->
                 Log.w(TAG, "addNewIncomingCall failed: ${err.message}")
             }
         }
 
         fun notifyOutgoingCall(context: Context, remoteUri: String, displayName: String) {
-            if (!hasManageOwnCalls(context)) return
-            val telecom = context.applicationContext.getSystemService(TelecomManager::class.java) ?: return
-            registerPhoneAccount(context)
+            val appContext = context.applicationContext
+            val telecom = appContext.getSystemService(TelecomManager::class.java) ?: return
+            val useCallProvider = shouldUseCallProvider(appContext) && hasCallPhone(appContext)
+            val handle = when {
+                useCallProvider -> {
+                    registerCallProviderAccount(appContext)
+                    callProviderHandle(appContext)
+                }
+                hasManageOwnCalls(appContext) -> {
+                    registerPhoneAccount(appContext)
+                    selfManagedHandle(appContext)
+                }
+                else -> return
+            }
             val extras = Bundle().apply {
-                putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accountHandle(context))
+                putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
                 putBundle(
                     TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS,
                     Bundle().apply {
                         putString(EXTRA_REMOTE_URI, remoteUri)
                         putString(EXTRA_DISPLAY_NAME, displayName)
+                        putBoolean(EXTRA_INITIATED_BY_SIPSTER, true)
                     },
                 )
             }
@@ -104,8 +187,18 @@ class SipConnectionService : ConnectionService() {
             }
         }
 
+        private fun shouldUseCallProvider(context: Context): Boolean {
+            val runtime = SipRuntime.getOrInit(context)
+            return runtime.storage.getSettings().systemDialerIntegrationEnabled &&
+                isCallProviderAccountEnabled(context)
+        }
+
         private fun hasManageOwnCalls(context: Context): Boolean =
             context.checkSelfPermission(Manifest.permission.MANAGE_OWN_CALLS) ==
+                PackageManager.PERMISSION_GRANTED
+
+        private fun hasCallPhone(context: Context): Boolean =
+            context.checkSelfPermission(Manifest.permission.CALL_PHONE) ==
                 PackageManager.PERMISSION_GRANTED
 
         private fun parseAddress(raw: String): Uri {
@@ -118,6 +211,17 @@ class SipConnectionService : ConnectionService() {
                 else -> Uri.fromParts(PhoneAccount.SCHEME_TEL, trimmed.ifBlank { "unknown" }, null)
             }
         }
+
+        internal fun extractDialTarget(uri: Uri?): String {
+            if (uri == null) return ""
+            val scheme = uri.scheme?.lowercase().orEmpty()
+            val ssp = uri.schemeSpecificPart.orEmpty().trim()
+            return when (scheme) {
+                "tel" -> ssp
+                "sip", "sips" -> if (ssp.contains('@')) "$scheme:$ssp" else ssp
+                else -> ssp
+            }
+        }
     }
 
     override fun onCreateIncomingConnection(
@@ -127,7 +231,14 @@ class SipConnectionService : ConnectionService() {
         val extras = request?.extras
         val address = readIncomingAddress(extras) ?: request?.address
         val callerName = extras?.getString(EXTRA_DISPLAY_NAME).orEmpty()
-        return SipConnection(applicationContext, address, callerName, incoming = true).also {
+        val isSelfManaged = isSelfManagedRequest(connectionManagerPhoneAccount, request)
+        return SipConnection(
+            context = applicationContext,
+            address = address,
+            callerName = callerName,
+            incoming = true,
+            selfManaged = isSelfManaged,
+        ).also {
             activeConnectionRef.getAndSet(it)?.destroy()
         }
     }
@@ -137,24 +248,68 @@ class SipConnectionService : ConnectionService() {
         request: ConnectionRequest?,
     ): Connection {
         val extras = request?.extras
-        val callerName = extras?.getString(EXTRA_DISPLAY_NAME).orEmpty()
-        return SipConnection(applicationContext, request?.address, callerName, incoming = false).also {
+        val address = request?.address
+        val isSelfManaged = isSelfManagedRequest(connectionManagerPhoneAccount, request)
+        val initiatedBySipster = extras?.getBoolean(EXTRA_INITIATED_BY_SIPSTER, false) == true
+
+        if (initiatedBySipster) {
+            val callerName = extras?.getString(EXTRA_DISPLAY_NAME).orEmpty()
+            return SipConnection(
+                context = applicationContext,
+                address = address,
+                callerName = callerName,
+                incoming = false,
+                selfManaged = isSelfManaged,
+            ).also {
+                activeConnectionRef.getAndSet(it)?.destroy()
+            }
+        }
+
+        val target = extractDialTarget(address)
+        val runtime = SipRuntime.getOrInit(applicationContext)
+        if (target.isBlank() || runtime.storage.getActiveAccount() == null) {
+            Log.w(TAG, "Rejecting system dialer call: target='$target', activeAccount=${runtime.storage.getActiveAccount() != null}")
+            return Connection.createFailedConnection(
+                DisconnectCause(DisconnectCause.ERROR, "No active SIP account"),
+            )
+        }
+
+        val callerName = extras?.getString(EXTRA_DISPLAY_NAME).orEmpty().ifBlank {
+            runtime.storage.resolveContactName(target)
+        }
+        val connection = SipConnection(
+            context = applicationContext,
+            address = address,
+            callerName = callerName,
+            incoming = false,
+            selfManaged = isSelfManaged,
+        ).also {
             activeConnectionRef.getAndSet(it)?.destroy()
         }
+        runtime.placeCallFromTelecom(target, callerName)
+        return connection
     }
 
     override fun onCreateIncomingConnectionFailed(
         connectionManagerPhoneAccount: PhoneAccountHandle?,
         request: ConnectionRequest?,
     ) {
-        Log.w(TAG, "Telecom denied incoming self-managed connection")
+        Log.w(TAG, "Telecom denied incoming connection")
     }
 
     override fun onCreateOutgoingConnectionFailed(
         connectionManagerPhoneAccount: PhoneAccountHandle?,
         request: ConnectionRequest?,
     ) {
-        Log.w(TAG, "Telecom denied outgoing self-managed connection")
+        Log.w(TAG, "Telecom denied outgoing connection")
+    }
+
+    private fun isSelfManagedRequest(
+        connectionManagerPhoneAccount: PhoneAccountHandle?,
+        request: ConnectionRequest?,
+    ): Boolean {
+        val id = request?.accountHandle?.id ?: connectionManagerPhoneAccount?.id
+        return id != ACCOUNT_ID_CALL_PROVIDER
     }
 
     private fun readIncomingAddress(extras: Bundle?): Uri? {
@@ -172,10 +327,13 @@ class SipConnectionService : ConnectionService() {
         address: Uri?,
         callerName: String,
         incoming: Boolean,
+        selfManaged: Boolean,
     ) : Connection() {
 
         init {
-            connectionProperties = PROPERTY_SELF_MANAGED
+            if (selfManaged) {
+                connectionProperties = PROPERTY_SELF_MANAGED
+            }
             connectionCapabilities = CAPABILITY_HOLD or CAPABILITY_SUPPORT_HOLD or CAPABILITY_MUTE
             audioModeIsVoip = true
             if (address != null) {
@@ -204,12 +362,21 @@ class SipConnectionService : ConnectionService() {
         }
 
         override fun onReject() {
+            activeConnectionRef.compareAndSet(this, null)
             SipRuntime.getOrInit(context).hangupCall()
             setDisconnected(DisconnectCause(DisconnectCause.REJECTED))
             destroy()
         }
 
+        override fun onAbort() {
+            activeConnectionRef.compareAndSet(this, null)
+            SipRuntime.getOrInit(context).hangupCall()
+            setDisconnected(DisconnectCause(DisconnectCause.CANCELED))
+            destroy()
+        }
+
         override fun onDisconnect() {
+            activeConnectionRef.compareAndSet(this, null)
             SipRuntime.getOrInit(context).hangupCall()
             setDisconnected(DisconnectCause(DisconnectCause.LOCAL))
             destroy()
@@ -223,6 +390,10 @@ class SipConnectionService : ConnectionService() {
         override fun onUnhold() {
             SipRuntime.getOrInit(context).setHold(false)
             setActive()
+        }
+
+        override fun onPlayDtmfTone(c: Char) {
+            SipRuntime.getOrInit(context).sendDtmf(c.toString())
         }
 
         @Suppress("OVERRIDE_DEPRECATION")

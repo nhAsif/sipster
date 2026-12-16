@@ -131,6 +131,18 @@ class SipRuntime private constructor(context: Context) {
             .onEach { updateForegroundService() }
             .launchIn(scope)
 
+        storage.settingsFlow
+            .map { it.systemDialerIntegrationEnabled }
+            .distinctUntilChanged()
+            .onEach { enabled ->
+                if (enabled) {
+                    SipConnectionService.registerCallProviderAccount(appContext)
+                } else {
+                    SipConnectionService.unregisterCallProviderAccount(appContext)
+                }
+            }
+            .launchIn(scope)
+
         viewModel.initialize()
     }
 
@@ -164,6 +176,22 @@ class SipRuntime private constructor(context: Context) {
 
     fun setHold(held: Boolean) {
         repository.setHold(held)
+    }
+
+    fun sendDtmf(digit: String) {
+        repository.sendDtmf(digit)
+    }
+
+    fun placeCallFromTelecom(target: String, displayName: String = "") {
+        val active = storage.getActiveAccount()
+        if (active == null) {
+            SipConnectionService.syncCallPhase(SipCallPhase.IDLE)
+            return
+        }
+        if (!repository.registrationState.value.registered) {
+            repository.registerAccount(active)
+        }
+        viewModel.placeCall(target, displayName)
     }
 
     fun setMutedFromTelecom(muted: Boolean) {
@@ -202,7 +230,7 @@ class SipRuntime private constructor(context: Context) {
             }
 
             SipCallPhase.DIALING -> {
-                if (prev == SipCallPhase.IDLE) {
+                if (prev == SipCallPhase.IDLE && !SipConnectionService.hasActiveConnection()) {
                     SipConnectionService.notifyOutgoingCall(
                         context = appContext,
                         remoteUri = state.snapshot.remoteUri,
@@ -213,7 +241,7 @@ class SipRuntime private constructor(context: Context) {
             }
 
             SipCallPhase.RINGING -> {
-                if (prev == SipCallPhase.IDLE) {
+                if (prev == SipCallPhase.IDLE && !SipConnectionService.hasActiveConnection()) {
                     SipConnectionService.notifyOutgoingCall(
                         context = appContext,
                         remoteUri = state.snapshot.remoteUri,

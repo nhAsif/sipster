@@ -111,6 +111,7 @@ data class AppSettingsSnapshot(
     val amarIpUsername: String = "",
     val amarIpPassword: String = "",
     val darkThemeMode: String = "system",
+    val systemDialerIntegrationEnabled: Boolean = false,
 )
 
 @Serializable
@@ -417,6 +418,9 @@ class SipStorage(
         )
     }
     fun setDarkThemeMode(mode: String) = updateSettings { it.copy(darkThemeMode = mode) }
+    fun setSystemDialerIntegrationEnabled(enabled: Boolean) = updateSettings {
+        it.copy(systemDialerIntegrationEnabled = enabled)
+    }
 
     // --- JSON Config Export / Import ---
 
@@ -519,6 +523,7 @@ class SipStorage(
         amarIpUsername = settings.getString(KEY_AMARIP_USERNAME, ""),
         amarIpPassword = settings.getString(KEY_AMARIP_PASSWORD, ""),
         darkThemeMode = settings.getString(KEY_DARK_THEME_MODE, "system"),
+        systemDialerIntegrationEnabled = settings.getBoolean(KEY_SYSTEM_DIALER_INTEGRATION, false),
     )
 
     private fun writeSettingsSnapshot(snapshot: AppSettingsSnapshot) {
@@ -543,6 +548,7 @@ class SipStorage(
         settings[KEY_AMARIP_USERNAME] = snapshot.amarIpUsername
         settings[KEY_AMARIP_PASSWORD] = snapshot.amarIpPassword
         settings[KEY_DARK_THEME_MODE] = snapshot.darkThemeMode
+        settings[KEY_SYSTEM_DIALER_INTEGRATION] = snapshot.systemDialerIntegrationEnabled
     }
 
     companion object {
@@ -560,6 +566,7 @@ class SipStorage(
         private const val KEY_AMARIP_USERNAME = "amarip_username"
         private const val KEY_AMARIP_PASSWORD = "amarip_password"
         private const val KEY_DARK_THEME_MODE = "dark_theme_mode"
+        private const val KEY_SYSTEM_DIALER_INTEGRATION = "system_dialer_integration"
 
         private val jsonCodec = Json {
             ignoreUnknownKeys = true

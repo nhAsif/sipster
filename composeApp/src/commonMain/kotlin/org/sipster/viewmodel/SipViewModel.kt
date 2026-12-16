@@ -675,6 +675,10 @@ class SipViewModel(
         storage.setDarkThemeMode(mode)
     }
 
+    fun setSystemDialerIntegrationEnabled(enabled: Boolean) {
+        storage.setSystemDialerIntegrationEnabled(enabled)
+    }
+
     fun setAudioDevices(inputId: String?, outputId: String?) {
         sipGateway.setAudioDevices(inputId, outputId)
     }

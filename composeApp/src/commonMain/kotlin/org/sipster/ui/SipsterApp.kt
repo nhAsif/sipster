@@ -82,6 +82,9 @@ private enum class RootDestination {
 fun SipsterApp(
     viewModel: SipViewModel,
     onCheckAppUpdate: (() -> Unit)? = null,
+    systemCallingAccountEnabled: Boolean = false,
+    onToggleSystemDialerIntegration: ((Boolean) -> Unit)? = null,
+    onOpenSystemCallingAccounts: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -128,6 +131,9 @@ fun SipsterApp(
                     viewModel = viewModel,
                     onOpenDialog = { dialog = it },
                     onCheckAppUpdate = onCheckAppUpdate,
+                    systemCallingAccountEnabled = systemCallingAccountEnabled,
+                    onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
+                    onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
                 )
             } else {
                 MobileScaffold(
@@ -136,6 +142,9 @@ fun SipsterApp(
                     viewModel = viewModel,
                     onOpenDialog = { dialog = it },
                     onCheckAppUpdate = onCheckAppUpdate,
+                    systemCallingAccountEnabled = systemCallingAccountEnabled,
+                    onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
+                    onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
                 )
             }
 
@@ -177,6 +186,9 @@ private fun MobileScaffold(
     viewModel: SipViewModel,
     onOpenDialog: (ActiveDialog) -> Unit,
     onCheckAppUpdate: (() -> Unit)?,
+    systemCallingAccountEnabled: Boolean,
+    onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
+    onOpenSystemCallingAccounts: (() -> Unit)?,
 ) {
     AnimatedContent(
         targetState = destination,
@@ -282,6 +294,12 @@ private fun MobileScaffold(
                             val json = viewModel.exportBackupJson()
                             onOpenDialog(ActiveDialog.Backup(json))
                         },
+                        systemCallingAccountEnabled = systemCallingAccountEnabled,
+                        onToggleSystemDialerIntegration = { enabled ->
+                            onToggleSystemDialerIntegration?.invoke(enabled)
+                                ?: viewModel.setSystemDialerIntegrationEnabled(enabled)
+                        },
+                        onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -384,6 +402,9 @@ private fun DesktopScaffold(
     viewModel: SipViewModel,
     onOpenDialog: (ActiveDialog) -> Unit,
     onCheckAppUpdate: (() -> Unit)?,
+    systemCallingAccountEnabled: Boolean,
+    onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
+    onOpenSystemCallingAccounts: (() -> Unit)?,
 ) {
     val accountSummary = state.activeAccount?.let { acc ->
         val name = acc.label.ifBlank { acc.username }
@@ -521,6 +542,12 @@ private fun DesktopScaffold(
                                 val json = viewModel.exportBackupJson()
                                 onOpenDialog(ActiveDialog.Backup(json))
                             },
+                            systemCallingAccountEnabled = systemCallingAccountEnabled,
+                            onToggleSystemDialerIntegration = { enabled ->
+                                onToggleSystemDialerIntegration?.invoke(enabled)
+                                    ?: viewModel.setSystemDialerIntegrationEnabled(enabled)
+                            },
+                            onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
                         )
                     }
 
