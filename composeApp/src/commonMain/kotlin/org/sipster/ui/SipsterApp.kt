@@ -87,6 +87,7 @@ fun SipsterApp(
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
     onOpenRecording: ((String) -> Unit)? = null,
     onShareRecording: ((String) -> Unit)? = null,
+    onExportBackupFile: ((String) -> Result<String>)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -165,6 +166,7 @@ fun SipsterApp(
                 dialog = dialog,
                 state = state,
                 viewModel = viewModel,
+                onExportBackupFile = onExportBackupFile,
                 onDismiss = { dialog = ActiveDialog.None },
             )
         }
@@ -619,6 +621,7 @@ private fun DialogHost(
     dialog: ActiveDialog,
     state: SipUiState,
     viewModel: SipViewModel,
+    onExportBackupFile: ((String) -> Result<String>)?,
     onDismiss: () -> Unit,
 ) {
     when (dialog) {
@@ -671,6 +674,7 @@ private fun DialogHost(
                 onImportJson = { raw ->
                     viewModel.importBackupJson(raw).isSuccess
                 },
+                onSaveJsonFile = onExportBackupFile,
                 onDismiss = onDismiss,
             )
         }

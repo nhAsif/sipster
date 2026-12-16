@@ -1,12 +1,15 @@
 package org.sipster
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,6 +31,9 @@ import org.sipster.platform.SipRuntime
 import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.MainTab
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Edge-to-edge Material 3 Expressive Android activity hosting [SipsterApp], requesting runtime
@@ -98,6 +104,7 @@ class MainActivity : ComponentActivity() {
                 onOpenSystemCallingAccounts = ::openSystemCallingAccounts,
                 onOpenRecording = ::openRecording,
                 onShareRecording = ::shareRecording,
+                onExportBackupFile = ::saveBackupJsonToDownloads,
             )
         }
     }
@@ -174,6 +181,44 @@ class MainActivity : ComponentActivity() {
         }.onFailure {
             Toast.makeText(this, "Unable to share recording", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun saveBackupJsonToDownloads(json: String): Result<String> = runCatching {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val fileName = "sipster-config-$stamp.json"
+        val bytes = json.toByteArray(Charsets.UTF_8)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: error("Could not create file in Downloads")
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes)
+                } ?: error("Could not open Downloads output stream")
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (err: Throwable) {
+                resolver.delete(uri, null, null)
+                throw err
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            downloadsDir.mkdirs()
+            val target = File(downloadsDir, fileName)
+            target.writeBytes(bytes)
+        }
+
+        Toast.makeText(this, "Saved $fileName to Downloads", Toast.LENGTH_SHORT).show()
+        "Downloads/$fileName"
     }
 
     private fun openSystemCallingAccounts() {

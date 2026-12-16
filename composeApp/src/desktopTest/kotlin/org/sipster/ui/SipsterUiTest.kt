@@ -119,6 +119,39 @@ class SipsterUiTest {
     }
 
     @Test
+    fun backupDialogExportsJsonToDownloads() = runComposeUiTest {
+        val harness = createTestHarness()
+        var savedJson: String? = null
+        try {
+            setContent {
+                Box(modifier = Modifier.size(width = 412.dp, height = 892.dp)) {
+                    SipsterApp(
+                        viewModel = harness.viewModel,
+                        onExportBackupFile = { json ->
+                            savedJson = json
+                            Result.success("Downloads/sipster-config-test.json")
+                        },
+                    )
+                }
+            }
+            waitForIdle()
+
+            onNodeWithContentDescription("Open settings").performClick()
+            waitForIdle()
+            onNodeWithText("Export SIP configuration").performScrollTo().performClick()
+            waitForIdle()
+
+            onNodeWithText("Save to Downloads").assertIsDisplayed().performClick()
+            waitForIdle()
+
+            assertTrue(!savedJson.isNullOrBlank(), "Expected exported JSON to be passed to onExportBackupFile")
+            onNodeWithText("Saved to Downloads/sipster-config-test.json").assertIsDisplayed()
+        } finally {
+            harness.viewModel.close()
+        }
+    }
+
+    @Test
     fun desktopCallingHubStatsSettingsAndIncomingToActiveCallFlow() = runComposeUiTest {
         val harness = createTestHarness()
         try {

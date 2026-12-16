@@ -26,6 +26,8 @@ import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.SipViewModel
 import java.awt.Dimension
 import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import javax.imageio.ImageIO
 
 fun main() {
@@ -134,9 +136,19 @@ fun main() {
                 onCheckAppUpdate = {
                     viewModel.refreshAudioDevices()
                 },
+                onExportBackupFile = ::saveDesktopBackupJsonToDownloads,
             )
         }
     }
+}
+
+private fun saveDesktopBackupJsonToDownloads(json: String): Result<String> = runCatching {
+    val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+    val fileName = "sipster-config-$stamp.json"
+    val downloadsDir = File(System.getProperty("user.home"), "Downloads").apply { mkdirs() }
+    val target = File(downloadsDir, fileName)
+    target.writeText(json, Charsets.UTF_8)
+    "Downloads/$fileName"
 }
 
 private fun desktopRecordingsDir(): File {

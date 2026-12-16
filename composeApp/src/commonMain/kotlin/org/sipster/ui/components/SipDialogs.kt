@@ -690,6 +690,7 @@ fun TransferDialog(
 fun BackupDialog(
     exportedJson: String,
     onImportJson: (String) -> Boolean,
+    onSaveJsonFile: ((String) -> Result<String>)? = null,
     onDismiss: () -> Unit,
 ) {
     // LocalClipboard.setClipEntry requires platform-specific ClipEntry constructors in Compose 1.9.3.
@@ -697,7 +698,8 @@ fun BackupDialog(
     val clipboard = LocalClipboardManager.current
     var importMode by remember { mutableStateOf(false) }
     var importInput by remember { mutableStateOf("") }
-    var copiedNotice by remember { mutableStateOf(false) }
+    var statusNotice by remember { mutableStateOf<String?>(null) }
+    var isErrorNotice by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -778,12 +780,44 @@ fun BackupDialog(
                                 .padding(SipSpacing.GutterMd),
                         )
                     }
-                    if (copiedNotice) {
+                    statusNotice?.let { notice ->
                         Text(
-                            text = "Copied JSON to clipboard",
+                            text = notice,
                             style = SipTypeTokens.LabelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = if (isErrorNotice) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
                         )
+                    }
+                    if (onSaveJsonFile != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
+                                .clip(SipShapeTokens.Full)
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .clickable(role = Role.Button) {
+                                    onSaveJsonFile(exportedJson)
+                                        .onSuccess { savedLocation ->
+                                            isErrorNotice = false
+                                            statusNotice = "Saved to $savedLocation"
+                                        }
+                                        .onFailure { err ->
+                                            isErrorNotice = true
+                                            statusNotice = err.message ?: "Failed to save JSON file"
+                                        }
+                                }
+                                .padding(horizontal = SipSpacing.GutterLg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Save to Downloads",
+                                style = SipTypeTokens.LabelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
                     }
                 }
 
@@ -828,7 +862,8 @@ fun BackupDialog(
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable(role = Role.Button) {
                                     clipboard.setText(AnnotatedString(exportedJson))
-                                    copiedNotice = true
+                                    isErrorNotice = false
+                                    statusNotice = "Copied JSON to clipboard"
                                 }
                                 .padding(horizontal = SipSpacing.GutterLg),
                             contentAlignment = Alignment.Center,
