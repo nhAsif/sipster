@@ -3,6 +3,7 @@
 pub mod audio;
 pub mod engine;
 pub mod storage;
+pub mod stun;
 
 use std::sync::Arc;
 

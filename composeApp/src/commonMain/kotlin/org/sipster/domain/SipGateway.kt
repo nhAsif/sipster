@@ -40,6 +40,7 @@ data class CallQualitySnapshot(
     val jitterMs: Double = 0.0,
     val rttMs: Double = 0.0,
     val mos: Double = 0.0,
+    val signalLevel: Int = 0,
 )
 
 data class AudioDeviceSnapshot(

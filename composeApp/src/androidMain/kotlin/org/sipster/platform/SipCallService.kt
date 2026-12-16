@@ -241,4 +241,9 @@ class SipCallService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    override fun onDestroy() {
+        SipRuntime.onServiceDestroyed()
+        super.onDestroy()
+    }
 }

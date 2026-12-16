@@ -36,6 +36,7 @@ class SipRuntime private constructor(context: Context) {
     val repository: SipRepository = SipRepository(
         storage = storage,
         recordingsDirProvider = { File(appContext.filesDir, "recordings") },
+        hasNetworkConnectivity = { SipNetworkMonitor.hasValidatedInternet() },
     )
 
     val audioEngine: SipAudioEngine = SipAudioEngine(
@@ -56,6 +57,15 @@ class SipRuntime private constructor(context: Context) {
 
     @Volatile
     private var previousPhase: SipCallPhase = SipCallPhase.IDLE
+
+    private sealed interface ServiceMode {
+        data object Stopped : ServiceMode
+        data class Status(val text: String) : ServiceMode
+        data class Call(val caller: String, val incoming: Boolean, val onHold: Boolean) : ServiceMode
+    }
+
+    @Volatile
+    private var lastServiceMode: ServiceMode? = null
 
     init {
         SipConnectionService.registerPhoneAccount(appContext)
@@ -92,10 +102,21 @@ class SipRuntime private constructor(context: Context) {
 
         repository.registrationState
             .onEach { reg ->
-                if (reg.registered) {
-                    SipNetworkMonitor.start(appContext) { repository.onNetworkChanged() }
+                val activeAccount = storage.getActiveAccount()
+                if (reg.registered || (activeAccount != null && storage.getSettings().incomingCallsEnabled)) {
+                    SipNetworkMonitor.start(
+                        context = appContext,
+                        isRegistered = { repository.registrationState.value.registered },
+                        onNetworkChanged = {
+                            if (repository.registrationState.value.registered || repository.callState.value.phase != CallPhase.IDLE) {
+                                repository.onNetworkChanged()
+                            } else {
+                                repository.registerActiveAccount()
+                            }
+                        },
+                    )
                 } else if (
-                    storage.getActiveAccount() == null ||
+                    activeAccount == null ||
                     (!storage.getSettings().incomingCallsEnabled && repository.callState.value.phase == CallPhase.IDLE)
                 ) {
                     SipNetworkMonitor.stop()
@@ -226,20 +247,31 @@ class SipRuntime private constructor(context: Context) {
         val settingsSnapshot = storage.getSettings()
         val caller = viewModel.uiState.value.call.callerTitle
 
-        when {
-            callState.phase != CallPhase.IDLE -> {
-                SipCallService.startCall(
-                    context = appContext,
-                    caller = caller,
-                    incoming = callState.phase == CallPhase.INCOMING,
-                    onHold = callState.phase == CallPhase.HOLD,
-                )
-            }
+        val nextMode: ServiceMode = when {
+            callState.phase != CallPhase.IDLE -> ServiceMode.Call(
+                caller = caller,
+                incoming = callState.phase == CallPhase.INCOMING,
+                onHold = callState.phase == CallPhase.HOLD,
+            )
             reg.registered && settingsSnapshot.statusNotificationsEnabled -> {
                 val label = reg.accountName.ifBlank { "Registered" }
-                SipCallService.startStatus(appContext, "Connected · $label")
+                ServiceMode.Status("Connected · $label")
             }
-            else -> SipCallService.stop(appContext)
+            else -> ServiceMode.Stopped
+        }
+
+        if (nextMode == lastServiceMode) return
+        lastServiceMode = nextMode
+
+        when (nextMode) {
+            is ServiceMode.Call -> SipCallService.startCall(
+                context = appContext,
+                caller = nextMode.caller,
+                incoming = nextMode.incoming,
+                onHold = nextMode.onHold,
+            )
+            is ServiceMode.Status -> SipCallService.startStatus(appContext, nextMode.text)
+            ServiceMode.Stopped -> SipCallService.stop(appContext)
         }
     }
 
@@ -255,6 +287,10 @@ class SipRuntime private constructor(context: Context) {
     companion object {
         @Volatile
         private var instance: SipRuntime? = null
+
+        fun onServiceDestroyed() {
+            instance?.lastServiceMode = null
+        }
 
         fun getOrInit(context: Context): SipRuntime {
             instance?.let { return it }

@@ -24,12 +24,19 @@ use crate::storage::{
     SipAccountConfig, SipTransport, build_target_uri, clean_sip_user, resolve_sip_server,
     validate_account,
 };
+use crate::stun;
 
 const TICK_INTERVAL: Duration = Duration::from_millis(5);
 const STATS_INTERVAL: Duration = Duration::from_secs(1);
 const FRAME_PACE: Duration = Duration::from_millis(20);
 const REGISTER_WAIT_TIMEOUT: Duration = Duration::from_millis(1500);
 const MAX_APP_SAMPLES: usize = 2_048;
+const SSRC_SWITCH_STREAK: u32 = 5;
+const RTP_STALL_TIMEOUT: Duration = Duration::from_millis(1_500);
+const NAT_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(25);
+const NAT_REGISTER_EXPIRES: Duration = Duration::from_secs(90);
+const DEFAULT_REGISTER_EXPIRES: Duration = Duration::from_secs(120);
+const STUN_BUDGET: Duration = Duration::from_millis(1_500);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum CallPhase {
@@ -71,6 +78,8 @@ pub struct CallQualityStats {
     pub jitter_ms: f64,
     pub rtt_ms: f64,
     pub mos: f64,
+    /// 0 = connecting, 1 = poor, 2 = fair, 3 = good, 4 = excellent.
+    pub signal_level: u8,
 }
 
 #[uniffi::export(with_foreign)]
@@ -106,6 +115,103 @@ pub enum EngineCmd {
     Shutdown,
 }
 
+/// Filters out interleaved foreign RTP SSRCs instead of letting the jitter
+/// buffer thrash between two streams. Switches active SSRC only after
+/// `SSRC_SWITCH_STREAK` consecutive packets from the new source.
+struct RtpSsrcFilter {
+    active_ssrc: Option<u32>,
+    pending_ssrc: Option<(u32, u32)>,
+    ignored_foreign: u64,
+}
+
+impl RtpSsrcFilter {
+    fn new() -> Self {
+        Self {
+            active_ssrc: None,
+            pending_ssrc: None,
+            ignored_foreign: 0,
+        }
+    }
+
+    fn accept(&mut self, ssrc: u32) -> bool {
+        match self.active_ssrc {
+            None => {
+                self.active_ssrc = Some(ssrc);
+                true
+            }
+            Some(active) if active == ssrc => {
+                self.pending_ssrc = None;
+                true
+            }
+            Some(_) => {
+                let streak = match self.pending_ssrc {
+                    Some((pending, count)) if pending == ssrc => count + 1,
+                    _ => 1,
+                };
+                if streak >= SSRC_SWITCH_STREAK {
+                    log::info!(
+                        "RTP SSRC switched from {:?} to {ssrc:#010x} after {streak} consecutive packets",
+                        self.active_ssrc.map(|s| format!("{s:#010x}"))
+                    );
+                    self.active_ssrc = Some(ssrc);
+                    self.pending_ssrc = None;
+                    true
+                } else {
+                    self.pending_ssrc = Some((ssrc, streak));
+                    self.ignored_foreign += 1;
+                    false
+                }
+            }
+        }
+    }
+}
+
+/// Extracts the SSRC from a valid RTP packet, returning `None` for RTCP or
+/// non-RTP packets (such as muxed RTCP payload types 200..=204).
+fn parse_rtp_ssrc(packet: &[u8]) -> Option<u32> {
+    if packet.len() < 12 {
+        return None;
+    }
+    if (packet[0] >> 6) != 2 {
+        return None;
+    }
+    let pt = packet[1] & 0x7f;
+    if (72..=76).contains(&pt) {
+        return None;
+    }
+    Some(u32::from_be_bytes([
+        packet[8], packet[9], packet[10], packet[11],
+    ]))
+}
+
+/// Grades call quality into a 0..=4 bar level:
+/// 0 = connecting, 1 = poor, 2 = fair, 3 = good, 4 = excellent.
+fn compute_signal_level(
+    packets_rx: u64,
+    packets_lost: u64,
+    jitter_ms: f64,
+    last_rtp_rx: Option<Instant>,
+    now: Instant,
+) -> u8 {
+    if packets_rx == 0 {
+        return 0;
+    }
+    if last_rtp_rx.is_some_and(|last| now.duration_since(last) >= RTP_STALL_TIMEOUT) {
+        return 1;
+    }
+    let total = packets_rx.saturating_add(packets_lost).max(1);
+    let loss_pct = (packets_lost as f64 * 100.0) / total as f64;
+    if loss_pct < 1.0 && jitter_ms < 20.0 {
+        4
+    } else if loss_pct < 3.0 && jitter_ms < 40.0 {
+        3
+    } else if loss_pct < 7.0 && jitter_ms < 70.0 {
+        2
+    } else {
+        1
+    }
+}
+
 struct MediaSocket {
     rtp: StdUdpSocket,
     rtcp: Option<StdUdpSocket>,
@@ -114,6 +220,8 @@ struct MediaSocket {
     running: bool,
     next_cap: Instant,
     next_play: Instant,
+    last_rtp_rx: Option<Instant>,
+    ssrc_filter: RtpSsrcFilter,
     inbox: [u8; 2_048],
 }
 
@@ -130,6 +238,8 @@ impl MediaSocket {
             running: false,
             next_cap: now,
             next_play: now,
+            last_rtp_rx: None,
+            ssrc_filter: RtpSsrcFilter::new(),
             inbox: [0_u8; 2_048],
         })
     }
@@ -170,6 +280,12 @@ impl MediaSocket {
         loop {
             match self.rtp.recv_from(&mut self.inbox) {
                 Ok((n, from)) => {
+                    if let Some(ssrc) = parse_rtp_ssrc(&self.inbox[..n]) {
+                        if !self.ssrc_filter.accept(ssrc) {
+                            continue;
+                        }
+                        self.last_rtp_rx = Some(now);
+                    }
                     let _ = session.receive(&mut self.inbox[..n], from, now);
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => break,
@@ -260,6 +376,7 @@ struct ActiveEndpoint {
     config: SipAccountConfig,
     remote_addr: SocketAddr,
     local_addr: SocketAddr,
+    nat_contact: Option<SocketAddr>,
     transport_id: TransportId,
     agent: UserAgent,
     engine: MediaEngine,
@@ -276,6 +393,14 @@ struct ActiveEndpoint {
     input_device: Option<String>,
     output_device: Option<String>,
     _io_abort: Vec<tokio::task::AbortHandle>,
+}
+
+impl ActiveEndpoint {
+    fn media_ip(&self) -> IpAddr {
+        self.nat_contact
+            .map(|c| c.ip())
+            .unwrap_or_else(|| self.local_addr.ip())
+    }
 }
 
 pub struct EngineHandle {
@@ -373,6 +498,7 @@ async fn setup_endpoint(
     );
 
     let mut abort_handles = Vec::new();
+    let mut nat_contact: Option<SocketAddr> = None;
     let (local_addr, sip_udp, tcp_tx) = match cfg.transport {
         SipTransport::Udp => {
             let udp = Arc::new(
@@ -385,6 +511,10 @@ async fn setup_endpoint(
                     .map_err(|e| format!("SIP UDP bind: {e}"))?,
             );
             let local = udp.local_addr().map_err(|e| format!("local_addr: {e}"))?;
+            let stun_server = cfg.stun_server.trim();
+            if !stun_server.is_empty() && stun::is_private_ip(local.ip()) {
+                nat_contact = discover_nat(&udp, local, stun_server).await;
+            }
             let udp_rx = Arc::clone(&udp);
             let tx = sip_in_tx.clone();
             let h = tokio::spawn(async move {
@@ -435,11 +565,12 @@ async fn setup_endpoint(
         }
     };
 
+    let advertised_addr = nat_contact.unwrap_or(local_addr);
     let _ = agent.receive(
         Input::TransportBound {
             transport: transport_id,
             protocol: cfg.transport.protocol(),
-            local: local_addr,
+            local: advertised_addr,
             remote: (cfg.transport == SipTransport::Tcp).then_some(remote_addr),
         },
         now,
@@ -451,10 +582,21 @@ async fn setup_endpoint(
         .map_err(|e| format!("AOR URI: {e}"))?;
     let registrar = Uri::parse_str(&format!("sip:{domain}"))
         .map_err(|e| format!("Registrar URI: {e}"))?;
-    let contact = Uri::parse_str(&format!("sip:{user}@{local_addr}"))
+    let contact = Uri::parse_str(&format!("sip:{user}@{advertised_addr}"))
         .map_err(|e| format!("Contact URI: {e}"))?;
 
-    let mut account = Account::new(aor, registrar, contact, transport_id, remote_addr);
+    let behind_nat = nat_contact.is_some() || stun::is_private_ip(local_addr.ip());
+    let mut account = Account::new(aor, registrar, contact, transport_id, remote_addr)
+        .expires(if behind_nat {
+            NAT_REGISTER_EXPIRES
+        } else {
+            DEFAULT_REGISTER_EXPIRES
+        });
+    if behind_nat && cfg.transport == SipTransport::Udp {
+        account = account
+            .keepalive(NAT_KEEPALIVE_INTERVAL)
+            .map_err(|e| format!("Keepalive config: {e}"))?;
+    }
     if !cfg.password.is_empty() {
         account = account.credentials(Credentials::new(user, &cfg.password));
     }
@@ -486,6 +628,7 @@ async fn setup_endpoint(
         config: cfg,
         remote_addr,
         local_addr,
+        nat_contact,
         transport_id,
         agent,
         engine,
@@ -507,6 +650,86 @@ async fn setup_endpoint(
         send_sip_transmit(&ep, tx.destination, tx.payload.to_vec());
     }
     Ok(ep)
+}
+
+async fn discover_nat(socket: &UdpSocket, local: SocketAddr, primary: &str) -> Option<SocketAddr> {
+    let fallback = if primary.eq_ignore_ascii_case("stun.cloudflare.com:3478") {
+        "stun.l.google.com:19302"
+    } else {
+        "stun.cloudflare.com:3478"
+    };
+    let attempt = tokio::time::timeout(STUN_BUDGET, async {
+        let first = try_stun(socket, primary).await;
+        let second = try_stun(socket, fallback).await;
+        (first, second)
+    })
+    .await;
+    match attempt {
+        Ok((first, second)) => {
+            if let Some(mapped) = stun::cone_mapping(local, &[first, second]) {
+                log::info!("SIP STUN cone NAT mapped={mapped} (local={local})");
+                Some(mapped)
+            } else {
+                if first.is_some() || second.is_some() {
+                    log::info!("SIP STUN symmetric NAT detected (first={first:?}, second={second:?}); keeping local Contact");
+                } else {
+                    log::info!("SIP STUN unavailable: no binding response");
+                }
+                None
+            }
+        }
+        Err(_) => {
+            log::info!("SIP STUN unavailable: timed out");
+            None
+        }
+    }
+}
+
+async fn try_stun(socket: &UdpSocket, server: &str) -> Option<SocketAddr> {
+    let target = if server.contains(':') {
+        server.to_owned()
+    } else {
+        format!("{server}:3478")
+    };
+    let want_ipv4 = socket.local_addr().map(|a| a.is_ipv4()).unwrap_or(true);
+    let peer = tokio::net::lookup_host(&target)
+        .await
+        .ok()?
+        .find(|address| address.is_ipv4() == want_ipv4)?;
+    let (request, transaction) = stun::binding_request();
+    socket.send_to(&request, peer).await.ok()?;
+    let mut buffer = [0_u8; 512];
+    loop {
+        let (length, from) = socket.recv_from(&mut buffer).await.ok()?;
+        if from != peer {
+            continue;
+        }
+        if let Some(mapped) = stun::parse_response(&buffer[..length], &transaction) {
+            return Some(mapped);
+        }
+    }
+}
+
+async fn best_effort_unregister(mut ep: ActiveEndpoint) {
+    if ep.registered {
+        let _ = ep.agent.unregister(ep.account_id, Instant::now());
+        let mut transmits = Vec::new();
+        while let Some(tx) = ep.agent.poll_transmit() {
+            transmits.push((tx.destination, tx.payload.to_vec()));
+        }
+        if let Some(udp) = &ep.sip_udp {
+            for (dest, payload) in transmits {
+                let _ = udp.send_to(&payload, dest).await;
+            }
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        } else if let Some(tcp_tx) = &ep.tcp_tx {
+            for (_, payload) in transmits {
+                let _ = tcp_tx.send(payload);
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+    abort_endpoint(ep);
 }
 
 fn send_sip_transmit(ep: &ActiveEndpoint, destination: SocketAddr, payload: Vec<u8>) {
@@ -593,7 +816,7 @@ fn start_outgoing_call(
         Ok(uri) => match MediaSocket::bind(now) {
             Ok(media) => {
                 let port = media.port().unwrap_or(0);
-                let local_media = SocketAddr::new(ep.local_addr.ip(), port);
+                let local_media = SocketAddr::new(ep.media_ip(), port);
                 let outgoing = OutgoingCall::new(uri.clone())
                     .to_address(ep.transport_id, ep.remote_addr);
                 match ep
@@ -652,7 +875,7 @@ async fn run_engine_loop(
                     EngineCmd::Shutdown => break,
                     EngineCmd::ConfigureAndRegister(cfg) => {
                         if let Some(old) = endpoint.take() {
-                            abort_endpoint(old);
+                            best_effort_unregister(old).await;
                         }
                         bridge.clear();
                         let (tx, rx) = unbounded_channel();
@@ -817,7 +1040,7 @@ async fn run_engine_loop(
                             match MediaSocket::bind(now) {
                                 Ok(media) => {
                                     let port = media.port().unwrap_or(0);
-                                    let local_media = SocketAddr::new(ep.local_addr.ip(), port);
+                                    let local_media = SocketAddr::new(ep.media_ip(), port);
                                     if let Err(e) = ep.engine.answer(&mut ep.agent, call, local_media, now) {
                                         listener.on_error(format!("Answer failed: {e}"));
                                     } else {
@@ -932,7 +1155,7 @@ async fn run_engine_loop(
                     EngineCmd::NetworkChanged => {
                         if let Some(old) = endpoint.take() {
                             let cfg = old.config.clone();
-                            abort_endpoint(old);
+                            best_effort_unregister(old).await;
                             bridge.clear();
                             let (tx, rx) = unbounded_channel();
                             sip_in_rx = rx;
@@ -1012,14 +1235,24 @@ async fn run_engine_loop(
                         {
                             let s = session.statistics(now);
                             let mos = s.voip_metrics.as_ref().map_or(4.3, |v| f64::from(v.mos_lq) / 10.0);
+                            let jitter_ms = s.quality.jitter.as_secs_f64() * 1000.0;
+                            let last_rx = ep.media.get(&call).and_then(|m| m.last_rtp_rx);
+                            let signal_level = compute_signal_level(
+                                s.quality.received,
+                                s.quality.lost,
+                                jitter_ms,
+                                last_rx,
+                                now,
+                            );
                             listener.on_quality_stats(CallQualityStats {
                                 codec_name: s.codec.encoding_name().to_owned(),
                                 sample_rate: session.sample_rate(),
                                 packets_rx: s.quality.received,
                                 packets_lost: s.quality.lost,
-                                jitter_ms: s.quality.jitter.as_secs_f64() * 1000.0,
+                                jitter_ms,
                                 rtt_ms: s.round_trip.map_or(0.0, |d| d.as_secs_f64() * 1000.0),
                                 mos,
+                                signal_level,
                             });
                         }
                     }
@@ -1286,5 +1519,40 @@ mod tests {
 
         let phases = listener.phases.lock().unwrap();
         assert_eq!(phases.as_slice(), &[CallPhase::Dialing, CallPhase::Idle]);
+    }
+
+    #[test]
+    fn ssrc_filter_ignores_interleaved_foreign_ssrc_and_switches_after_five_consecutive() {
+        let mut filter = RtpSsrcFilter::new();
+        assert!(filter.accept(0x1111_1111));
+        for _ in 0..50 {
+            assert!(filter.accept(0x1111_1111));
+            assert!(!filter.accept(0x2222_2222));
+        }
+        assert_eq!(filter.active_ssrc, Some(0x1111_1111));
+        assert_eq!(filter.ignored_foreign, 50);
+
+        // One more packet from the active SSRC resets any pending foreign streak.
+        assert!(filter.accept(0x1111_1111));
+        for _ in 0..4 {
+            assert!(!filter.accept(0x2222_2222));
+        }
+        assert_eq!(filter.active_ssrc, Some(0x1111_1111));
+        assert!(filter.accept(0x2222_2222));
+        assert_eq!(filter.active_ssrc, Some(0x2222_2222));
+    }
+
+    #[test]
+    fn signal_level_grades_connecting_stall_and_quality_tiers() {
+        let now = Instant::now();
+        assert_eq!(compute_signal_level(0, 0, 0.0, None, now), 0);
+        assert_eq!(compute_signal_level(100, 0, 5.0, Some(now), now), 4);
+        assert_eq!(compute_signal_level(100, 2, 25.0, Some(now), now), 3);
+        assert_eq!(compute_signal_level(100, 5, 50.0, Some(now), now), 2);
+        assert_eq!(compute_signal_level(100, 15, 80.0, Some(now), now), 1);
+        assert_eq!(
+            compute_signal_level(100, 0, 5.0, Some(now - Duration::from_secs(2)), now),
+            1
+        );
     }
 }

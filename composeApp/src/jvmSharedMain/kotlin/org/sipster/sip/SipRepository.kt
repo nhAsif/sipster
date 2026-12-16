@@ -3,9 +3,11 @@ package org.sipster.sip
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -54,6 +56,7 @@ class SipRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val recordingsDirProvider: () -> File = { defaultRecordingsDir() },
     private val coreFactory: (SipEventListener) -> SipCoreInterface = { listener -> SipCore(listener) },
+    private val hasNetworkConnectivity: () -> Boolean = { true },
 ) : AutoCloseable {
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -93,6 +96,7 @@ class SipRepository(
 
     // Session tracking guarded by sessionLock
     private val sessionLock = Any()
+    private val retryLock = Any()
     private var previousPhase: CallPhase = CallPhase.IDLE
     private var sessionNumber: String = ""
     private var sessionDisplayName: String = ""
@@ -102,9 +106,21 @@ class SipRepository(
     private var sessionConnectedAtMs: Long = 0L
     private var sessionRecordingPath: String? = null
 
+    private var lastConfiguredConfig: SipAccountConfig? = null
+    private var lastConfigureAtMs: Long = 0L
+    private var networkFailurePendingRetry: Boolean = false
+    private var userUnregistered: Boolean = false
+    private var retryAttempt: Int = 0
+    private var retryJob: Job? = null
+
     private val listener = object : SipEventListener {
         override fun onRegistrationChanged(state: SipRegistrationState) {
             _registrationState.value = state
+            if (state.registered) {
+                resetRetryState()
+            } else if (isNetworkFailureMessage(state.status)) {
+                markNetworkFailureAndScheduleRetry()
+            }
         }
 
         override fun onCallChanged(state: SipCallState) {
@@ -125,6 +141,9 @@ class SipRepository(
         }
 
         override fun onError(message: String) {
+            if (isNetworkFailureMessage(message)) {
+                markNetworkFailureAndScheduleRetry()
+            }
             _errors.tryEmit(message)
         }
     }
@@ -146,14 +165,26 @@ class SipRepository(
     }
 
     fun registerAccount(account: SavedAccount) {
+        synchronized(retryLock) {
+            userUnregistered = false
+            retryJob?.cancel()
+            retryJob = null
+        }
         enqueueCommand("Registration failed") {
             val instance = ensureCore()
-            instance.configureAndRegister(effectiveUniffiConfig(account))
+            val config = effectiveUniffiConfig(account)
+            if (shouldSkipDuplicateConfigure(config)) return@enqueueCommand
+            instance.configureAndRegister(config)
             applyPreferredAudioDevices(instance)
         }
     }
 
     fun registerActiveAccount() {
+        synchronized(retryLock) {
+            userUnregistered = false
+            retryJob?.cancel()
+            retryJob = null
+        }
         enqueueCommand("Registration failed") {
             val active = storage.getActiveAccount()
             if (active == null) {
@@ -166,12 +197,23 @@ class SipRepository(
                 return@enqueueCommand
             }
             val instance = ensureCore()
-            instance.configureAndRegister(effectiveUniffiConfig(active))
+            val config = effectiveUniffiConfig(active)
+            if (shouldSkipDuplicateConfigure(config)) return@enqueueCommand
+            instance.configureAndRegister(config)
             applyPreferredAudioDevices(instance)
         }
     }
 
     fun unregister() {
+        synchronized(retryLock) {
+            userUnregistered = true
+            networkFailurePendingRetry = false
+            retryAttempt = 0
+            retryJob?.cancel()
+            retryJob = null
+            lastConfiguredConfig = null
+            lastConfigureAtMs = 0L
+        }
         enqueueCommand("Unregister failed") {
             val instance = core
             if (instance != null) {
@@ -540,6 +582,83 @@ class SipRepository(
         }
     }
 
+    private fun shouldSkipDuplicateConfigure(config: SipAccountConfig): Boolean {
+        val now = currentEpochMs()
+        synchronized(retryLock) {
+            val sameConfig = lastConfiguredConfig == config
+            val withinWindow = now - lastConfigureAtMs < REGISTER_DEDUP_WINDOW_MS
+            if (sameConfig && withinWindow && !networkFailurePendingRetry) {
+                return true
+            }
+            lastConfiguredConfig = config
+            lastConfigureAtMs = now
+            networkFailurePendingRetry = false
+            return false
+        }
+    }
+
+    private fun resetRetryState() {
+        synchronized(retryLock) {
+            networkFailurePendingRetry = false
+            retryAttempt = 0
+            retryJob?.cancel()
+            retryJob = null
+        }
+    }
+
+    private fun markNetworkFailureAndScheduleRetry() {
+        val delayMs: Long
+        synchronized(retryLock) {
+            networkFailurePendingRetry = true
+            if (userUnregistered || !storage.getSettings().incomingCallsEnabled) {
+                return
+            }
+            if (retryAttempt >= MAX_REGISTER_RETRIES) {
+                return
+            }
+            if (!hasNetworkConnectivity()) {
+                return
+            }
+            if (retryJob?.isActive == true) {
+                return
+            }
+            delayMs = RETRY_BACKOFF_MS[retryAttempt.coerceAtMost(RETRY_BACKOFF_MS.lastIndex)]
+            retryAttempt += 1
+            retryJob = scope.launch {
+                delay(delayMs)
+                synchronized(retryLock) {
+                    retryJob = null
+                    if (userUnregistered || _registrationState.value.registered || !hasNetworkConnectivity()) {
+                        return@launch
+                    }
+                }
+                val active = storage.getActiveAccount() ?: return@launch
+                enqueueCommand("Registration retry failed") {
+                    val instance = ensureCore()
+                    val config = effectiveUniffiConfig(active)
+                    synchronized(retryLock) {
+                        lastConfiguredConfig = config
+                        lastConfigureAtMs = currentEpochMs()
+                        networkFailurePendingRetry = false
+                    }
+                    instance.configureAndRegister(config)
+                    applyPreferredAudioDevices(instance)
+                }
+            }
+        }
+    }
+
+    private fun isNetworkFailureMessage(message: String): Boolean {
+        val lower = message.lowercase()
+        return lower.contains("unreachable") ||
+            lower.contains("timed out") ||
+            lower.contains("timeout") ||
+            lower.contains("dns") ||
+            lower.contains("lookup") ||
+            lower.contains("connection lost") ||
+            lower.contains("network")
+    }
+
     private fun nextRecordingPath(): String {
         val dir = recordingsDirProvider()
         dir.mkdirs()
@@ -559,6 +678,10 @@ class SipRepository(
     )
 
     companion object {
+        private const val REGISTER_DEDUP_WINDOW_MS = 2_000L
+        private const val MAX_REGISTER_RETRIES = 5
+        private val RETRY_BACKOFF_MS = longArrayOf(2_000L, 5_000L, 10_000L, 20_000L)
+
         fun idleCallState(): SipCallState = SipCallState(
             phase = CallPhase.IDLE,
             remoteUri = "",
@@ -630,6 +753,7 @@ private fun CallQualityStats.toSnapshot(): CallQualitySnapshot = CallQualitySnap
     jitterMs = jitterMs,
     rttMs = rttMs,
     mos = mos,
+    signalLevel = signalLevel.toInt(),
 )
 
 private fun AudioDeviceInfo.toSnapshot(): AudioDeviceSnapshot = AudioDeviceSnapshot(

@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.sipster.domain.CallRates
 import org.sipster.domain.SipCallPhase
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.storage.SavedAccount
@@ -41,6 +40,7 @@ import org.sipster.theme.SipTypeTokens
 import org.sipster.ui.components.CallActionTile
 import org.sipster.ui.components.DialpadGrid
 import org.sipster.ui.components.MonogramAvatar
+import org.sipster.ui.components.SignalQualityPill
 import org.sipster.ui.icons.SipIcons
 import org.sipster.viewmodel.CallUiState
 
@@ -545,15 +545,10 @@ private fun CallerHeroIdentity(
             )
         }
 
-        val quality = call.quality
-        if (quality != null && quality.mos > 0.0) {
-            Text(
-                text = "MOS ${CallRates.formatOneDecimal(quality.mos)} · ${quality.rttMs.toInt()}ms RTT · ${quality.jitterMs.toInt()}ms jitter",
-                style = SipTypeTokens.MonoSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = SipSpacing.GutterXs),
-            )
-        }
+        SignalQualityPill(
+            quality = call.quality,
+            modifier = Modifier.padding(top = SipSpacing.GutterSm),
+        )
     }
 }
 

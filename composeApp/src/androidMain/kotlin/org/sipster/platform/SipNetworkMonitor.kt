@@ -3,6 +3,7 @@ package org.sipster.platform
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -26,6 +27,9 @@ object SipNetworkMonitor {
     @Volatile
     private var onNetworkChangedCallback: (() -> Unit)? = null
 
+    @Volatile
+    private var isRegisteredCheck: (() -> Boolean)? = null
+
     private val debounce = Runnable {
         pending = false
         val cb = onNetworkChangedCallback ?: return@Runnable
@@ -44,20 +48,30 @@ object SipNetworkMonitor {
     @Volatile
     private var pending = false
 
-    fun start(context: Context, onNetworkChanged: () -> Unit) {
+    fun start(
+        context: Context,
+        isRegistered: () -> Boolean = { false },
+        onNetworkChanged: () -> Unit,
+    ) {
+        isRegisteredCheck = isRegistered
         onNetworkChangedCallback = onNetworkChanged
         if (callback != null) return
 
         val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java) ?: return
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
+                val previous = activeNetwork
+                activeNetwork = network
                 if (!seenInitial) {
                     seenInitial = true
-                    activeNetwork = network
+                    // An offline launch may have failed before this callback;
+                    // register/rebind as soon as connectivity appears.
+                    if (isRegisteredCheck?.invoke() == false) {
+                        schedule()
+                    }
                     return
                 }
-                if (activeNetwork != network) {
-                    activeNetwork = network
+                if (previous != network) {
                     schedule()
                 }
             }
@@ -85,10 +99,20 @@ object SipNetworkMonitor {
         handler.removeCallbacks(debounce)
         pending = false
         onNetworkChangedCallback = null
+        isRegisteredCheck = null
         val cb = this.callback ?: return
         runCatching { manager?.unregisterNetworkCallback(cb) }
         this.callback = null
         this.manager = null
+    }
+
+    /** True when the system currently has a validated internet connection. */
+    fun hasValidatedInternet(): Boolean {
+        val cm = manager ?: return false
+        val current = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(current) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     private fun schedule() {

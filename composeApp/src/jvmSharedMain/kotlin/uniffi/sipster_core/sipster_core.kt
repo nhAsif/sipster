@@ -1282,6 +1282,33 @@ private class JavaLangRefCleanable(
 /**
  * @suppress
  */
+public object FfiConverterUByte: FfiConverter<UByte, Byte> {
+    override fun lift(value: Byte): UByte {
+        return value.toUByte()
+    }
+
+    fun lift(value: Int): UByte {
+        return value.toUByte()
+    }
+
+    override fun read(buf: ByteBuffer): UByte {
+        return lift(buf.get())
+    }
+
+    override fun lower(value: UByte): Byte {
+        return value.toByte()
+    }
+
+    override fun allocationSize(value: UByte) = 1UL
+
+    override fun write(value: UByte, buf: ByteBuffer) {
+        buf.put(value.toByte())
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterUShort: FfiConverter<UShort, Short> {
     override fun lift(value: Short): UShort {
         return value.toUShort()
@@ -2489,6 +2516,11 @@ data class CallQualityStats (
     var `rttMs`: kotlin.Double
     , 
     var `mos`: kotlin.Double
+    , 
+    /**
+     * 0 = connecting, 1 = poor, 2 = fair, 3 = good, 4 = excellent.
+     */
+    var `signalLevel`: kotlin.UByte
     
 ){
     
@@ -2512,6 +2544,7 @@ public object FfiConverterTypeCallQualityStats: FfiConverterRustBuffer<CallQuali
             FfiConverterDouble.read(buf),
             FfiConverterDouble.read(buf),
             FfiConverterDouble.read(buf),
+            FfiConverterUByte.read(buf),
         )
     }
 
@@ -2522,7 +2555,8 @@ public object FfiConverterTypeCallQualityStats: FfiConverterRustBuffer<CallQuali
             FfiConverterULong.allocationSize(value.`packetsLost`) +
             FfiConverterDouble.allocationSize(value.`jitterMs`) +
             FfiConverterDouble.allocationSize(value.`rttMs`) +
-            FfiConverterDouble.allocationSize(value.`mos`)
+            FfiConverterDouble.allocationSize(value.`mos`) +
+            FfiConverterUByte.allocationSize(value.`signalLevel`)
     )
 
     override fun write(value: CallQualityStats, buf: ByteBuffer) {
@@ -2533,6 +2567,7 @@ public object FfiConverterTypeCallQualityStats: FfiConverterRustBuffer<CallQuali
             FfiConverterDouble.write(value.`jitterMs`, buf)
             FfiConverterDouble.write(value.`rttMs`, buf)
             FfiConverterDouble.write(value.`mos`, buf)
+            FfiConverterUByte.write(value.`signalLevel`, buf)
     }
 }
 

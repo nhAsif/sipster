@@ -8,6 +8,7 @@ import org.sipster.storage.SavedAccount
 import org.sipster.storage.SipStorage
 import uniffi.sipster_core.AudioDeviceInfo
 import uniffi.sipster_core.CallPhase
+import uniffi.sipster_core.CallQualityStats
 import uniffi.sipster_core.SipAccountConfig
 import uniffi.sipster_core.SipCallState
 import uniffi.sipster_core.SipCoreInterface
@@ -79,16 +80,77 @@ class SipRepositoryTest {
 
         repo.close()
     }
+
+    @Test
+    fun deduplicatesRepeatedRegisterCallsUnlessNetworkFailureOccurredAndMapsSignalLevel() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SipsterDatabase.Schema.create(driver)
+        val storage = SipStorage(
+            database = SipsterDatabase(driver),
+            settings = RepoMemorySettings(),
+            queryContext = Dispatchers.Unconfined,
+        )
+        val account = SavedAccount(
+            id = "a1",
+            username = "alice",
+            password = "pw",
+            server = "sip.example.com",
+        )
+        storage.saveAccount(account, activate = true)
+        storage.setIncomingCallsEnabled(true)
+
+        lateinit var listener: SipEventListener
+        val fakeCore = FakeSipCore()
+        val repo = SipRepository(
+            storage = storage,
+            ioDispatcher = Dispatchers.Unconfined,
+            coreFactory = { l ->
+                listener = l
+                fakeCore
+            },
+            hasNetworkConnectivity = { false },
+        )
+
+        repo.registerAccount(account)
+        repo.registerAccount(account)
+        assertEquals(1, fakeCore.configureCalls)
+
+        // After a network failure, a retry inside the 2s dedup window is allowed.
+        listener.onError("Network is unreachable")
+        repo.registerAccount(account)
+        assertEquals(2, fakeCore.configureCalls)
+
+        // Quality stats forward signalLevel through SipGateway.
+        val gateway = repo.asGateway()
+        listener.onQualityStats(
+            CallQualityStats(
+                codecName = "opus",
+                sampleRate = 48000u,
+                packetsRx = 120u,
+                packetsLost = 0u,
+                jitterMs = 4.2,
+                rttMs = 32.0,
+                mos = 4.4,
+                signalLevel = 4u,
+            ),
+        )
+        assertEquals(4, gateway.qualityStats.value?.signalLevel)
+
+        repo.close()
+    }
 }
 
 private class FakeSipCore : SipCoreInterface {
     var lastPlacedConfig: SipAccountConfig? = null
     var lastPlacedWithConfigTarget: String? = null
+    var configureCalls: Int = 0
     var networkChangedCalls: Int = 0
     var hangupCalls: Int = 0
 
     override fun answerCall() {}
-    override fun configureAndRegister(config: SipAccountConfig) {}
+    override fun configureAndRegister(config: SipAccountConfig) {
+        configureCalls++
+    }
     override fun hangupCall() {
         hangupCalls++
     }
