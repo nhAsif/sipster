@@ -463,6 +463,7 @@ class SipRepository(
         val now = currentEpochMs()
         var finalizedCall: FinalizedCall? = null
         var shouldAutoRecord = false
+        var resolvedState = state
 
         synchronized(sessionLock) {
             val cleanedNumber = SipStorage.cleanSipNumber(state.remoteUri)
@@ -481,6 +482,7 @@ class SipRepository(
                     cleanedName.isNotBlank() && !cleanedName.equals(cleanedNumber, ignoreCase = true) -> cleanedName
                     pendingOutgoingName.isNotBlank() -> pendingOutgoingName
                     sessionDisplayName.isNotBlank() && sessionNumber.equals(cleanedNumber, ignoreCase = true) -> sessionDisplayName
+                    cleanedNumber.isNotBlank() -> storage.resolveContactName(cleanedNumber)
                     else -> ""
                 }
 
@@ -503,6 +505,10 @@ class SipRepository(
                     if (candidateName.isNotBlank()) {
                         sessionDisplayName = candidateName
                     }
+                }
+
+                if (sessionDisplayName.isNotBlank()) {
+                    resolvedState = state.copy(displayName = sessionDisplayName)
                 }
 
                 if (state.phase == CallPhase.ACTIVE && sessionConnectedAtMs == 0L) {
@@ -554,7 +560,7 @@ class SipRepository(
             previousPhase = state.phase
         }
 
-        _callState.value = state
+        _callState.value = resolvedState
 
         if (shouldAutoRecord) {
             startRecording()

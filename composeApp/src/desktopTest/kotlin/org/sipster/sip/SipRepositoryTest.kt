@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import org.sipster.db.SipsterDatabase
+import org.sipster.storage.ContactEntry
 import org.sipster.storage.SavedAccount
 import org.sipster.storage.SipStorage
 import uniffi.sipster_core.AudioDeviceInfo
@@ -135,6 +136,98 @@ class SipRepositoryTest {
             ),
         )
         assertEquals(4, gateway.qualityStats.value?.signalLevel)
+
+        repo.close()
+    }
+
+    @Test
+    fun preservesOutgoingAndContactResolvedDisplayNameInCallState() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SipsterDatabase.Schema.create(driver)
+        val storage = SipStorage(
+            database = SipsterDatabase(driver),
+            settings = RepoMemorySettings(),
+            queryContext = Dispatchers.Unconfined,
+        )
+        storage.upsertContact(ContactEntry("c1", "Alice", "01700000003", ""))
+        storage.setIncomingCallsEnabled(true)
+
+        lateinit var listener: SipEventListener
+        val fakeCore = FakeSipCore()
+        val repo = SipRepository(
+            storage = storage,
+            ioDispatcher = Dispatchers.Unconfined,
+            coreFactory = { l ->
+                listener = l
+                fakeCore
+            },
+        )
+        val gateway = repo.asGateway()
+
+        // Outgoing call: core emits empty displayName, repo preserves pendingDisplayName in callState.
+        repo.placeCall("01700000003", "Alice")
+        listener.onCallChanged(
+            SipCallState(
+                phase = CallPhase.DIALING,
+                remoteUri = "sip:01700000003@sip.example.com",
+                displayName = "",
+                codecName = "PCMU",
+                sampleRate = 8000u,
+                detail = "Dialing...",
+                isHeld = false,
+                isMuted = false,
+                isRecording = false,
+            ),
+        )
+        assertEquals("Alice", repo.callState.value.displayName)
+        assertEquals("Alice", gateway.callState.value.displayName)
+
+        listener.onCallChanged(
+            SipCallState(
+                phase = CallPhase.RINGING,
+                remoteUri = "sip:01700000003@sip.example.com",
+                displayName = "01700000003",
+                codecName = "PCMU",
+                sampleRate = 8000u,
+                detail = "Ringing...",
+                isHeld = false,
+                isMuted = false,
+                isRecording = false,
+            ),
+        )
+        assertEquals("Alice", repo.callState.value.displayName)
+
+        listener.onCallChanged(
+            SipCallState(
+                phase = CallPhase.IDLE,
+                remoteUri = "",
+                displayName = "",
+                codecName = "",
+                sampleRate = 8000u,
+                detail = "",
+                isHeld = false,
+                isMuted = false,
+                isRecording = false,
+            ),
+        )
+        assertEquals("", repo.callState.value.displayName)
+
+        // Incoming call with only number in displayName resolves contact name into callState.
+        listener.onCallChanged(
+            SipCallState(
+                phase = CallPhase.INCOMING,
+                remoteUri = "sip:01700000003@sip.example.com",
+                displayName = "01700000003",
+                codecName = "",
+                sampleRate = 8000u,
+                detail = "Incoming...",
+                isHeld = false,
+                isMuted = false,
+                isRecording = false,
+            ),
+        )
+        assertEquals("Alice", repo.callState.value.displayName)
+        assertEquals("Alice", gateway.callState.value.displayName)
 
         repo.close()
     }
