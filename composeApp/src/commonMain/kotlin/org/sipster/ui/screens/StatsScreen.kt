@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -96,8 +95,13 @@ private fun MobileStatsContent(
         ),
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
     ) {
-        item(key = "stats_hero") {
-            OutgoingHeroCard(stats = stats, isDesktop = false)
+        item(key = "stats_amarip") {
+            AmarIpAccountSection(
+                providerStats = stats.providerStats,
+                isRefreshing = stats.isRefreshingProviderStats,
+                isDesktop = false,
+                onRefresh = onRefreshProvider,
+            )
         }
         item(key = "stats_by_number") {
             OutgoingByNumberSection(items = stats.perNumberStats, isDesktop = false)
@@ -108,14 +112,6 @@ private fun MobileStatsContent(
                 onDeleteRecording = onDeleteRecording,
                 onOpenRecording = onOpenRecording,
                 onShareRecording = onShareRecording,
-            )
-        }
-        item(key = "stats_amarip") {
-            AmarIpAccountSection(
-                providerStats = stats.providerStats,
-                isRefreshing = stats.isRefreshingProviderStats,
-                isDesktop = false,
-                onRefresh = onRefreshProvider,
             )
         }
         if (stats.providerStats != null) {
@@ -147,24 +143,14 @@ private fun DesktopStatsContent(
                 .padding(SipSpacing.GutterXl),
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
         ) {
-            // Top Row: 7:5 Outgoing Call Time + AmarIP Account
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
-            ) {
-                OutgoingHeroCard(
-                    stats = stats,
-                    isDesktop = true,
-                    modifier = Modifier.weight(7f).fillMaxHeight(),
-                )
-                AmarIpAccountSection(
-                    providerStats = stats.providerStats,
-                    isRefreshing = stats.isRefreshingProviderStats,
-                    isDesktop = true,
-                    onRefresh = onRefreshProvider,
-                    modifier = Modifier.weight(5f).fillMaxHeight(),
-                )
-            }
+            // Top Row: AmarIP Account
+            AmarIpAccountSection(
+                providerStats = stats.providerStats,
+                isRefreshing = stats.isRefreshingProviderStats,
+                isDesktop = true,
+                onRefresh = onRefreshProvider,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             // Bottom Row: 5:7 Outgoing By Number (+ Recordings) | Server CDRs
             Row(
@@ -218,114 +204,6 @@ private fun DesktopStatsContent(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun OutgoingHeroCard(
-    stats: StatsUiState,
-    isDesktop: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(SipShapeTokens.Large)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(SipSpacing.GutterXl),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
-                Text(
-                    text = "OUTGOING CALL TIME",
-                    style = SipTypeTokens.LabelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = CallRates.formatDurationCompact(stats.summary.totalDurationSec),
-                    style = if (isDesktop) SipTypeTokens.DisplayLarge else SipTypeTokens.DisplayLargeMobile,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
-            ) {
-                Text(
-                    text = "EST. COST",
-                    style = SipTypeTokens.LabelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = stats.estimatedCostFormatted,
-                    style = SipTypeTokens.HeadlineMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier.padding(top = SipSpacing.GutterLg),
-            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
-        ) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(
-                    if (isDesktop) SipSpacing.GutterMd else SipSpacing.GutterSm,
-                ),
-            ) {
-                StatMetricTile(
-                    value = stats.summary.totalCalls.toString(),
-                    label = "Outgoing",
-                    modifier = Modifier.weight(1f),
-                )
-                StatMetricTile(
-                    value = CallRates.formatDurationCompact(stats.avgDurationSec),
-                    label = "Avg call",
-                    modifier = Modifier.weight(1f),
-                )
-                StatMetricTile(
-                    value = maxOf(stats.recordings.size.toLong(), stats.summary.recordedCalls).toString(),
-                    label = "Recordings",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatMetricTile(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(SipShapeTokens.Small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = SipSpacing.GutterMd, vertical = SipSpacing.GutterSm),
-    ) {
-        Text(
-            text = value,
-            style = SipTypeTokens.TitleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
-        Text(
-            text = label,
-            style = SipTypeTokens.LabelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
