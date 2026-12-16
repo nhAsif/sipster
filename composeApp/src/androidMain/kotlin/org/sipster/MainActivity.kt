@@ -3,13 +3,16 @@ package org.sipster
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +54,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by runtime.viewModel.uiState.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val isDark = when (state.settings.darkThemeMode.lowercase()) {
+                "light" -> false
+                "dark" -> true
+                else -> systemDark
+            }
+            LaunchedEffect(isDark) {
+                val barStyle = if (isDark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
             LaunchedEffect(state.call.isInCall) {
                 setShowWhenLocked(state.call.isInCall)
                 setTurnScreenOn(state.call.isInCall)

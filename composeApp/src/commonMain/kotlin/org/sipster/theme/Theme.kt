@@ -110,7 +110,8 @@ fun SipsterTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val colorScheme = if (isDark) SipDarkColorScheme else SipLightColorScheme
+    val colorScheme = platformColorScheme(isDark)
+        ?: if (isDark) SipDarkColorScheme else SipLightColorScheme
     val semanticColors = SipSemanticColors(
         isDark = isDark,
         statusOnline = colorScheme.primary,
