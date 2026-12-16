@@ -44,6 +44,20 @@ class MainActivity : ComponentActivity() {
     private lateinit var runtime: SipRuntime
     private var systemCallingAccountEnabled by mutableStateOf(false)
     private var openedForTelecomCall = false
+    private var pendingJsonImportCallback: ((Result<String>) -> Unit)? = null
+
+    private val openJsonDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val callback = pendingJsonImportCallback
+        pendingJsonImportCallback = null
+        if (uri == null || callback == null) return@registerForActivityResult
+        val result = runCatching {
+            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("Unable to read selected file")
+        }
+        callback(result)
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -105,6 +119,7 @@ class MainActivity : ComponentActivity() {
                 onOpenRecording = ::openRecording,
                 onShareRecording = ::shareRecording,
                 onExportBackupFile = ::saveBackupJsonToDownloads,
+                onImportBackupFile = ::pickBackupJsonFile,
             )
         }
     }
@@ -219,6 +234,11 @@ class MainActivity : ComponentActivity() {
 
         Toast.makeText(this, "Saved $fileName to Downloads", Toast.LENGTH_SHORT).show()
         "Downloads/$fileName"
+    }
+
+    private fun pickBackupJsonFile(onLoaded: (Result<String>) -> Unit) {
+        pendingJsonImportCallback = onLoaded
+        openJsonDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
     }
 
     private fun openSystemCallingAccounts() {

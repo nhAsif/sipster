@@ -119,7 +119,7 @@ class SipsterUiTest {
     }
 
     @Test
-    fun backupDialogExportsJsonToDownloads() = runComposeUiTest {
+    fun backupDialogExportsAndImportsJsonFile() = runComposeUiTest {
         val harness = createTestHarness()
         var savedJson: String? = null
         try {
@@ -130,6 +130,10 @@ class SipsterUiTest {
                         onExportBackupFile = { json ->
                             savedJson = json
                             Result.success("Downloads/sipster-config-test.json")
+                        },
+                        onImportBackupFile = { onLoaded ->
+                            val json = savedJson ?: error("No exported JSON")
+                            onLoaded(Result.success(json))
                         },
                     )
                 }
@@ -146,6 +150,13 @@ class SipsterUiTest {
 
             assertTrue(!savedJson.isNullOrBlank(), "Expected exported JSON to be passed to onExportBackupFile")
             onNodeWithText("Saved to Downloads/sipster-config-test.json").assertIsDisplayed()
+
+            onNodeWithText("Import JSON").performClick()
+            waitForIdle()
+            onNodeWithText("Import from JSON file").assertIsDisplayed().performClick()
+            waitForIdle()
+
+            onNodeWithText("Import SIP configuration").assertDoesNotExist()
         } finally {
             harness.viewModel.close()
         }

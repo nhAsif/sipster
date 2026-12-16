@@ -25,6 +25,8 @@ import org.sipster.storage.SipStorage
 import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.SipViewModel
 import java.awt.Dimension
+import java.awt.FileDialog
+import java.awt.Frame
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -137,6 +139,7 @@ fun main() {
                     viewModel.refreshAudioDevices()
                 },
                 onExportBackupFile = ::saveDesktopBackupJsonToDownloads,
+                onImportBackupFile = ::pickDesktopBackupJsonFile,
             )
         }
     }
@@ -149,6 +152,22 @@ private fun saveDesktopBackupJsonToDownloads(json: String): Result<String> = run
     val target = File(downloadsDir, fileName)
     target.writeText(json, Charsets.UTF_8)
     "Downloads/$fileName"
+}
+
+private fun pickDesktopBackupJsonFile(onLoaded: (Result<String>) -> Unit) {
+    val dialog = FileDialog(null as Frame?, "Import SIP Configuration JSON", FileDialog.LOAD).apply {
+        val downloadsDir = File(System.getProperty("user.home"), "Downloads")
+        if (downloadsDir.isDirectory) {
+            directory = downloadsDir.absolutePath
+        }
+        file = "*.json"
+        isVisible = true
+    }
+    val selectedDir = dialog.directory
+    val selectedFile = dialog.file
+    if (selectedDir != null && selectedFile != null) {
+        onLoaded(runCatching { File(selectedDir, selectedFile).readText(Charsets.UTF_8) })
+    }
 }
 
 private fun desktopRecordingsDir(): File {

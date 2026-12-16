@@ -691,6 +691,7 @@ fun BackupDialog(
     exportedJson: String,
     onImportJson: (String) -> Boolean,
     onSaveJsonFile: ((String) -> Result<String>)? = null,
+    onPickJsonFile: (((Result<String>) -> Unit) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     // LocalClipboard.setClipEntry requires platform-specific ClipEntry constructors in Compose 1.9.3.
@@ -755,6 +756,41 @@ fun BackupDialog(
                 }
 
                 if (importMode) {
+                    if (onPickJsonFile != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
+                                .clip(SipShapeTokens.Full)
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .clickable(role = Role.Button) {
+                                    onPickJsonFile { result ->
+                                        result
+                                            .onSuccess { loadedJson ->
+                                                importInput = loadedJson
+                                                if (onImportJson(loadedJson)) {
+                                                    onDismiss()
+                                                } else {
+                                                    isErrorNotice = true
+                                                    statusNotice = "Loaded file is not a valid SIP config backup"
+                                                }
+                                            }
+                                            .onFailure { err ->
+                                                isErrorNotice = true
+                                                statusNotice = err.message ?: "Failed to read JSON file"
+                                            }
+                                    }
+                                }
+                                .padding(horizontal = SipSpacing.GutterLg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Import from JSON file",
+                                style = SipTypeTokens.LabelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = importInput,
                         onValueChange = { importInput = it },
@@ -765,6 +801,17 @@ fun BackupDialog(
                         shape = SipShapeTokens.Small,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    statusNotice?.let { notice ->
+                        Text(
+                            text = notice,
+                            style = SipTypeTokens.LabelSmall,
+                            color = if (isErrorNotice) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        )
+                    }
                 } else {
                     Surface(
                         shape = SipShapeTokens.Small,
