@@ -82,6 +82,14 @@ fun SipsterApp(
     val snackbarHostState = remember { SnackbarHostState() }
     var dialog by remember { mutableStateOf<ActiveDialog>(ActiveDialog.None) }
 
+    PlatformBackHandler(enabled = dialog != ActiveDialog.None || state.canNavigateBack) {
+        if (dialog != ActiveDialog.None) {
+            dialog = ActiveDialog.None
+        } else {
+            viewModel.navigateBack()
+        }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.events.collect { message ->
             if (message.isNotBlank()) {

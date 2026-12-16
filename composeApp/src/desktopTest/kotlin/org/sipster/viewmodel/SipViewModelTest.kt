@@ -153,6 +153,82 @@ class SipViewModelTest {
 
         vmRestarted.close()
     }
+
+    @Test
+    fun navigateBackStepsThroughCallScreenSettingsAndTabHistoryBeforeExit() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SipsterDatabase.Schema.create(driver)
+        val storage = SipStorage(
+            database = SipsterDatabase(driver),
+            settings = VmMemorySettings(),
+            queryContext = Dispatchers.Unconfined,
+        )
+        val sipGateway = FakeSipGateway()
+        val vm = SipViewModel(
+            storage = storage,
+            sipGateway = sipGateway,
+            amarIpGateway = FakeAmarIpGateway(),
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+
+        // Root screen: nothing to pop
+        assertEquals(MainTab.RECENTS, vm.uiState.value.selectedTab)
+        assertFalse(vm.uiState.value.canNavigateBack)
+        assertFalse(vm.navigateBack())
+
+        // Tab navigation builds history without duplicating re-selected tab
+        vm.selectTab(MainTab.CONTACTS)
+        vm.selectTab(MainTab.KEYPAD)
+        vm.selectTab(MainTab.KEYPAD)
+        vm.selectTab(MainTab.STATS)
+        assertTrue(vm.uiState.value.canNavigateBack)
+
+        // Settings opens on top of current tab
+        vm.openSettings()
+        assertTrue(vm.uiState.value.isSettingsOpen)
+        assertTrue(vm.navigateBack())
+        assertFalse(vm.uiState.value.isSettingsOpen)
+        assertEquals(MainTab.STATS, vm.uiState.value.selectedTab)
+
+        // Active call + in-call dialpad: back closes dialpad first, then minimizes call screen
+        vm.placeCall("01700000002")
+        assertTrue(vm.uiState.value.call.isInCall)
+        assertFalse(vm.uiState.value.call.isMinimized)
+        vm.toggleInCallDialpad()
+        assertTrue(vm.uiState.value.call.isInCallDialpadOpen)
+
+        assertTrue(vm.navigateBack())
+        assertFalse(vm.uiState.value.call.isInCallDialpadOpen)
+        assertFalse(vm.uiState.value.call.isMinimized)
+
+        assertTrue(vm.navigateBack())
+        assertTrue(vm.uiState.value.call.isMinimized)
+
+        vm.hangupCall()
+
+        // Step back through tab history: STATS -> KEYPAD -> CONTACTS -> RECENTS
+        assertTrue(vm.navigateBack())
+        assertEquals(MainTab.KEYPAD, vm.uiState.value.selectedTab)
+        assertTrue(vm.navigateBack())
+        assertEquals(MainTab.CONTACTS, vm.uiState.value.selectedTab)
+        assertTrue(vm.navigateBack())
+        assertEquals(MainTab.RECENTS, vm.uiState.value.selectedTab)
+
+        assertFalse(vm.uiState.value.canNavigateBack)
+        assertFalse(vm.navigateBack())
+
+        // Incoming call screen minimizes on back instead of exiting
+        sipGateway.callState.value = SipCallSnapshot(
+            remoteUri = "sip:100@example.com",
+            phase = SipCallPhase.INCOMING,
+        )
+        assertTrue(vm.uiState.value.call.isIncoming)
+        assertTrue(vm.uiState.value.canNavigateBack)
+        assertTrue(vm.navigateBack())
+        assertTrue(vm.uiState.value.call.isMinimized)
+
+        vm.close()
+    }
 }
 
 private class FakeSipGateway : SipGateway {

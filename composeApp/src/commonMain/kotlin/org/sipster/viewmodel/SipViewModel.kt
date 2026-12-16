@@ -107,6 +107,7 @@ data class CallUiState(
 data class SipUiState(
     val selectedTab: MainTab = MainTab.RECENTS,
     val isSettingsOpen: Boolean = false,
+    val canNavigateBack: Boolean = false,
     val registration: SipRegistrationSnapshot = SipRegistrationSnapshot(),
     val accounts: List<SavedAccount> = emptyList(),
     val activeAccount: SavedAccount? = null,
@@ -140,6 +141,7 @@ class SipViewModel(
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
 
     private val selectedTab = MutableStateFlow(MainTab.RECENTS)
+    private val tabBackStack = MutableStateFlow<List<MainTab>>(emptyList())
     private val isSettingsOpen = MutableStateFlow(false)
     private val dialedInput = MutableStateFlow("")
     private val isUriMode = MutableStateFlow(false)
@@ -162,12 +164,20 @@ class SipViewModel(
 
     private val navigationAndDialFlow = combine(
         selectedTab,
+        tabBackStack,
         isSettingsOpen,
         dialedInput,
         isUriMode,
         statusMessage,
-    ) { tab, settingsOpen, dial, uriMode, status ->
-        NavigationDialSlice(tab, settingsOpen, dial, uriMode, status)
+    ) { values ->
+        NavigationDialSlice(
+            tab = values[0] as MainTab,
+            hasTabBackStack = (values[1] as List<*>).isNotEmpty(),
+            settingsOpen = values[2] as Boolean,
+            dialedInput = values[3] as String,
+            uriMode = values[4] as Boolean,
+            statusMessage = values[5] as String?,
+        )
     }
 
     private val storageCoreFlow = combine(
@@ -279,9 +289,15 @@ class SipViewModel(
         val compactBal = effectiveBalance?.let { amarIpGateway.formatCompactBalance(it) }.orEmpty()
         val fullBal = effectiveBalance?.let { amarIpGateway.formatBalance(it) }.orEmpty()
 
+        val canGoBack = (callUi.isIncoming && !callUi.isMinimized) ||
+            (callUi.isInCall && !callUi.isMinimized) ||
+            nav.settingsOpen ||
+            nav.hasTabBackStack
+
         SipUiState(
             selectedTab = nav.tab,
             isSettingsOpen = nav.settingsOpen,
+            canNavigateBack = canGoBack,
             registration = reg,
             accounts = store.accounts,
             activeAccount = store.activeAccount,
@@ -374,11 +390,50 @@ class SipViewModel(
     // --- Navigation ---
 
     fun selectTab(tab: MainTab) {
-        selectedTab.value = tab
+        val current = selectedTab.value
+        if (tab != current) {
+            tabBackStack.value = (tabBackStack.value + current).takeLast(20)
+            selectedTab.value = tab
+        }
         isSettingsOpen.value = false
         if (tab == MainTab.STATS) {
             refreshProviderStats()
         }
+    }
+
+    /**
+     * Steps back through in-app screens (in-call dialpad, call screen, settings, tab history).
+     * Returns `true` if a back step was consumed, or `false` when already at the root screen.
+     */
+    fun navigateBack(): Boolean {
+        val callState = uiState.value.call
+        if (callState.isIncoming && !callState.isMinimized) {
+            minimizeCallScreen()
+            return true
+        }
+        if (callState.isInCall && !callState.isMinimized) {
+            if (callState.isInCallDialpadOpen) {
+                toggleInCallDialpad()
+            } else {
+                minimizeCallScreen()
+            }
+            return true
+        }
+        if (isSettingsOpen.value) {
+            closeSettings()
+            return true
+        }
+        val stack = tabBackStack.value
+        if (stack.isNotEmpty()) {
+            val previousTab = stack.last()
+            tabBackStack.value = stack.dropLast(1)
+            selectedTab.value = previousTab
+            if (previousTab == MainTab.STATS) {
+                refreshProviderStats()
+            }
+            return true
+        }
+        return false
     }
 
     fun openSettings() {
@@ -759,6 +814,7 @@ class SipViewModel(
 
     private data class NavigationDialSlice(
         val tab: MainTab,
+        val hasTabBackStack: Boolean,
         val settingsOpen: Boolean,
         val dialedInput: String,
         val uriMode: Boolean,
