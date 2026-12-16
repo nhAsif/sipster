@@ -47,6 +47,7 @@ import org.sipster.storage.currentEpochMs
 
 enum class MainTab {
     RECENTS,
+    CONTACTS,
     KEYPAD,
     STATS,
 }

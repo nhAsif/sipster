@@ -41,6 +41,7 @@ import org.sipster.ui.components.SettingsTopAppBar
 import org.sipster.ui.components.SipTopAppBar
 import org.sipster.ui.components.TransferDialog
 import org.sipster.ui.screens.ActiveCallScreen
+import org.sipster.ui.screens.ContactsScreen
 import org.sipster.ui.screens.DesktopCallingHubScreen
 import org.sipster.ui.screens.IncomingCallScreen
 import org.sipster.ui.screens.KeypadScreen
@@ -258,6 +259,15 @@ private fun MobileScaffold(
                                     onCallTarget = { number, name -> viewModel.placeCall(number, name) },
                                     onSelectRecent = { group ->
                                         viewModel.setDialedInput(group.number)
+                                        viewModel.selectTab(MainTab.KEYPAD)
+                                    },
+                                )
+
+                                MainTab.CONTACTS -> ContactsScreen(
+                                    contacts = state.contacts,
+                                    onCallTarget = { number, name -> viewModel.placeCall(number, name) },
+                                    onSelectContact = { contact ->
+                                        viewModel.setDialedInput(contact.number)
                                         viewModel.selectTab(MainTab.KEYPAD)
                                     },
                                 )

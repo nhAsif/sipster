@@ -272,7 +272,7 @@ fun DesktopTopAppBar(
 }
 
 /**
- * Mobile M3E bottom navigation bar with 3 tabs (`Recents`, `Keypad`, `Stats`) and
+ * Mobile M3E bottom navigation bar with 4 tabs (`Recents`, `Contacts`, `Keypad`, `Stats`) and
  * `64x32dp` `secondaryContainer` pill indicator.
  */
 @Composable
@@ -303,6 +303,13 @@ fun MobileBottomNavBar(
                 icon = SipIcons.Schedule,
                 selected = selectedTab == MainTab.RECENTS,
                 onClick = { onSelectTab(MainTab.RECENTS) },
+                modifier = Modifier.weight(1f),
+            )
+            MobileNavItem(
+                label = "Contacts",
+                icon = SipIcons.Person,
+                selected = selectedTab == MainTab.CONTACTS,
+                onClick = { onSelectTab(MainTab.CONTACTS) },
                 modifier = Modifier.weight(1f),
             )
             MobileNavItem(

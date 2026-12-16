@@ -59,6 +59,12 @@ class SipsterUiTest {
             onNodeWithText("Mona (2)").assertIsDisplayed()
             onNodeWithText("৳8.26").assertIsDisplayed()
 
+            // 1b. Navigate to Contacts tab
+            onNodeWithText("Contacts").performClick()
+            waitForIdle()
+            onNodeWithText("CONTACTS").assertIsDisplayed()
+            onNodeWithText("Mona").assertIsDisplayed()
+
             // 2. Navigate to Keypad tab, dial "66" (T9 matches Mona), place call
             onNodeWithText("Keypad").performClick()
             waitForIdle()
