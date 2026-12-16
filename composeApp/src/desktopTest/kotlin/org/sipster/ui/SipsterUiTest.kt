@@ -18,6 +18,7 @@ import com.russhwolf.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.test.assertTrue
 import org.sipster.db.SipsterDatabase
 import org.sipster.domain.AmarIpGateway
 import org.sipster.domain.AmarIpJsonParser
