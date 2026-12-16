@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+DESKTOP_ONLY=false
+for arg in "$@"; do
+  case "$arg" in
+    --desktop-only)
+      DESKTOP_ONLY=true
+      ;;
+    *)
+      echo "Unknown option: $arg" >&2
+      exit 1
+      ;;
+  esac
+done
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUST_DIR="$ROOT/rust-core"
 DESKTOP_RES="$ROOT/composeApp/src/desktopMain/resources/native"
@@ -63,6 +76,12 @@ cargo run --bin uniffi-bindgen -- generate \
   --language kotlin \
   --no-format \
   --out-dir "$KOTLIN_OUT"
+
+if [[ "$DESKTOP_ONLY" == "true" ]]; then
+  echo "==> [3/3] Skipping Android build (--desktop-only)."
+  echo "==> Done!"
+  exit 0
+fi
 
 echo "==> [3/3] Cross-compiling Android arm64-v8a release library..."
 if [[ -z "${ANDROID_NDK_HOME:-}" || ! -d "$ANDROID_NDK_HOME" ]]; then

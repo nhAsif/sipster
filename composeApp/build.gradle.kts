@@ -176,12 +176,19 @@ compose.desktop {
         mainClass = "org.sipster.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.AppImage)
+            targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.AppImage)
             packageName = "SIPster"
             packageVersion = appVersionName.substringBefore('-')
+            modules("java.sql", "java.logging", "java.naming", "java.prefs", "jdk.unsupported")
 
             linux { iconFile.set(project.file("icons/sipster.png")) }
-            windows { iconFile.set(project.file("icons/sipster.ico")) }
+            windows {
+                iconFile.set(project.file("icons/sipster.ico"))
+                menu = true
+                menuGroup = "SIPster"
+                perUserInstall = true
+                upgradeUuid = "8f4c1c2e-5d7a-4b9c-9a1e-3f6d8b2c4e1a"
+            }
             macOS { iconFile.set(project.file("icons/sipster.icns")) }
         }
     }

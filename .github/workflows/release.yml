@@ -15,8 +15,12 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  meta:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      code: ${{ steps.meta.outputs.code }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +41,13 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+  build-linux-android:
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Install Linux audio & build dependencies
         run: |
@@ -110,16 +121,15 @@ jobs:
           SIPSTER_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIPSTER_KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'sipster' }}
           SIPSTER_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          SIPSTER_VERSION_NAME: ${{ steps.meta.outputs.version }}
-          SIPSTER_VERSION_CODE: ${{ steps.meta.outputs.code }}
+          SIPSTER_VERSION_NAME: ${{ needs.meta.outputs.version }}
+          SIPSTER_VERSION_CODE: ${{ needs.meta.outputs.code }}
         run: |
           chmod +x gradlew
           ./gradlew :composeApp:desktopTest :composeApp:assembleRelease :composeApp:packageUberJarForCurrentOS --no-daemon
 
-      - name: Stage & audit release artifacts
+      - name: Stage & audit Linux/Android artifacts
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          VER="${{ steps.meta.outputs.version }}"
+          VER="${{ needs.meta.outputs.version }}"
           APK_SRC="composeApp/build/outputs/apk/release/composeApp-release.apk"
           SIZE=$(stat -c%s "$APK_SRC")
           echo "Release APK size: $SIZE bytes"
@@ -131,14 +141,120 @@ jobs:
           if [ -n "$JAR_SRC" ] && [ -f "$JAR_SRC" ]; then
             cp "$JAR_SRC" "release-artifacts/sipster-${VER}-desktop-linux-x64.jar"
           fi
+
+      - name: Upload Linux & Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-android-artifacts
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  build-windows:
+    needs: meta
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-core/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust-core/Cargo.lock') }}
+
+      - name: Test & clippy Rust core
+        working-directory: rust-core
+        run: |
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Build Windows Rust native library & UniFFI bindings
+        shell: bash
+        run: bash scripts/build-rust.sh --desktop-only
+
+      - name: Ensure Inno Setup is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $innoDir = "C:\Program Files (x86)\Inno Setup 6"
+            if (-not (Test-Path "$innoDir\iscc.exe")) {
+              choco install innosetup -y --no-progress
+            }
+            if (Test-Path "$innoDir\iscc.exe") {
+              $innoDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              throw "Inno Setup (iscc.exe) not found after installation"
+            }
+          }
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Desktop tests & package Windows EXE
+        shell: bash
+        env:
+          SIPSTER_VERSION_NAME: ${{ needs.meta.outputs.version }}
+          SIPSTER_VERSION_CODE: ${{ needs.meta.outputs.code }}
+        run: ./gradlew :composeApp:desktopTest :composeApp:packageExe --no-daemon
+
+      - name: Stage Windows EXE artifact
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.meta.outputs.version }}"
+          $exe = Get-ChildItem -Path "composeApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          if (-not $exe -or $exe.Length -le 0) {
+            throw "Windows EXE installer was not produced"
+          }
+          New-Item -ItemType Directory -Force -Path "release-artifacts" | Out-Null
+          Copy-Item -Path $exe.FullName -Destination "release-artifacts/sipster-$ver-windows-x64-setup.exe"
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  publish:
+    needs: [meta, build-linux-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux & Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-android-artifacts
+          path: release-artifacts
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-artifacts
+          path: release-artifacts
+
+      - name: Generate SHA256SUMS
+        run: |
           (cd release-artifacts && sha256sum ./* > SHA256SUMS.txt)
           ls -lh release-artifacts
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: SIPster ${{ steps.meta.outputs.tag }}
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: SIPster ${{ needs.meta.outputs.tag }}
           files: release-artifacts/*
           generate_release_notes: true
           make_latest: true

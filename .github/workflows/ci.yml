@@ -82,3 +82,90 @@ jobs:
           name: sipster-debug-apk
           path: composeApp/build/outputs/apk/debug/composeApp-debug.apk
           if-no-files-found: error
+
+  windows-build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-core/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust-core/Cargo.lock') }}
+
+      - name: Test & clippy Rust core
+        working-directory: rust-core
+        run: |
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Build Windows Rust native library & UniFFI bindings
+        shell: bash
+        run: bash scripts/build-rust.sh --desktop-only
+
+      - name: Ensure Inno Setup is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $innoDir = "C:\Program Files (x86)\Inno Setup 6"
+            if (-not (Test-Path "$innoDir\iscc.exe")) {
+              choco install innosetup -y --no-progress
+            }
+            if (Test-Path "$innoDir\iscc.exe") {
+              $innoDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              throw "Inno Setup (iscc.exe) not found after installation"
+            }
+          }
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Desktop tests & package Windows EXE
+        shell: bash
+        run: ./gradlew :composeApp:desktopTest :composeApp:createDistributable :composeApp:packageExe --no-daemon
+
+      - name: Verify & smoke-test Windows executable
+        shell: pwsh
+        run: |
+          $exeInstaller = Get-ChildItem -Path "composeApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          if (-not $exeInstaller -or $exeInstaller.Length -le 0) {
+            throw "Windows EXE installer was not produced"
+          }
+          Write-Host "Built installer: $($exeInstaller.FullName) ($($exeInstaller.Length) bytes)"
+
+          $appExe = "composeApp/build/compose/binaries/main/app/SIPster/SIPster.exe"
+          if (-not (Test-Path $appExe)) {
+            throw "Portable app executable missing at $appExe"
+          }
+
+          $proc = Start-Process -FilePath $appExe -PassThru
+          Start-Sleep -Seconds 5
+          if ($proc.HasExited) {
+            throw "SIPster.exe exited prematurely with code $($proc.ExitCode)"
+          }
+          Stop-Process -Id $proc.Id -Force
+          Write-Host "SIPster.exe launched and stayed healthy for 5s"
+
+      - name: Upload Windows EXE installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: sipster-windows-exe
+          path: composeApp/build/compose/binaries/main/exe/*.exe
+          if-no-files-found: error
