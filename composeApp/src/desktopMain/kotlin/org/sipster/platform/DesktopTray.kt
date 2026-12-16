@@ -3,7 +3,6 @@ package org.sipster.platform
 import org.sipster.domain.SipCallPhase
 import org.sipster.domain.SipCallSnapshot
 import org.sipster.domain.SipRegistrationSnapshot
-import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.GraphicsEnvironment
 import java.awt.MenuItem
@@ -11,8 +10,8 @@ import java.awt.PopupMenu
 import java.awt.RenderingHints
 import java.awt.SystemTray
 import java.awt.TrayIcon
-import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 
 /**
@@ -29,6 +28,11 @@ class DesktopTray(
     private var trayIcon: TrayIcon? = null
     private var statusItem: MenuItem? = null
     private var hangupItem: MenuItem? = null
+
+    private val baseIcon: BufferedImage by lazy {
+        checkNotNull(DesktopTray::class.java.getResourceAsStream("/icons/sipster_tray.png")) { "Missing tray icon" }
+            .use { ImageIO.read(it) }
+    }
 
     @Volatile
     private var lastRegistered: Boolean? = null
@@ -147,17 +151,8 @@ class DesktopTray(
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
 
-            // Dark squircle container matching M3E surfaceContainerHigh (#252A38)
-            g.color = Color(0x1E, 0x22, 0x2F)
-            g.fill(RoundRectangle2D.Float(1f, 1f, size - 2f, size - 2f, 10f, 10f))
-
-            // Inner blue/indigo accent ring
-            g.color = Color(0x4F, 0x9E, 0xFF)
-            g.stroke = BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            // Minimal handset arc silhouette
-            g.drawArc(8, 8, 16, 16, 135, 180)
-            g.fillOval(8, 17, 5, 5)
-            g.fillOval(13, 7, 5, 5)
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            g.drawImage(baseIcon, 0, 0, size, size, null)
 
             // Status indicator dot (bottom-right)
             val dotColor = when {

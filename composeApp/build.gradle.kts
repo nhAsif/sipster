@@ -179,6 +179,10 @@ compose.desktop {
             targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.AppImage)
             packageName = "SIPster"
             packageVersion = appVersionName.substringBefore('-')
+
+            linux { iconFile.set(project.file("icons/sipster.png")) }
+            windows { iconFile.set(project.file("icons/sipster.ico")) }
+            macOS { iconFile.set(project.file("icons/sipster.icns")) }
         }
     }
 }

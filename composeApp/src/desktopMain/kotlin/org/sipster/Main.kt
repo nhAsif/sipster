@@ -24,13 +24,9 @@ import org.sipster.sip.SipRepository
 import org.sipster.storage.SipStorage
 import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.SipViewModel
-import java.awt.BasicStroke
-import java.awt.Color
 import java.awt.Dimension
-import java.awt.RenderingHints
-import java.awt.geom.RoundRectangle2D
-import java.awt.image.BufferedImage
 import java.io.File
+import javax.imageio.ImageIO
 
 fun main() {
     NativeLibraryLoader.load()
@@ -105,7 +101,7 @@ fun main() {
             previousPhase = currentPhase
         }
 
-        val windowIcon = remember { BitmapPainter(renderAppIcon().toComposeImageBitmap()) }
+        val windowIcon = remember { BitmapPainter(loadAppIcon().toComposeImageBitmap()) }
 
         Window(
             onCloseRequest = {
@@ -162,22 +158,6 @@ private fun desktopRecordingsDir(): File {
     return File(base, "recordings")
 }
 
-private fun renderAppIcon(): BufferedImage {
-    val size = 64
-    val image = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
-    val g = image.createGraphics()
-    try {
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.color = Color(0x16, 0x19, 0x23)
-        g.fill(RoundRectangle2D.Float(2f, 2f, size - 4f, size - 4f, 18f, 18f))
-
-        g.color = Color(0x4F, 0x9E, 0xFF)
-        g.stroke = BasicStroke(4.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.drawArc(16, 16, 32, 32, 135, 180)
-        g.fillOval(16, 34, 9, 9)
-        g.fillOval(27, 14, 9, 9)
-    } finally {
-        g.dispose()
-    }
-    return image
-}
+private fun loadAppIcon() =
+    checkNotNull(DesktopTray::class.java.getResourceAsStream("/icons/sipster.png")) { "Missing app icon" }
+        .use { ImageIO.read(it) }
