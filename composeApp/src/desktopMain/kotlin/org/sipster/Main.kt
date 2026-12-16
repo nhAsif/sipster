@@ -44,7 +44,7 @@ fun main() {
         storage = storage,
         sipGateway = sipRepository.asGateway(),
         amarIpGateway = amarIpClient,
-        appVersion = "v1.0.0",
+        appVersion = "v1.0.3",
     )
     viewModel.initialize()
 
