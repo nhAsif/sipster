@@ -201,7 +201,7 @@ class SipRuntime private constructor(context: Context) {
                 SipConnectionService.syncCallPhase(phase)
             }
 
-            SipCallPhase.DIALING, SipCallPhase.RINGING -> {
+            SipCallPhase.DIALING -> {
                 if (prev == SipCallPhase.IDLE) {
                     SipConnectionService.notifyOutgoingCall(
                         context = appContext,
@@ -209,6 +209,23 @@ class SipRuntime private constructor(context: Context) {
                         displayName = state.callerTitle,
                     )
                 }
+                SipConnectionService.syncCallPhase(phase)
+            }
+
+            SipCallPhase.RINGING -> {
+                if (prev == SipCallPhase.IDLE) {
+                    SipConnectionService.notifyOutgoingCall(
+                        context = appContext,
+                        remoteUri = state.snapshot.remoteUri,
+                        displayName = state.callerTitle,
+                    )
+                }
+                if (state.isSpeakerOn) {
+                    audioEngine.setSpeaker(true)
+                } else {
+                    audioEngine.applyPreferredOutputDevice(storage.getSettings().preferredOutputDeviceId)
+                }
+                audioEngine.startRingback()
                 SipConnectionService.syncCallPhase(phase)
             }
 

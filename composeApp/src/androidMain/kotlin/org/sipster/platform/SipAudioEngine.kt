@@ -18,6 +18,7 @@ import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import org.sipster.domain.RingbackTone
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
@@ -50,6 +51,9 @@ class SipAudioEngine(
     private var running = false
 
     @Volatile
+    private var ringbackRunning = false
+
+    @Volatile
     private var muted = false
 
     @Volatile
@@ -67,6 +71,7 @@ class SipAudioEngine(
     private var noiseSuppressor: NoiseSuppressor? = null
     private var recordThread: Thread? = null
     private var trackThread: Thread? = null
+    private var ringbackThread: Thread? = null
     private var audioFocusRequest: AudioFocusRequest? = null
 
     @Volatile
@@ -100,7 +105,7 @@ class SipAudioEngine(
                 if (newWired) {
                     speakerOn = false
                     bluetoothOn = false
-                    if (running) applyCommunicationDevice()
+                    if (isAudioRouteActive()) applyCommunicationDevice()
                 }
                 notify = newWired || newBt
             }
@@ -124,7 +129,7 @@ class SipAudioEngine(
                 if (removedBt && !hasBluetoothHeadsetLocked()) {
                     bluetoothOn = false
                 }
-                if ((removedWired || removedBt) && running) {
+                if ((removedWired || removedBt) && isAudioRouteActive()) {
                     applyCommunicationDevice()
                 }
                 notify = removedWired || removedBt
@@ -137,10 +142,45 @@ class SipAudioEngine(
         onRouteChanged = listener
     }
 
+    /** Starts playing the local ringback ("boop-boop") tone through the active call output route. */
+    fun startRingback() {
+        synchronized(guard) {
+            if (running || ringbackRunning) return
+            ringbackRunning = true
+            try {
+                requestCallAudioFocus()
+                @Suppress("DEPRECATION")
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                registerDeviceCallback()
+                applyCommunicationDevice()
+                createTrack()
+                val output = track
+                if (output == null) {
+                    ringbackRunning = false
+                    releaseTrack()
+                    return
+                }
+                startRingbackThread(output)
+            } catch (error: Exception) {
+                Log.w(TAG, "ringback start failed: ${error.message}")
+                ringbackRunning = false
+                releaseTrack()
+            }
+        }
+    }
+
+    /** Stops the local ringback tone if active. */
+    fun stopRingback() {
+        synchronized(guard) {
+            stopRingbackLocked()
+        }
+    }
+
     /** Enters `MODE_IN_COMMUNICATION`, requests audio focus, and starts capture/playback loops. */
     fun start() {
         synchronized(guard) {
             if (running) return
+            stopRingbackLocked()
             if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
@@ -177,6 +217,7 @@ class SipAudioEngine(
     /** Stops the audio I/O loops while preserving communication mode until [release]. */
     fun stop() {
         synchronized(guard) {
+            stopRingbackLocked()
             running = false
             rxRecentEnv = 0f
             txEchoGain = 1f
@@ -189,6 +230,7 @@ class SipAudioEngine(
     /** Full teardown: stops threads, clears communication device, abandons focus, restores normal mode. */
     fun release() {
         synchronized(guard) {
+            stopRingbackLocked()
             running = false
             rxRecentEnv = 0f
             txEchoGain = 1f
@@ -207,7 +249,7 @@ class SipAudioEngine(
         synchronized(guard) {
             speakerOn = on
             if (on) bluetoothOn = false
-            if (running) applyCommunicationDevice()
+            if (isAudioRouteActive()) applyCommunicationDevice()
         }
     }
 
@@ -217,7 +259,7 @@ class SipAudioEngine(
         synchronized(guard) {
             bluetoothOn = on
             if (on) speakerOn = false
-            if (running) applyCommunicationDevice()
+            if (isAudioRouteActive()) applyCommunicationDevice()
         }
     }
 
@@ -234,13 +276,13 @@ class SipAudioEngine(
             "earpiece" -> synchronized(guard) {
                 speakerOn = false
                 bluetoothOn = false
-                if (running) applyCommunicationDevice()
+                if (isAudioRouteActive()) applyCommunicationDevice()
             }
             else -> synchronized(guard) {
                 if (hasBluetoothHeadsetLocked() && !speakerOn) {
                     bluetoothOn = false
                 }
-                if (running) applyCommunicationDevice()
+                if (isAudioRouteActive()) applyCommunicationDevice()
             }
         }
     }
@@ -377,7 +419,10 @@ class SipAudioEngine(
         }
     }
 
+    private fun isAudioRouteActive(): Boolean = running || ringbackRunning
+
     private fun requestCallAudioFocus() {
+        if (audioFocusRequest != null) return
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -395,6 +440,52 @@ class SipAudioEngine(
             audioManager.abandonAudioFocusRequest(req)
         }
         audioFocusRequest = null
+    }
+
+    private fun startRingbackThread(output: AudioTrack) {
+        ringbackThread = object : Thread("sipster-ringback") {
+            override fun run() {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+                val frame = ShortArray(FRAME_SAMPLES)
+                var sampleOffset = 0L
+                try {
+                    RingbackTone.fillFrame(frame, sampleOffset, SAMPLE_RATE)
+                    sampleOffset += FRAME_SAMPLES
+                    output.write(frame, 0, FRAME_SAMPLES)
+                    output.play()
+                } catch (error: Exception) {
+                    Log.w(TAG, "Ringback AudioTrack play failed: ${error.message}")
+                    return
+                }
+
+                while (ringbackRunning) {
+                    RingbackTone.fillFrame(frame, sampleOffset, SAMPLE_RATE)
+                    sampleOffset += FRAME_SAMPLES
+                    try {
+                        val written = output.write(frame, 0, FRAME_SAMPLES)
+                        if (written < 0) break
+                    } catch (_: Exception) {
+                        break
+                    }
+                }
+                runCatching {
+                    output.pause()
+                    output.flush()
+                }
+            }
+        }.also { it.start() }
+    }
+
+    private fun stopRingbackLocked() {
+        if (!ringbackRunning && ringbackThread == null) return
+        ringbackRunning = false
+        runCatching {
+            track?.pause()
+            track?.flush()
+        }
+        runCatching { ringbackThread?.join(500) }
+        ringbackThread = null
+        releaseTrack()
     }
 
     private fun startThreads() {
