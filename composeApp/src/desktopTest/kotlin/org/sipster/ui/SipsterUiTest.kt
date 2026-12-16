@@ -36,6 +36,7 @@ import org.sipster.storage.CallDirection
 import org.sipster.storage.ContactEntry
 import org.sipster.storage.SavedAccount
 import org.sipster.storage.SipStorage
+import org.sipster.storage.currentEpochMs
 import org.sipster.viewmodel.SipViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -187,9 +188,10 @@ class SipsterUiTest {
             settings = UiMemorySettings(),
             queryContext = Dispatchers.Unconfined,
         )
+        val now = currentEpochMs()
         storage.upsertContact(ContactEntry("c1", "Mona", "+8801700000002", ""))
-        storage.recordCall("+8801700000002", "Mona", CallDirection.OUTGOING, 2_000_000L, 7L)
-        storage.recordCall("+8801700000002", "Mona", CallDirection.OUTGOING, 1_900_000L, 0L)
+        storage.recordCall("+8801700000002", "Mona", CallDirection.OUTGOING, now - 60_000L, 7L)
+        storage.recordCall("+8801700000002", "Mona", CallDirection.OUTGOING, now - 120_000L, 0L)
         storage.saveAccount(
             SavedAccount(
                 id = "acc_1",

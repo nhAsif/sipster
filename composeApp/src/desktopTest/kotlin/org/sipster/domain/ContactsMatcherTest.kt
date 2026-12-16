@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 class ContactsMatcherTest {
 
     private val contacts = listOf(
-        ContactEntry(id = "1", displayName = "Mona", number = "+8801700000002", t9Digits = "6661"),
+        ContactEntry(id = "1", displayName = "Mona", number = "+8801700000002", t9Digits = "6662"),
         ContactEntry(id = "2", displayName = "Alice Rahman", number = "01711000001", t9Digits = ""),
         ContactEntry(id = "3", displayName = "Bob Sarker", number = "09649513872", t9Digits = ""),
         ContactEntry(id = "4", displayName = "Alice Duplicate", number = "01711-000-001", t9Digits = ""),

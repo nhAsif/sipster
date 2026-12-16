@@ -469,7 +469,7 @@ fun MobileBottomNavBar(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = SipIcons.Dialpad,
-                    contentDescription = "Keypad",
+                    contentDescription = null,
                     tint = keypadTint,
                     modifier = Modifier.size(24.dp),
                 )
