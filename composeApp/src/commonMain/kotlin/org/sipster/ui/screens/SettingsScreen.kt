@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.SipRegistrationSnapshot
@@ -69,56 +70,62 @@ fun SettingsScreen(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .widthIn(max = 1152.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(SipSpacing.GutterXl),
-                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
-                verticalAlignment = Alignment.Top,
+                verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    AccountsSettingsGroup(
-                        accounts = accounts,
-                        activeAccount = activeAccount,
-                        registration = registration,
-                        onSelectAccount = onSelectAccount,
-                        onEditAccount = onEditAccount,
-                        onAddAccount = onAddAccount,
-                    )
-                    CallingAudioSettingsGroup(
-                        settings = settings,
-                        onOpenAudioPicker = onOpenAudioPicker,
-                        onToggleAudioEffects = onToggleAudioEffects,
-                        onToggleAutoRecord = onToggleAutoRecord,
-                        onToggleIncomingCalls = onToggleIncomingCalls,
-                    )
-                }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
+                    ) {
+                        AccountsSettingsGroup(
+                            accounts = accounts,
+                            activeAccount = activeAccount,
+                            registration = registration,
+                            onSelectAccount = onSelectAccount,
+                            onEditAccount = onEditAccount,
+                            onAddAccount = onAddAccount,
+                        )
+                        CallingAudioSettingsGroup(
+                            settings = settings,
+                            onOpenAudioPicker = onOpenAudioPicker,
+                            onToggleAudioEffects = onToggleAudioEffects,
+                            onToggleAutoRecord = onToggleAutoRecord,
+                            onToggleIncomingCalls = onToggleIncomingCalls,
+                        )
+                    }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
-                ) {
-                    NetworkSystemSettingsGroup(
-                        activeAccount = activeAccount,
-                        registration = registration,
-                        settings = settings,
-                        appVersion = appVersion,
-                        onReRegister = onReRegister,
-                        onCheckUpdate = onCheckUpdate,
-                        onToggleAutoUpdate = onToggleAutoUpdate,
-                        onCycleThemeMode = onCycleThemeMode,
-                    )
-                    NotificationsSettingsGroup(
-                        enabled = settings.statusNotificationsEnabled,
-                        onToggle = onToggleStatusNotifications,
-                    )
-                    BackupRestoreSettingsGroup(onOpenBackup = onOpenBackup)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
+                    ) {
+                        NetworkSystemSettingsGroup(
+                            activeAccount = activeAccount,
+                            registration = registration,
+                            settings = settings,
+                            appVersion = appVersion,
+                            onReRegister = onReRegister,
+                            onCheckUpdate = onCheckUpdate,
+                            onToggleAutoUpdate = onToggleAutoUpdate,
+                            onCycleThemeMode = onCycleThemeMode,
+                        )
+                        NotificationsSettingsGroup(
+                            enabled = settings.statusNotificationsEnabled,
+                            onToggle = onToggleStatusNotifications,
+                        )
+                        BackupRestoreSettingsGroup(onOpenBackup = onOpenBackup)
+                    }
                 }
+                DeveloperCreditFooter()
             }
         }
     } else {
@@ -164,6 +171,7 @@ fun SettingsScreen(
                 onToggle = onToggleStatusNotifications,
             )
             BackupRestoreSettingsGroup(onOpenBackup = onOpenBackup)
+            DeveloperCreditFooter()
         }
     }
 }
@@ -576,4 +584,19 @@ private fun SettingsToggleRow(
             contentDescription = title,
         )
     }
+}
+
+@Composable
+private fun DeveloperCreditFooter(
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = "Made with ❤️ by nhAsif",
+        style = SipTypeTokens.BodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = SipSpacing.GutterSm, bottom = SipSpacing.GutterMd),
+    )
 }
