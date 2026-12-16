@@ -1,5 +1,6 @@
 package org.sipster.platform
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.RingtoneManager
@@ -29,6 +31,7 @@ class SipCallService : Service() {
         const val CHANNEL_ONGOING = "sip_ongoing_call"
 
         const val ACTION_INCOMING_CALL = "org.sipster.action.INCOMING_CALL"
+        const val EXTRA_FROM_TELECOM = "org.sipster.extra.FROM_TELECOM"
         private const val ACTION_STATUS = "org.sipster.action.STATUS"
         private const val ACTION_CALL = "org.sipster.action.CALL"
         private const val ACTION_ANSWER = "org.sipster.action.ANSWER"
@@ -100,7 +103,7 @@ class SipCallService : Service() {
                 val caller = intent.getStringExtra(EXTRA_CALLER).orEmpty()
                 val incoming = intent.getBooleanExtra(EXTRA_INCOMING, false)
                 val onHold = intent.getBooleanExtra(EXTRA_ON_HOLD, false)
-                startForegroundCompat(NOTIFICATION_CALL, callNotification(caller, incoming, onHold))
+                startForegroundCompat(NOTIFICATION_CALL, callNotification(caller, incoming, onHold), includeMic = true)
             }
 
             ACTION_ANSWER -> {
@@ -123,9 +126,20 @@ class SipCallService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startForegroundCompat(id: Int, notification: Notification) {
+    private fun startForegroundCompat(
+        id: Int,
+        notification: Notification,
+        includeMic: Boolean = false,
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+            if (includeMic &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            ) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
+            startForeground(id, notification, type)
         } else {
             startForeground(id, notification)
         }

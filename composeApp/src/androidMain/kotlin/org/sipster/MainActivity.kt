@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import org.sipster.platform.AndroidContactsSync
 import org.sipster.platform.SipCallService
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var runtime: SipRuntime
     private var systemCallingAccountEnabled by mutableStateOf(false)
+    private var openedForTelecomCall = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -73,9 +75,19 @@ class MainActivity : ComponentActivity() {
                 }
                 enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
             }
+            var wasInCall by remember { mutableStateOf(false) }
             LaunchedEffect(state.call.isInCall) {
                 setShowWhenLocked(state.call.isInCall)
                 setTurnScreenOn(state.call.isInCall)
+                if (state.call.isInCall) {
+                    wasInCall = true
+                } else if (wasInCall) {
+                    wasInCall = false
+                    if (openedForTelecomCall) {
+                        openedForTelecomCall = false
+                        moveTaskToBack(true)
+                    }
+                }
             }
             SipsterApp(
                 viewModel = runtime.viewModel,
@@ -175,6 +187,9 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.action == SipCallService.ACTION_INCOMING_CALL) {
+            if (intent.getBooleanExtra(SipCallService.EXTRA_FROM_TELECOM, false)) {
+                openedForTelecomCall = true
+            }
             runtime.viewModel.restoreCallScreen()
             return
         }

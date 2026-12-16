@@ -18,6 +18,7 @@ import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
+import org.sipster.MainActivity
 import org.sipster.R
 import org.sipster.domain.SipCallPhase
 import java.util.concurrent.atomic.AtomicReference
@@ -287,7 +288,25 @@ class SipConnectionService : ConnectionService() {
             activeConnectionRef.getAndSet(it)?.destroy()
         }
         runtime.placeCallFromTelecom(target, callerName)
+        launchCallScreen(applicationContext)
         return connection
+    }
+
+    private fun launchCallScreen(context: Context) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = SipCallService.ACTION_INCOMING_CALL
+            putExtra(SipCallService.EXTRA_FROM_TELECOM, true)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
+        }
+        runCatching {
+            context.startActivity(intent)
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to launch call screen: ${err.message}")
+        }
     }
 
     override fun onCreateIncomingConnectionFailed(
