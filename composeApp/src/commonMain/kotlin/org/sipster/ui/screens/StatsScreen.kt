@@ -99,6 +99,7 @@ private fun MobileStatsContent(
             AmarIpAccountSection(
                 providerStats = stats.providerStats,
                 isRefreshing = stats.isRefreshingProviderStats,
+                providerError = stats.providerStatsError,
                 isDesktop = false,
                 onRefresh = onRefreshProvider,
             )
@@ -147,6 +148,7 @@ private fun DesktopStatsContent(
             AmarIpAccountSection(
                 providerStats = stats.providerStats,
                 isRefreshing = stats.isRefreshingProviderStats,
+                providerError = stats.providerStatsError,
                 isDesktop = true,
                 onRefresh = onRefreshProvider,
                 modifier = Modifier.fillMaxWidth(),
@@ -433,6 +435,7 @@ private fun formatSizeKb(bytes: Long): String {
 private fun AmarIpAccountSection(
     providerStats: ProviderStats?,
     isRefreshing: Boolean,
+    providerError: String?,
     isDesktop: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
@@ -449,18 +452,26 @@ private fun AmarIpAccountSection(
             if (providerStats == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
                     Text(
-                        text = "AMARIP ACCOUNT",
-                        style = SipTypeTokens.LabelSmall,
+                        text = "AmarIP account",
+                        style = SipTypeTokens.LabelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = if (isRefreshing) "Syncing account telemetry…" else "No provider telemetry cached yet",
+                        text = when {
+                            isRefreshing -> "Syncing account telemetry…"
+                            providerError != null -> providerError
+                            else -> "No provider telemetry cached yet. Sync to fetch balance and CDRs."
+                        },
                         style = SipTypeTokens.BodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (!isRefreshing && providerError != null) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                     TextButton(onClick = onRefresh, enabled = !isRefreshing) {
                         Text(
-                            text = "Retry sync",
+                            text = if (isRefreshing) "Syncing…" else "Retry sync",
                             style = SipTypeTokens.LabelLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -482,8 +493,8 @@ private fun AmarIpAccountSection(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
                         Text(
-                            text = if (isDesktop) "AMARIP ACCOUNT" else "ACCOUNT BALANCE",
-                            style = SipTypeTokens.LabelSmall,
+                            text = if (isDesktop) "AmarIP account" else "Account balance",
+                            style = SipTypeTokens.LabelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -274,10 +275,12 @@ private fun AccountsSettingsGroup(
                     Box(
                         modifier = Modifier
                             .padding(start = SipSpacing.GutterSm)
+                            .heightIn(min = 44.dp)
                             .clip(SipShapeTokens.Full)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .clickable(role = Role.Button) { onEditAccount(account) }
-                            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterXs),
+                            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterSm),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "Edit",
@@ -620,7 +623,7 @@ private fun DeveloperCreditFooter(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = "Made with ❤️ by nhAsif",
+        text = "Made by nhAsif",
         style = SipTypeTokens.BodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

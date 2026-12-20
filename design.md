@@ -1,6 +1,7 @@
 # SIPster M3E Design & UI Specification
 
 Source of truth distilled from `designs/sipster_m3e_design_system.md` and the canonical screen markups in `designs/sipster_m3e_*/code.html`.
+Dial: ENERGY 2 / RHYTHM 2 / MOTION 1
 
 ## 1. Visual Design System
 - **Theme:** Material 3 Expressive (M3E), dark-first (`#0D0E12` surface) with full light mode token parity (`#FAF9FE` surface). Zero drop shadows; depth via tonal surface stepping (`surface` -> `surfaceContainerLow` -> `surfaceContainer` -> `surfaceContainerHigh` -> `surfaceContainerHighest`).

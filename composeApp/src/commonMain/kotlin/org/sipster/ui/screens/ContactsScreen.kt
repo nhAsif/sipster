@@ -147,7 +147,11 @@ private fun EmptyContactsCard(
             modifier = Modifier.size(20.dp),
         )
         Text(
-            text = if (hasQuery) "No matching contacts" else "No contacts synced yet",
+            text = if (hasQuery) {
+                "No matching contacts. Try a different name or number."
+            } else {
+                "No contacts synced yet. Sync device contacts or place a call to get started."
+            },
             style = SipTypeTokens.BodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -206,7 +210,7 @@ private fun ContactRow(
         Box(
             modifier = Modifier
                 .padding(start = SipSpacing.GutterMd)
-                .size(40.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.secondaryContainer)
                 .clickable(

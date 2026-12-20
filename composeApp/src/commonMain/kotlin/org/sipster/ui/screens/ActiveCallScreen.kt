@@ -155,7 +155,7 @@ private fun MobileActiveCallScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(role = Role.Button, onClickLabel = "Minimize call", onClick = onMinimize),
@@ -188,7 +188,7 @@ private fun MobileActiveCallScreen(
                 )
             }
 
-            Spacer(Modifier.size(40.dp))
+            Spacer(Modifier.size(44.dp))
         }
 
         // Center Stage: Either Caller Hero or In-Call DTMF Keypad Sheet

@@ -51,7 +51,7 @@ import org.sipster.theme.SipTypeTokens
 import org.sipster.ui.icons.SipIcons
 
 /**
- * M3E uppercase micro-label overline used above grouped cards (`TODAY`, `ACCOUNTS`, `TODAY ON SERVER`).
+ * M3E section label used above grouped cards (`Today`, `Accounts`, `Today on server`).
  */
 @Composable
 fun SectionOverline(
@@ -59,8 +59,8 @@ fun SectionOverline(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = text.uppercase(),
-        style = SipTypeTokens.LabelSmall.copy(letterSpacing = 0.8.sp),
+        text = text,
+        style = SipTypeTokens.LabelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(horizontal = SipSpacing.GutterXs),
     )

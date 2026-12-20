@@ -9,6 +9,8 @@ import androidx.compose.ui.unit.sp
 /**
  * M3E Typography scale for SIPster with tabular numerals (`tnum`) on numeric styles
  * and monospace variants for SIP metadata, codes, and transport tags.
+ * Rationale (R-06, R-31): System SansSerif maximizes legibility across Android and Desktop
+ * call lists, while `tnum` prevents timer/balance jitter and Monospace isolates SIP protocol tags.
  */
 object SipTypeTokens {
     val DisplayFontFamily = FontFamily.SansSerif

@@ -6,6 +6,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * M3E squircle and pill shape scale (`8 / 12 / 16 / 24 / 28 / full dp`).
+ * Rationale (R-11, R-31): Distinct radii separate grouped list rows (`8.dp` inner, `24.dp` outer),
+ * cards (`24–28.dp`), and primary call pills (`full`) instead of making every surface pill-shaped.
  */
 object SipShapeTokens {
     val ExtraSmall = RoundedCornerShape(8.dp)

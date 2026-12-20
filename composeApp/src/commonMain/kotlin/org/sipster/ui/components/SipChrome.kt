@@ -158,7 +158,7 @@ fun SipTopAppBar(
             if (onSyncServer != null) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable(
@@ -183,7 +183,7 @@ fun SipTopAppBar(
             }
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClickLabel = "Open settings", role = Role.Button, onClick = onOpenSettings),
@@ -224,7 +224,7 @@ fun SettingsTopAppBar(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable(onClickLabel = "Back to SIPster", role = Role.Button, onClick = onBack),
@@ -339,7 +339,7 @@ fun DesktopTopAppBar(
                     if (onSyncServer != null) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable(
@@ -745,7 +745,7 @@ fun ReturnToCallBanner(
             Spacer(Modifier.width(SipSpacing.GutterSm))
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error)
                     .clickable(onClickLabel = "End call", role = Role.Button, onClick = onHangup),

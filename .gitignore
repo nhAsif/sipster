@@ -24,3 +24,6 @@ SHA256SUMS.txt
 # OS clutter
 .DS_Store
 Thumbs.db
+
+# Local anti-slop audit reports
+anti-slop/

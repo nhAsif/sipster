@@ -76,6 +76,7 @@ data class StatsUiState(
     val recordings: List<RecordingEntry> = emptyList(),
     val providerStats: ProviderStats? = null,
     val isRefreshingProviderStats: Boolean = false,
+    val providerStatsError: String? = null,
 )
 
 data class CallUiState(
@@ -148,6 +149,7 @@ class SipViewModel(
     private val balanceInfo = MutableStateFlow<BalanceInfo?>(null)
     private val providerStats = MutableStateFlow<ProviderStats?>(null)
     private val isRefreshingProviderStats = MutableStateFlow(false)
+    private val providerStatsError = MutableStateFlow<String?>(null)
     private val callElapsedSec = MutableStateFlow(0L)
     private val isSpeakerOn = MutableStateFlow(false)
     private val isIncomingSilenced = MutableStateFlow(false)
@@ -203,8 +205,9 @@ class SipViewModel(
         balanceInfo,
         providerStats,
         isRefreshingProviderStats,
-    ) { bal, stats, refreshing ->
-        ProviderSlice(bal, stats, refreshing)
+        providerStatsError,
+    ) { bal, stats, refreshing, err ->
+        ProviderSlice(bal, stats, refreshing, err)
     }
 
     private val callUiFlow = combine(
@@ -283,6 +286,7 @@ class SipViewModel(
             recordings = store.recordings,
             providerStats = prov.stats,
             isRefreshing = prov.refreshing,
+            providerError = prov.error,
         )
 
         val effectiveBalance = prov.stats?.balance ?: prov.balance
@@ -563,6 +567,7 @@ class SipViewModel(
 
         scope.launch {
             isRefreshingProviderStats.value = true
+            providerStatsError.value = null
             try {
                 val serverUrl = storage.getSettings().amarIpServerUrl
                 val stats = amarIpGateway.fetchProviderStats(account, serverUrl)
@@ -572,7 +577,11 @@ class SipViewModel(
                 } else {
                     val bal = amarIpGateway.fetchBalance(account, serverUrl)
                     if (bal != null) balanceInfo.value = bal
+                    providerStatsError.value = "Unable to load AmarIP telemetry. Check connection or account credentials."
                 }
+            } catch (t: Throwable) {
+                providerStatsError.value = t.message?.takeIf { it.isNotBlank() }
+                    ?: "Telemetry sync failed. Check network connection."
             } finally {
                 isRefreshingProviderStats.value = false
             }
@@ -742,6 +751,7 @@ class SipViewModel(
         recordings: List<RecordingEntry>,
         providerStats: ProviderStats?,
         isRefreshing: Boolean,
+        providerError: String?,
     ): StatsUiState {
         val outgoing = recentCalls.filter {
             it.direction == CallDirection.OUTGOING &&
@@ -813,6 +823,7 @@ class SipViewModel(
             recordings = recordings,
             providerStats = providerStats,
             isRefreshingProviderStats = isRefreshing,
+            providerStatsError = providerError,
         )
     }
 
@@ -838,6 +849,7 @@ class SipViewModel(
         val balance: BalanceInfo?,
         val stats: ProviderStats?,
         val refreshing: Boolean,
+        val error: String?,
     )
 
     private data class RawPerNumber(

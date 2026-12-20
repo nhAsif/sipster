@@ -2,11 +2,14 @@ package org.sipster.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,14 +21,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,11 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.sipster.domain.CallRates
 import org.sipster.domain.RecentCallGroup
 import org.sipster.domain.RecentsGrouper
 import org.sipster.storage.CallDirection
@@ -74,6 +83,7 @@ fun RecentsScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(RecentsFilter.ALL) }
+    var expandedRowKey by remember { mutableStateOf<String?>(null) }
     val nowMillis = remember(recentGroups) { currentEpochMs() }
 
     val filteredGroups = remember(recentGroups, searchQuery, filter) {
@@ -134,9 +144,9 @@ fun RecentsScreen(
             item(key = "recents_empty") {
                 EmptyRecentsCard(
                     message = when {
-                        searchQuery.isNotBlank() -> "No matching calls"
-                        filter == RecentsFilter.MISSED -> "No missed calls"
-                        else -> "No recent calls yet"
+                        searchQuery.isNotBlank() -> "No matching calls for \"$searchQuery\". Try another name or number."
+                        filter == RecentsFilter.MISSED -> "No missed calls recorded yet."
+                        else -> "No recent calls yet. Place a call from Keypad or Contacts to see history here."
                     },
                 )
             }
@@ -165,10 +175,15 @@ fun RecentsScreen(
                         index == section.items.lastIndex -> SipShapeTokens.GroupBottom
                         else -> SipShapeTokens.ExtraSmall
                     }
+                    val rowKey = "${section.title}_${group.number}_${group.lastStartedAt}_$index"
                     RecentCallRow(
                         group = group,
                         shape = shape,
                         nowMillis = nowMillis,
+                        expanded = expandedRowKey == rowKey,
+                        onToggleExpand = {
+                            expandedRowKey = if (expandedRowKey == rowKey) null else rowKey
+                        },
                         onRowClick = { onSelectRecent(group) },
                         onCallClick = { onCallTarget(group.number, group.displayName) },
                     )
@@ -315,8 +330,18 @@ fun RecentCallRow(
     onCallClick: () -> Unit,
     shape: Shape = SipShapeTokens.ExtraSmall,
     nowMillis: Long = remember(group.lastStartedAt) { currentEpochMs() },
+    expanded: Boolean? = null,
+    onToggleExpand: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    var localExpanded by remember { mutableStateOf(false) }
+    val isExpanded = expanded ?: localExpanded
+    val toggleExpand = onToggleExpand ?: { localExpanded = !localExpanded }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "RecentChevronRotation",
+    )
     val isMissed = group.direction == CallDirection.MISSED
     val dirLabel = RecentsGrouper.directionLabel(group.direction)
     val timeLabel = if (group.lastStartedAt > 0L) {
@@ -334,16 +359,20 @@ fun RecentCallRow(
         }
     }
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onRowClick)
-            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onRowClick)
+                .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -404,15 +433,29 @@ fun RecentCallRow(
             horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
             modifier = Modifier.padding(start = SipSpacing.GutterSm),
         ) {
-            Icon(
-                imageVector = SipIcons.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = if (isExpanded) "Collapse call details" else "Expand call details",
+                        onClick = toggleExpand,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SipIcons.ExpandMore,
+                    contentDescription = if (isExpanded) "Collapse call details" else "Expand call details",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .rotate(chevronRotation),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
                     .clip(CircleShape)
                     .clickable(
                         role = Role.Button,
@@ -427,6 +470,70 @@ fun RecentCallRow(
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
+            }
+        }
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(150)) + fadeOut(tween(140)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = SipSpacing.GutterLg,
+                        end = SipSpacing.GutterLg,
+                        bottom = SipSpacing.GutterMd,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                val detailSummary = buildString {
+                    append(group.number)
+                    append(" · ")
+                    append(if (group.count == 1) "1 call" else "${group.count} calls")
+                    if (group.totalDurationSec > 0L) {
+                        append(" · ${CallRates.formatDurationCompact(group.totalDurationSec)}")
+                    }
+                }
+                Text(
+                    text = detailSummary,
+                    style = SipTypeTokens.MonoSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+                ) {
+                    TextButton(
+                        onClick = onCallClick,
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) {
+                        Icon(
+                            imageVector = SipIcons.Call,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(SipSpacing.GutterXs))
+                        Text("Call", style = SipTypeTokens.LabelLarge)
+                    }
+                    TextButton(
+                        onClick = onRowClick,
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) {
+                        Icon(
+                            imageVector = SipIcons.Dialpad,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(SipSpacing.GutterXs))
+                        Text("Edit in keypad", style = SipTypeTokens.LabelLarge)
+                    }
+                }
             }
         }
     }

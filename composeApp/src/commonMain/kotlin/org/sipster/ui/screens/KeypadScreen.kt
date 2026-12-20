@@ -135,7 +135,7 @@ fun KeypadScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(toggleBg)
                             .clickable(
@@ -348,7 +348,7 @@ fun DialerDisplayCard(
             }
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .combinedClickable(
