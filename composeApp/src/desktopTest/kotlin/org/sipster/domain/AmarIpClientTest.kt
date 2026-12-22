@@ -122,9 +122,74 @@ class AmarIpClientTest {
         assertNotNull(cachedStats)
         assertEquals("SCL_Low", cachedStats.ratePlanName)
     }
+
+    @Test
+    fun oversizedJsonDoesNotFailBalanceOrStatsWithPreferencesLimit() = runBlocking {
+        val settings = TestMemorySettings(maxStringLen = 8_192)
+        val padding = "x".repeat(12_000)
+        val transport = object : AmarIpHttpTransport {
+            override fun postJson(url: String, jsonBody: String): Pair<Int, String?> =
+                200 to """{"token":"jwt_big"}"""
+
+            override fun getJson(url: String, bearerToken: String): Pair<Int, String?> = when {
+                url.endsWith("/api/clients/me") -> {
+                    200 to """
+                    {
+                      "balance": 18.77,
+                      "currency": "BDT",
+                      "billing_type": "prepaid",
+                      "is_active": true,
+                      "rate_plan_name": "SCL_Low",
+                      "cdr": [
+                        {
+                          "callee_number": "01752831761",
+                          "status": "completed",
+                          "sip_status_code": 200,
+                          "hangup_cause": "switch_bye",
+                          "start_time": "2026-12-22T04:31:29Z",
+                          "duration": 42,
+                          "billable_duration": 42,
+                          "call_cost": 0.21,
+                          "rate_per_minute": 0.3,
+                          "network": "$padding",
+                          "pdd": 2.973
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                }
+                url.endsWith("/api/dashboard") -> 200 to """{"today_calls": 5, "notes": "$padding"}"""
+                else -> 404 to null
+            }
+        }
+
+        val client = AmarIpClient(settings, transport, Dispatchers.Unconfined)
+        val account = SavedAccount(
+            id = "acc1",
+            username = "09649513872",
+            password = "secret",
+            server = "amarip.net",
+        )
+
+        val stats = client.fetchProviderStats(account)
+        assertNotNull(stats)
+        assertEquals(18.77, stats.balance.balance, 0.001)
+        assertEquals("৳18.77", client.formatCompactBalance(stats.balance))
+        assertEquals(1, stats.cdrs.size)
+
+        val bal = client.fetchBalance(account)
+        assertNotNull(bal)
+        assertEquals(18.77, bal.balance, 0.001)
+
+        // Fresh client still recovers the persisted balance even when raw JSON exceeded 8 KB.
+        val freshClient = AmarIpClient(settings, transport, Dispatchers.Unconfined)
+        val cachedBal = freshClient.loadCachedBalance("09649513872")
+        assertNotNull(cachedBal)
+        assertEquals(18.77, cachedBal.balance, 0.001)
+    }
 }
 
-private class TestMemorySettings : Settings {
+private class TestMemorySettings(private val maxStringLen: Int = Int.MAX_VALUE) : Settings {
     private val map = linkedMapOf<String, Any>()
     override val keys: Set<String> get() = map.keys.toSet()
     override val size: Int get() = map.size
@@ -137,7 +202,12 @@ private class TestMemorySettings : Settings {
     override fun putLong(key: String, value: Long) { map[key] = value }
     override fun getLong(key: String, defaultValue: Long): Long = map[key] as? Long ?: defaultValue
     override fun getLongOrNull(key: String): Long? = map[key] as? Long
-    override fun putString(key: String, value: String) { map[key] = value }
+    override fun putString(key: String, value: String) {
+        if (value.length > maxStringLen) {
+            throw IllegalArgumentException("Value too long: $value")
+        }
+        map[key] = value
+    }
     override fun getString(key: String, defaultValue: String): String = map[key] as? String ?: defaultValue
     override fun getStringOrNull(key: String): String? = map[key] as? String
     override fun putFloat(key: String, value: Float) { map[key] = value }

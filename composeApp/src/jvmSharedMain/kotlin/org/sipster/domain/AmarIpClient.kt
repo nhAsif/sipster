@@ -154,7 +154,7 @@ actual class AmarIpClient internal constructor(
             settings[KEY_CACHED_USER] = username
             settings[KEY_CACHED_BALANCE_BITS] = balance.toRawBits()
             settings[KEY_CACHED_CURRENCY] = currency
-            settings[KEY_CACHED_ME_JSON] = meRaw
+            putCachedJson(KEY_CACHED_ME_JSON, meRaw)
 
             val dashJson = settings.getStringOrNull(KEY_CACHED_DASH_JSON)?.let {
                 AmarIpJsonParser.parseObjectOrNull(it)
@@ -189,9 +189,9 @@ actual class AmarIpClient internal constructor(
             settings[KEY_CACHED_USER] = username
             settings[KEY_CACHED_BALANCE_BITS] = stats.balance.balance.toRawBits()
             settings[KEY_CACHED_CURRENCY] = stats.balance.currency
-            settings[KEY_CACHED_ME_JSON] = meRaw
+            putCachedJson(KEY_CACHED_ME_JSON, meRaw)
             if (dashPair != null) {
-                settings[KEY_CACHED_DASH_JSON] = dashPair.first
+                putCachedJson(KEY_CACHED_DASH_JSON, dashPair.first)
             }
 
             if (stats.rates.isNotEmpty()) {
@@ -243,6 +243,22 @@ actual class AmarIpClient internal constructor(
         settings[KEY_TOKEN] = token
     }
 
+    /**
+     * Persists a raw JSON blob into [Settings] without throwing when JVM
+     * `java.util.prefs.Preferences` rejects values exceeding 8,192 characters.
+     */
+    private fun putCachedJson(key: String, value: String) {
+        if (value.length > MAX_SETTINGS_STRING_LEN) {
+            settings.remove(key)
+            return
+        }
+        try {
+            settings[key] = value
+        } catch (_: IllegalArgumentException) {
+            settings.remove(key)
+        }
+    }
+
     private fun login(baseUrl: String, username: String, password: String): String? {
         val payload = buildJsonObject {
             put("username", username)
@@ -263,6 +279,7 @@ actual class AmarIpClient internal constructor(
 
     companion object {
         const val DEFAULT_BASE_URL = "https://amarip.net"
+        private const val MAX_SETTINGS_STRING_LEN = 8_000
         private const val KEY_TOKEN = "amarip_jwt_token"
         private const val KEY_TOKEN_USER = "amarip_jwt_user"
         private const val KEY_CACHED_USER = "amarip_cached_user"

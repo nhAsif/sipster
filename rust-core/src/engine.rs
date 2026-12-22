@@ -307,6 +307,7 @@ impl MediaSocket {
         session: &mut MediaSession,
         bridge: &PcmBridge,
         muted: bool,
+        suppress_playback: bool,
         now: Instant,
     ) {
         if !self.running {
@@ -341,7 +342,9 @@ impl MediaSocket {
             guard_play += 1;
             let slice = &mut play_buf[..frame_len];
             let _ = session.playback_at_application_rate(slice);
-            bridge.push_playback(slice);
+            if !suppress_playback {
+                bridge.push_playback(slice);
+            }
             self.next_play += FRAME_PACE;
         }
         if now >= self.next_play {
@@ -392,6 +395,10 @@ struct ActiveEndpoint {
     audio_session: Option<DesktopAudioSession>,
     input_device: Option<String>,
     output_device: Option<String>,
+    #[cfg(not(target_os = "android"))]
+    ringback_sample_offset: u64,
+    #[cfg(not(target_os = "android"))]
+    ringback_next_play: Option<Instant>,
     _io_abort: Vec<tokio::task::AbortHandle>,
 }
 
@@ -644,6 +651,10 @@ async fn setup_endpoint(
         audio_session: None,
         input_device,
         output_device,
+        #[cfg(not(target_os = "android"))]
+        ringback_sample_offset: 0,
+        #[cfg(not(target_os = "android"))]
+        ringback_next_play: None,
         _io_abort: abort_handles,
     };
     while let Some(tx) = ep.agent.poll_transmit() {
@@ -777,6 +788,31 @@ fn reset_call_state_to_idle(
         is_recording: false,
     };
     listener.on_call_changed(ep.call_state.clone());
+}
+
+fn finish_active_call(
+    ep: &mut ActiveEndpoint,
+    detail: String,
+    bridge: &Arc<PcmBridge>,
+    muted: &Arc<AtomicBool>,
+    listener: &Arc<dyn SipEventListener>,
+) {
+    if let Some(call) = ep.active_call.take() {
+        ep.media.remove(&call);
+    }
+    ep.pending_dial = None;
+    ep.audio_session = None;
+    #[cfg(not(target_os = "android"))]
+    {
+        ep.ringback_sample_offset = 0;
+        ep.ringback_next_play = None;
+    }
+    bridge.clear();
+    muted.store(false, Ordering::Relaxed);
+    if let Some(path) = ep.recording_path.take() {
+        listener.on_recording_changed(false, path);
+    }
+    reset_call_state_to_idle(ep, detail, listener);
 }
 
 fn queue_pending_dial(
@@ -1054,14 +1090,23 @@ async fn run_engine_loop(
                     EngineCmd::HangupCall => {
                         if let Some(ep) = endpoint.as_mut() {
                             if ep.pending_dial.take().is_some() && ep.active_call.is_none() {
-                                reset_call_state_to_idle(ep, "Canceled".to_owned(), &listener);
+                                finish_active_call(ep, "Canceled".to_owned(), &bridge, &muted, &listener);
                             } else if let Some(call) = ep.active_call {
                                 let now = Instant::now();
-                                if ep.call_state.phase == CallPhase::Incoming {
-                                    let _ = ep.agent.reject(call, sipral::StatusCode::BUSY_HERE, now);
+                                let res = if ep.call_state.phase == CallPhase::Incoming {
+                                    ep.agent.reject(call, sipral::StatusCode::BUSY_HERE, now)
                                 } else {
-                                    let _ = ep.agent.hangup(call, now);
+                                    ep.agent.hangup(call, now)
+                                };
+                                if let Err(err) = res {
+                                    log::warn!("hangup/reject failed: {err}");
                                 }
+                                while let Some(tx) = ep.agent.poll_transmit() {
+                                    send_sip_transmit(ep, tx.destination, tx.payload.to_vec());
+                                }
+                                finish_active_call(ep, "Ended".to_owned(), &bridge, &muted, &listener);
+                            } else if ep.call_state.phase != CallPhase::Idle {
+                                finish_active_call(ep, "Ended".to_owned(), &bridge, &muted, &listener);
                             }
                         }
                     }
@@ -1206,13 +1251,45 @@ async fn run_engine_loop(
                     ep.agent.handle_timeout(now);
 
                     let is_muted = muted.load(Ordering::Relaxed);
+                    #[cfg(not(target_os = "android"))]
+                    let play_local_ringback = ep.call_state.phase == CallPhase::Ringing
+                        && ep.audio_session.is_some()
+                        && ep.ringback_next_play.is_some()
+                        && !ep
+                            .active_call
+                            .and_then(|c| ep.media.get(&c))
+                            .is_some_and(|m| m.last_rtp_rx.is_some());
+                    #[cfg(target_os = "android")]
+                    let play_local_ringback = false;
+
                     let active_calls: Vec<CallHandle> = ep.engine.active().collect();
                     for call in active_calls {
                         if let Some(mut session) = ep.engine.session(call)
                             && let Some(media) = ep.media.get_mut(&call)
                         {
-                            media.tick(&mut session, &bridge, is_muted, now);
+                            media.tick(&mut session, &bridge, is_muted, play_local_ringback, now);
                         }
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    if play_local_ringback
+                        && let Some(audio) = &ep.audio_session
+                        && let Some(next_play) = ep.ringback_next_play
+                    {
+                        let sample_rate = audio.sample_rate.max(8_000);
+                        let frame_len = ((sample_rate as usize) * 20 / 1_000).clamp(1, MAX_APP_SAMPLES);
+                        let mut frame = [0_i16; MAX_APP_SAMPLES];
+                        let mut next = next_play;
+                        let mut guard = 0_usize;
+                        while now >= next && guard < 4 {
+                            guard += 1;
+                            let slice = &mut frame[..frame_len];
+                            audio::fill_ringback_frame(slice, ep.ringback_sample_offset, sample_rate);
+                            ep.ringback_sample_offset =
+                                ep.ringback_sample_offset.saturating_add(frame_len as u64);
+                            bridge.push_playback(slice);
+                            next += FRAME_PACE;
+                        }
+                        ep.ringback_next_play = Some(if now >= next { now } else { next });
                     }
                     while let Some((call, dest, payload)) = ep.engine.poll_rtcp(now) {
                         if let Some(media) = ep.media.get(&call) {
@@ -1340,11 +1417,42 @@ fn handle_sipral_event(
             listener.on_call_changed(ep.call_state.clone());
         }
         Event::Signalling(UaEvent::CallProgress { call, status, .. }) if Some(call) == ep.active_call => {
+            #[cfg(not(target_os = "android"))]
+            let was_ringing = ep.call_state.phase == CallPhase::Ringing;
             ep.call_state.phase = CallPhase::Ringing;
             ep.call_state.detail = format!("Ringing ({status})");
+            #[cfg(not(target_os = "android"))]
+            if !was_ringing {
+                if ep.audio_session.is_none() {
+                    match audio::start_streams(
+                        Arc::clone(bridge),
+                        ep.input_device.as_deref(),
+                        ep.output_device.as_deref(),
+                    ) {
+                        Ok(session_audio) => {
+                            let app_rate = session_audio.sample_rate;
+                            if let Some(mut sess) = ep.engine.session(call) {
+                                let _ = sess.set_application_rate(Some(app_rate));
+                            }
+                            ep.audio_session = Some(session_audio);
+                        }
+                        Err(e) => listener.on_error(format!("Ringback audio start failed: {e}")),
+                    }
+                }
+                ep.ringback_sample_offset = 0;
+                ep.ringback_next_play = Some(now);
+            }
             listener.on_call_changed(ep.call_state.clone());
         }
         Event::Signalling(UaEvent::CallConfirmed { call, .. }) if Some(call) == ep.active_call => {
+            #[cfg(not(target_os = "android"))]
+            {
+                if ep.call_state.phase == CallPhase::Ringing {
+                    bridge.clear();
+                }
+                ep.ringback_sample_offset = 0;
+                ep.ringback_next_play = None;
+            }
             ep.call_state.phase = CallPhase::Active;
             ep.call_state.detail = "Connected".to_owned();
             if ep.audio_session.is_none() {
@@ -1387,30 +1495,11 @@ fn handle_sipral_event(
             listener.on_call_changed(ep.call_state.clone());
         }
         Event::Signalling(UaEvent::CallEnded { call, reason, status, .. }) if Some(call) == ep.active_call => {
-            ep.media.remove(&call);
-            ep.active_call = None;
-            ep.audio_session = None;
-            bridge.clear();
-            muted.store(false, Ordering::Relaxed);
-            if let Some(path) = ep.recording_path.take() {
-                listener.on_recording_changed(false, path);
-            }
             let detail = match status {
                 Some(code) => format!("{reason} ({code})"),
                 None => reason.to_string(),
             };
-            ep.call_state = SipCallState {
-                phase: CallPhase::Idle,
-                remote_uri: String::new(),
-                display_name: String::new(),
-                codec_name: String::new(),
-                sample_rate: 8_000,
-                detail,
-                is_held: false,
-                is_muted: false,
-                is_recording: false,
-            };
-            listener.on_call_changed(ep.call_state.clone());
+            finish_active_call(ep, detail, bridge, muted, listener);
         }
         _ => {}
     }
