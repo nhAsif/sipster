@@ -55,7 +55,7 @@ class SipRuntime private constructor(context: Context) {
         storage = storage,
         sipGateway = repository.asGateway(),
         amarIpGateway = amarIpClient,
-        appVersion = "v2.2.1",
+        appVersion = "v2.2.2",
     )
 
     @Volatile
@@ -64,10 +64,18 @@ class SipRuntime private constructor(context: Context) {
     @Volatile
     private var previousPhase: SipCallPhase = SipCallPhase.IDLE
 
+    @Volatile
+    private var telecomInitiatedCall: Boolean = false
+
     private sealed interface ServiceMode {
         data object Stopped : ServiceMode
         data class Status(val text: String) : ServiceMode
-        data class Call(val caller: String, val incoming: Boolean, val onHold: Boolean) : ServiceMode
+        data class Call(
+            val caller: String,
+            val incoming: Boolean,
+            val onHold: Boolean,
+            val fromTelecom: Boolean = false,
+        ) : ServiceMode
     }
 
     @Volatile
@@ -198,6 +206,7 @@ class SipRuntime private constructor(context: Context) {
             SipConnectionService.syncCallPhase(SipCallPhase.IDLE)
             return
         }
+        telecomInitiatedCall = true
         if (!repository.registrationState.value.registered) {
             repository.registerAccount(active)
         }
@@ -282,6 +291,7 @@ class SipRuntime private constructor(context: Context) {
             }
 
             SipCallPhase.IDLE -> {
+                telecomInitiatedCall = false
                 audioEngine.release()
                 SipConnectionService.syncCallPhase(phase)
                 if (!storage.getSettings().incomingCallsEnabled) {
@@ -307,6 +317,7 @@ class SipRuntime private constructor(context: Context) {
                 caller = caller,
                 incoming = callState.phase == CallPhase.INCOMING,
                 onHold = callState.phase == CallPhase.HOLD,
+                fromTelecom = telecomInitiatedCall,
             )
             reg.registered && settingsSnapshot.statusNotificationsEnabled -> {
                 val label = reg.accountName.ifBlank { "Registered" }
@@ -324,6 +335,7 @@ class SipRuntime private constructor(context: Context) {
                 caller = nextMode.caller,
                 incoming = nextMode.incoming,
                 onHold = nextMode.onHold,
+                fromTelecom = nextMode.fromTelecom,
             )
             is ServiceMode.Status -> SipCallService.startStatus(appContext, nextMode.text)
             ServiceMode.Stopped -> SipCallService.stop(appContext)

@@ -28,6 +28,7 @@ class SipCallService : Service() {
     companion object {
         const val CHANNEL_STATUS = "sip_status"
         const val CHANNEL_INCOMING = "sip_incoming_call"
+        const val CHANNEL_OUTGOING = "sip_outgoing_call"
         const val CHANNEL_ONGOING = "sip_ongoing_call"
 
         const val ACTION_INCOMING_CALL = "org.sipster.action.INCOMING_CALL"
@@ -58,12 +59,14 @@ class SipCallService : Service() {
             caller: String,
             incoming: Boolean,
             onHold: Boolean = false,
+            fromTelecom: Boolean = false,
         ) {
             val intent = Intent(context, SipCallService::class.java)
                 .setAction(ACTION_CALL)
                 .putExtra(EXTRA_CALLER, caller)
                 .putExtra(EXTRA_INCOMING, incoming)
                 .putExtra(EXTRA_ON_HOLD, onHold)
+                .putExtra(EXTRA_FROM_TELECOM, fromTelecom)
             startCompat(context, intent)
         }
 
@@ -103,8 +106,13 @@ class SipCallService : Service() {
                 val caller = intent.getStringExtra(EXTRA_CALLER).orEmpty()
                 val incoming = intent.getBooleanExtra(EXTRA_INCOMING, false)
                 val onHold = intent.getBooleanExtra(EXTRA_ON_HOLD, false)
+                val fromTelecom = intent.getBooleanExtra(EXTRA_FROM_TELECOM, false)
                 val includeMic = !incoming && !onHold
-                startForegroundCompat(NOTIFICATION_CALL, callNotification(caller, incoming, onHold), includeMic = includeMic)
+                startForegroundCompat(
+                    NOTIFICATION_CALL,
+                    callNotification(caller, incoming, onHold, fromTelecom),
+                    includeMic = includeMic,
+                )
             }
 
             ACTION_ANSWER -> {
@@ -185,6 +193,17 @@ class SipCallService : Service() {
             )
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
+        val outgoing = NotificationChannel(
+            CHANNEL_OUTGOING,
+            "Outgoing dialer calls",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Silent high-priority alert for calls started from the native dialer"
+            setShowBadge(false)
+            enableVibration(false)
+            setSound(null, null)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
         val ongoing = NotificationChannel(
             CHANNEL_ONGOING,
             "Ongoing calls",
@@ -198,6 +217,7 @@ class SipCallService : Service() {
         }
         manager.createNotificationChannel(status)
         manager.createNotificationChannel(incoming)
+        manager.createNotificationChannel(outgoing)
         manager.createNotificationChannel(ongoing)
     }
 
@@ -212,43 +232,65 @@ class SipCallService : Service() {
             .setContentIntent(openMainActivity(incoming = false))
             .build()
 
-    private fun callNotification(caller: String, incoming: Boolean, onHold: Boolean): Notification {
+    private fun callNotification(
+        caller: String,
+        incoming: Boolean,
+        onHold: Boolean,
+        fromTelecom: Boolean = false,
+    ): Notification {
         val title = when {
             incoming -> "Incoming call"
             onHold -> "Call on hold"
             else -> "Call in progress"
         }
-        val builder = Notification.Builder(this, if (incoming) CHANNEL_INCOMING else CHANNEL_ONGOING)
+        val isTelecomOutgoing = fromTelecom && !incoming && !onHold
+        val channelId = when {
+            incoming -> CHANNEL_INCOMING
+            isTelecomOutgoing -> CHANNEL_OUTGOING
+            else -> CHANNEL_ONGOING
+        }
+        val contentIntent = openMainActivity(incoming = incoming, fromTelecom = fromTelecom)
+        val builder = Notification.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_stat_sipster)
             .setContentTitle(title)
             .setContentText(caller.ifBlank { "SIPster" })
             .setOngoing(true)
-            .setOnlyAlertOnce(!incoming)
+            .setOnlyAlertOnce(!incoming && !isTelecomOutgoing)
             .setCategory(Notification.CATEGORY_CALL)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(openMainActivity(incoming = incoming))
+            .setContentIntent(contentIntent)
 
         if (incoming) {
             @Suppress("DEPRECATION")
             builder.setPriority(Notification.PRIORITY_HIGH)
-            builder.setFullScreenIntent(openMainActivity(incoming = true), true)
+            builder.setFullScreenIntent(contentIntent, true)
             @Suppress("DEPRECATION")
             builder.addAction(0, "Answer", serviceIntent(ACTION_ANSWER))
             @Suppress("DEPRECATION")
             builder.addAction(0, "Decline", serviceIntent(ACTION_HANGUP))
         } else {
+            if (isTelecomOutgoing) {
+                @Suppress("DEPRECATION")
+                builder.setPriority(Notification.PRIORITY_HIGH)
+                builder.setFullScreenIntent(contentIntent, true)
+            }
             @Suppress("DEPRECATION")
             builder.addAction(0, "Hang up", serviceIntent(ACTION_HANGUP))
         }
         return builder.build()
     }
 
-    private fun openMainActivity(incoming: Boolean): PendingIntent {
+    private fun openMainActivity(incoming: Boolean, fromTelecom: Boolean = false): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
-            if (incoming) action = ACTION_INCOMING_CALL
+            if (incoming || fromTelecom) action = ACTION_INCOMING_CALL
+            if (fromTelecom) putExtra(EXTRA_FROM_TELECOM, true)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
-        val reqCode = if (incoming) 1 else 0
+        val reqCode = when {
+            incoming -> 1
+            fromTelecom -> 2
+            else -> 0
+        }
         return PendingIntent.getActivity(
             this,
             reqCode,

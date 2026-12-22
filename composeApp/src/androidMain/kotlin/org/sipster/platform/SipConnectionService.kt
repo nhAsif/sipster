@@ -287,6 +287,13 @@ class SipConnectionService : ConnectionService() {
         ).also {
             activeConnectionRef.getAndSet(it)?.destroy()
         }
+        SipCallService.startCall(
+            context = applicationContext,
+            caller = callerName.ifBlank { target },
+            incoming = false,
+            onHold = false,
+            fromTelecom = true,
+        )
         launchCallScreen(applicationContext)
         runtime.placeCallFromTelecom(target, callerName)
         return connection
