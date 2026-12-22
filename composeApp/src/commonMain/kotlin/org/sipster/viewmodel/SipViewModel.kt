@@ -126,7 +126,7 @@ data class SipUiState(
     val settings: AppSettingsSnapshot = AppSettingsSnapshot(),
     val audioDevices: List<AudioDeviceSnapshot> = emptyList(),
     val call: CallUiState = CallUiState(),
-    val appVersion: String = "v2.2.0",
+    val appVersion: String = "v2.2.1",
     val statusMessage: String? = null,
 )
 
@@ -138,7 +138,7 @@ class SipViewModel(
     private val sipGateway: SipGateway,
     private val amarIpGateway: AmarIpGateway,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-    private val appVersion: String = "v2.2.0",
+    private val appVersion: String = "v2.2.1",
 ) {
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
 

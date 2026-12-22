@@ -137,20 +137,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Desktop tests & package Windows EXE
+      - name: Run Desktop tests & package Windows EXE (release)
         shell: bash
-        run: ./gradlew :composeApp:desktopTest :composeApp:createDistributable :composeApp:packageExe --no-daemon
+        run: ./gradlew :composeApp:desktopTest :composeApp:createReleaseDistributable :composeApp:packageReleaseExe --no-daemon
 
       - name: Verify & smoke-test Windows executable
         shell: pwsh
         run: |
-          $exeInstaller = Get-ChildItem -Path "composeApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          $exeInstaller = Get-ChildItem -Path "composeApp/build/compose/binaries/main-release/exe" -Filter "*.exe" | Select-Object -First 1
           if (-not $exeInstaller -or $exeInstaller.Length -le 0) {
             throw "Windows EXE installer was not produced"
           }
           Write-Host "Built installer: $($exeInstaller.FullName) ($($exeInstaller.Length) bytes)"
 
-          $appExe = "composeApp/build/compose/binaries/main/app/SIPster/SIPster.exe"
+          $appExe = "composeApp/build/compose/binaries/main-release/app/SIPster/SIPster.exe"
           if (-not (Test-Path $appExe)) {
             throw "Portable app executable missing at $appExe"
           }
@@ -167,5 +167,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sipster-windows-exe
-          path: composeApp/build/compose/binaries/main/exe/*.exe
+          path: composeApp/build/compose/binaries/main-release/exe/*.exe
           if-no-files-found: error

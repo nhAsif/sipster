@@ -296,7 +296,7 @@ class SipsterUiTest {
             sipGateway = sipGateway,
             amarIpGateway = UiFakeAmarIpGateway(),
             mainDispatcher = Dispatchers.Unconfined,
-            appVersion = "v2.2.0",
+            appVersion = "v2.2.1",
         )
         return TestHarness(vm, sipGateway)
     }

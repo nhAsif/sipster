@@ -125,7 +125,7 @@ jobs:
           SIPSTER_VERSION_CODE: ${{ needs.meta.outputs.code }}
         run: |
           chmod +x gradlew
-          ./gradlew :composeApp:desktopTest :composeApp:assembleRelease :composeApp:packageUberJarForCurrentOS --no-daemon
+          ./gradlew :composeApp:desktopTest :composeApp:assembleRelease :composeApp:packageReleaseUberJarForCurrentOS --no-daemon
 
       - name: Stage & audit Linux/Android artifacts
         run: |
@@ -139,6 +139,7 @@ jobs:
           cp "$APK_SRC" "release-artifacts/sipster-${VER}-android-arm64-v8a.apk"
           JAR_SRC="$(find composeApp/build/compose/jars -maxdepth 1 -type f -name '*.jar' | head -n 1 || true)"
           if [ -n "$JAR_SRC" ] && [ -f "$JAR_SRC" ]; then
+            echo "Release Desktop JAR size: $(stat -c%s "$JAR_SRC") bytes ($JAR_SRC)"
             cp "$JAR_SRC" "release-artifacts/sipster-${VER}-desktop-linux-x64.jar"
           fi
 
@@ -209,16 +210,17 @@ jobs:
         env:
           SIPSTER_VERSION_NAME: ${{ needs.meta.outputs.version }}
           SIPSTER_VERSION_CODE: ${{ needs.meta.outputs.code }}
-        run: ./gradlew :composeApp:desktopTest :composeApp:packageExe --no-daemon
+        run: ./gradlew :composeApp:desktopTest :composeApp:packageReleaseExe --no-daemon
 
       - name: Stage Windows EXE artifact
         shell: pwsh
         run: |
           $ver = "${{ needs.meta.outputs.version }}"
-          $exe = Get-ChildItem -Path "composeApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          $exe = Get-ChildItem -Path "composeApp/build/compose/binaries/main-release/exe" -Filter "*.exe" | Select-Object -First 1
           if (-not $exe -or $exe.Length -le 0) {
             throw "Windows EXE installer was not produced"
           }
+          Write-Host "Release Windows EXE size: $($exe.Length) bytes ($($exe.FullName))"
           New-Item -ItemType Directory -Force -Path "release-artifacts" | Out-Null
           Copy-Item -Path $exe.FullName -Destination "release-artifacts/sipster-$ver-windows-x64-setup.exe"
 
