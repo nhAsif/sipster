@@ -755,11 +755,16 @@ fn send_sip_transmit(ep: &ActiveEndpoint, destination: SocketAddr, payload: Vec<
     }
 }
 
-async fn send_sip_transmit_now(ep: &ActiveEndpoint, destination: SocketAddr, payload: Vec<u8>) {
-    if let Some(udp) = &ep.sip_udp {
+async fn send_sip_transmit_now(
+    sip_udp: Option<Arc<UdpSocket>>,
+    tcp_tx: Option<UnboundedSender<Vec<u8>>>,
+    destination: SocketAddr,
+    payload: Vec<u8>,
+) {
+    if let Some(udp) = sip_udp {
         let _ = udp.send_to(&payload, destination).await;
-    } else if let Some(tcp_tx) = &ep.tcp_tx {
-        let _ = tcp_tx.send(payload);
+    } else if let Some(tx) = tcp_tx {
+        let _ = tx.send(payload);
     }
 }
 
@@ -775,8 +780,12 @@ async fn drain_terminating_calls(
 
     while !ep.agent.calls().is_empty() && tokio::time::Instant::now() < deadline {
         let now = Instant::now();
+        let mut transmits = Vec::new();
         while let Some(tx) = ep.agent.poll_transmit() {
-            send_sip_transmit_now(ep, tx.destination, tx.payload.to_vec()).await;
+            transmits.push((tx.destination, tx.payload.to_vec()));
+        }
+        for (dest, payload) in transmits {
+            send_sip_transmit_now(ep.sip_udp.clone(), ep.tcp_tx.clone(), dest, payload).await;
         }
         while ep.engine.poll_event(&mut ep.agent, now).is_some() {}
         if ep.agent.calls().is_empty() {
@@ -808,8 +817,12 @@ async fn drain_terminating_calls(
             }
         }
     }
+    let mut transmits = Vec::new();
     while let Some(tx) = ep.agent.poll_transmit() {
-        send_sip_transmit_now(ep, tx.destination, tx.payload.to_vec()).await;
+        transmits.push((tx.destination, tx.payload.to_vec()));
+    }
+    for (dest, payload) in transmits {
+        send_sip_transmit_now(ep.sip_udp.clone(), ep.tcp_tx.clone(), dest, payload).await;
     }
 }
 
@@ -1191,8 +1204,12 @@ async fn run_engine_loop(
                                 if let Err(err) = res {
                                     log::warn!("hangup/reject failed: {err}");
                                 }
+                                let mut transmits = Vec::new();
                                 while let Some(tx) = ep.agent.poll_transmit() {
-                                    send_sip_transmit_now(ep, tx.destination, tx.payload.to_vec()).await;
+                                    transmits.push((tx.destination, tx.payload.to_vec()));
+                                }
+                                for (dest, payload) in transmits {
+                                    send_sip_transmit_now(ep.sip_udp.clone(), ep.tcp_tx.clone(), dest, payload).await;
                                 }
                                 finish_active_call(ep, "Ended".to_owned(), &bridge, &muted, &listener);
                             } else if ep.call_state.phase != CallPhase::Idle {
