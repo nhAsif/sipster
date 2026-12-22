@@ -55,7 +55,7 @@ class SipRuntime private constructor(context: Context) {
         storage = storage,
         sipGateway = repository.asGateway(),
         amarIpGateway = amarIpClient,
-        appVersion = "v2.2.2",
+        appVersion = "v2.2.3",
     )
 
     @Volatile
@@ -254,6 +254,7 @@ class SipRuntime private constructor(context: Context) {
                         context = appContext,
                         remoteUri = state.snapshot.remoteUri,
                         displayName = state.callerTitle,
+                        forceSelfManaged = telecomInitiatedCall,
                     )
                 }
                 SipConnectionService.syncCallPhase(phase)
@@ -265,6 +266,7 @@ class SipRuntime private constructor(context: Context) {
                         context = appContext,
                         remoteUri = state.snapshot.remoteUri,
                         displayName = state.callerTitle,
+                        forceSelfManaged = telecomInitiatedCall,
                     )
                 }
                 if (state.isSpeakerOn) {

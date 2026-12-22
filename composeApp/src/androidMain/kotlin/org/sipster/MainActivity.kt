@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -153,6 +154,8 @@ class MainActivity : ComponentActivity() {
             refreshSystemCallingAccountState()
             if (!systemCallingAccountEnabled) {
                 openSystemCallingAccounts()
+            } else {
+                maybeRequestOverlayPermission()
             }
         } else {
             SipConnectionService.unregisterCallProviderAccount(applicationContext)
@@ -239,6 +242,23 @@ class MainActivity : ComponentActivity() {
     private fun pickBackupJsonFile(onLoaded: (Result<String>) -> Unit) {
         pendingJsonImportCallback = onLoaded
         openJsonDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+    }
+
+    private fun maybeRequestOverlayPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (Settings.canDrawOverlays(this)) return
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName"),
+        )
+        runCatching {
+            startActivity(intent)
+            Toast.makeText(
+                this,
+                "Allow 'Appear on top' so SIPster can show its call screen & mic",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
     }
 
     private fun openSystemCallingAccounts() {

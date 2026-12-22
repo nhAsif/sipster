@@ -9,6 +9,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.telecom.CallAudioState
 import android.telecom.Connection
 import android.telecom.ConnectionRequest
@@ -140,10 +141,15 @@ class SipConnectionService : ConnectionService() {
             }
         }
 
-        fun notifyOutgoingCall(context: Context, remoteUri: String, displayName: String) {
+        fun notifyOutgoingCall(
+            context: Context,
+            remoteUri: String,
+            displayName: String,
+            forceSelfManaged: Boolean = false,
+        ) {
             val appContext = context.applicationContext
             val telecom = appContext.getSystemService(TelecomManager::class.java) ?: return
-            val useCallProvider = shouldUseCallProvider(appContext) && hasCallPhone(appContext)
+            val useCallProvider = !forceSelfManaged && shouldUseCallProvider(appContext) && hasCallPhone(appContext)
             val handle = when {
                 useCallProvider -> {
                     registerCallProviderAccount(appContext)
@@ -278,6 +284,23 @@ class SipConnectionService : ConnectionService() {
         val callerName = extras?.getString(EXTRA_DISPLAY_NAME).orEmpty().ifBlank {
             runtime.storage.resolveContactName(target)
         }
+        SipCallService.startCall(
+            context = applicationContext,
+            caller = callerName.ifBlank { target },
+            incoming = false,
+            onHold = false,
+            fromTelecom = true,
+        )
+        val canShowOwnCallScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            Settings.canDrawOverlays(applicationContext)
+        if (canShowOwnCallScreen) {
+            // Cancel the managed Telecom connection so the native dialer's InCallUI
+            // does not open on top of SIPster's own call screen; SipRuntime tracks the
+            // active call with a self-managed connection for audio routing/Bluetooth.
+            launchCallScreen(applicationContext)
+            runtime.placeCallFromTelecom(target, callerName)
+            return Connection.createCanceledConnection()
+        }
         val connection = SipConnection(
             context = applicationContext,
             address = address,
@@ -287,13 +310,6 @@ class SipConnectionService : ConnectionService() {
         ).also {
             activeConnectionRef.getAndSet(it)?.destroy()
         }
-        SipCallService.startCall(
-            context = applicationContext,
-            caller = callerName.ifBlank { target },
-            incoming = false,
-            onHold = false,
-            fromTelecom = true,
-        )
         launchCallScreen(applicationContext)
         runtime.placeCallFromTelecom(target, callerName)
         return connection
