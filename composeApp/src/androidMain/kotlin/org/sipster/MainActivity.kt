@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var runtime: SipRuntime
     private var systemCallingAccountEnabled by mutableStateOf(false)
+    private var overlayPermissionEnabled by mutableStateOf(false)
     private var openedForTelecomCall = false
     private var pendingJsonImportCallback: ((Result<String>) -> Unit)? = null
 
@@ -117,6 +118,8 @@ class MainActivity : ComponentActivity() {
                 systemCallingAccountEnabled = systemCallingAccountEnabled,
                 onToggleSystemDialerIntegration = ::handleSystemDialerIntegrationToggle,
                 onOpenSystemCallingAccounts = ::openSystemCallingAccounts,
+                overlayPermissionEnabled = overlayPermissionEnabled,
+                onOpenOverlayPermissionSettings = ::openOverlayPermissionSettings,
                 onOpenRecording = ::openRecording,
                 onShareRecording = ::shareRecording,
                 onExportBackupFile = ::saveBackupJsonToDownloads,
@@ -144,6 +147,8 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshSystemCallingAccountState() {
         systemCallingAccountEnabled = SipConnectionService.isCallProviderAccountEnabled(applicationContext)
+        overlayPermissionEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            Settings.canDrawOverlays(this)
     }
 
     private fun handleSystemDialerIntegrationToggle(enabled: Boolean) {
@@ -247,6 +252,11 @@ class MainActivity : ComponentActivity() {
     private fun maybeRequestOverlayPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         if (Settings.canDrawOverlays(this)) return
+        openOverlayPermissionSettings()
+    }
+
+    private fun openOverlayPermissionSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val intent = Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:$packageName"),
@@ -255,7 +265,7 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
             Toast.makeText(
                 this,
-                "Allow 'Appear on top' so SIPster can show its call screen & mic",
+                "Allow 'Appear on top' / 'Display over other apps' for SIPster",
                 Toast.LENGTH_LONG,
             ).show()
         }

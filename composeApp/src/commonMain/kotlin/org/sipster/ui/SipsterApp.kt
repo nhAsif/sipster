@@ -85,6 +85,8 @@ fun SipsterApp(
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)? = null,
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
+    overlayPermissionEnabled: Boolean = false,
+    onOpenOverlayPermissionSettings: (() -> Unit)? = null,
     onOpenRecording: ((String) -> Unit)? = null,
     onShareRecording: ((String) -> Unit)? = null,
     onExportBackupFile: ((String) -> Result<String>)? = null,
@@ -148,6 +150,8 @@ fun SipsterApp(
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
                     onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                    overlayPermissionEnabled = overlayPermissionEnabled,
+                    onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
                     onOpenRecording = onOpenRecording,
                     onShareRecording = onShareRecording,
                     onImportContactsCsv = onImportContactsCsv,
@@ -162,6 +166,8 @@ fun SipsterApp(
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
                     onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                    overlayPermissionEnabled = overlayPermissionEnabled,
+                    onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
                     onOpenRecording = onOpenRecording,
                     onShareRecording = onShareRecording,
                     onImportContactsCsv = onImportContactsCsv,
@@ -211,6 +217,8 @@ private fun MobileScaffold(
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
     onOpenSystemCallingAccounts: (() -> Unit)?,
+    overlayPermissionEnabled: Boolean,
+    onOpenOverlayPermissionSettings: (() -> Unit)?,
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
     onImportContactsCsv: (() -> Unit)?,
@@ -325,6 +333,8 @@ private fun MobileScaffold(
                                 ?: viewModel.setSystemDialerIntegrationEnabled(enabled)
                         },
                         onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                        overlayPermissionEnabled = overlayPermissionEnabled,
+                        onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -433,6 +443,8 @@ private fun DesktopScaffold(
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
     onOpenSystemCallingAccounts: (() -> Unit)?,
+    overlayPermissionEnabled: Boolean,
+    onOpenOverlayPermissionSettings: (() -> Unit)?,
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
     onImportContactsCsv: (() -> Unit)?,
@@ -585,6 +597,8 @@ private fun DesktopScaffold(
                                     ?: viewModel.setSystemDialerIntegrationEnabled(enabled)
                             },
                             onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                            overlayPermissionEnabled = overlayPermissionEnabled,
+                            onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
                         )
                     }
 

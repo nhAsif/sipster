@@ -67,6 +67,8 @@ fun SettingsScreen(
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
+    overlayPermissionEnabled: Boolean = false,
+    onOpenOverlayPermissionSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (isDesktop) {
@@ -108,6 +110,8 @@ fun SettingsScreen(
                             systemCallingAccountEnabled = systemCallingAccountEnabled,
                             onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
                             onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                            overlayPermissionEnabled = overlayPermissionEnabled,
+                            onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
                         )
                     }
 
@@ -165,6 +169,8 @@ fun SettingsScreen(
                 systemCallingAccountEnabled = systemCallingAccountEnabled,
                 onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
                 onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                overlayPermissionEnabled = overlayPermissionEnabled,
+                onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
             )
             NetworkSystemSettingsGroup(
                 activeAccount = activeAccount,
@@ -328,6 +334,8 @@ private fun CallingAudioSettingsGroup(
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
+    overlayPermissionEnabled: Boolean = false,
+    onOpenOverlayPermissionSettings: (() -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
         SectionOverline("Calling & audio")
@@ -377,6 +385,15 @@ private fun CallingAudioSettingsGroup(
                         trailingText = if (systemCallingAccountEnabled) "Enabled" else "Enable in system",
                         onClick = onOpenSystemCallingAccounts,
                     )
+                    if (onOpenOverlayPermissionSettings != null) {
+                        SettingsActionRow(
+                            title = "Display over other apps",
+                            description = "Required on Android 14+ to show SIPster's call screen and mic from the native dialer. If grayed out, open Settings → Apps → SIPster → ⋮ → Allow restricted settings.",
+                            leadingIcon = SipIcons.Call,
+                            trailingText = if (overlayPermissionEnabled) "Enabled" else "Enable in system",
+                            onClick = onOpenOverlayPermissionSettings,
+                        )
+                    }
                 }
             }
         }
@@ -511,6 +528,7 @@ private fun BackupRestoreSettingsGroup(
 @Composable
 private fun SettingsActionRow(
     title: String,
+    description: String? = null,
     leadingIcon: ImageVector? = null,
     trailingText: String,
     trailingMono: Boolean = false,
@@ -530,7 +548,7 @@ private fun SettingsActionRow(
     ) {
         Row(
             modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (description != null) Alignment.Top else Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
         ) {
             if (leadingIcon != null) {
@@ -538,16 +556,27 @@ private fun SettingsActionRow(
                     imageVector = leadingIcon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                        .padding(top = if (description != null) 2.dp else 0.dp)
+                        .size(18.dp),
                 )
             }
-            Text(
-                text = title,
-                style = SipTypeTokens.TitleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
+                Text(
+                    text = title,
+                    style = SipTypeTokens.TitleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = if (description != null) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (description != null) {
+                    Text(
+                        text = description,
+                        style = SipTypeTokens.BodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         Text(
             text = trailingText,
