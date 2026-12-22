@@ -37,6 +37,7 @@ const NAT_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(25);
 const NAT_REGISTER_EXPIRES: Duration = Duration::from_secs(90);
 const DEFAULT_REGISTER_EXPIRES: Duration = Duration::from_secs(120);
 const STUN_BUDGET: Duration = Duration::from_millis(1_500);
+const HANGUP_DRAIN_TIMEOUT: Duration = Duration::from_millis(1_500);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum CallPhase {
@@ -754,6 +755,64 @@ fn send_sip_transmit(ep: &ActiveEndpoint, destination: SocketAddr, payload: Vec<
     }
 }
 
+async fn send_sip_transmit_now(ep: &ActiveEndpoint, destination: SocketAddr, payload: Vec<u8>) {
+    if let Some(udp) = &ep.sip_udp {
+        let _ = udp.send_to(&payload, destination).await;
+    } else if let Some(tcp_tx) = &ep.tcp_tx {
+        let _ = tcp_tx.send(payload);
+    }
+}
+
+/// Waits briefly for in-flight SIP BYE/CANCEL/486 transactions to complete (or be retransmitted)
+/// before tearing down the socket during unregister.
+async fn drain_terminating_calls(
+    ep: &mut ActiveEndpoint,
+    sip_in_rx: &mut UnboundedReceiver<(Vec<u8>, SocketAddr)>,
+) {
+    let deadline = tokio::time::Instant::now() + HANGUP_DRAIN_TIMEOUT;
+    let mut drain_tick = tokio::time::interval(TICK_INTERVAL);
+    drain_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+    while !ep.agent.calls().is_empty() && tokio::time::Instant::now() < deadline {
+        let now = Instant::now();
+        while let Some(tx) = ep.agent.poll_transmit() {
+            send_sip_transmit_now(ep, tx.destination, tx.payload.to_vec()).await;
+        }
+        while ep.engine.poll_event(&mut ep.agent, now).is_some() {}
+        if ep.agent.calls().is_empty() {
+            break;
+        }
+        tokio::select! {
+            _ = tokio::time::sleep_until(deadline) => break,
+            maybe_pkt = sip_in_rx.recv() => {
+                if let Some((bytes, from)) = maybe_pkt {
+                    let input = match ep.config.transport {
+                        SipTransport::Udp => Input::Datagram {
+                            transport: ep.transport_id,
+                            remote: from,
+                            local: ep.local_addr,
+                            data: &bytes,
+                        },
+                        SipTransport::Tcp => Input::StreamData {
+                            transport: ep.transport_id,
+                            data: &bytes,
+                        },
+                    };
+                    let _ = ep.agent.receive(input, Instant::now());
+                } else {
+                    break;
+                }
+            }
+            _ = drain_tick.tick() => {
+                ep.agent.handle_timeout(Instant::now());
+            }
+        }
+    }
+    while let Some(tx) = ep.agent.poll_transmit() {
+        send_sip_transmit_now(ep, tx.destination, tx.payload.to_vec()).await;
+    }
+}
+
 fn abort_endpoint(ep: ActiveEndpoint) {
     for h in &ep._io_abort {
         h.abort();
@@ -931,14 +990,45 @@ async fn run_engine_loop(
                     }
                     EngineCmd::Unregister => {
                         if let Some(mut ep) = endpoint.take() {
-                            if ep.active_call.take().is_some() || ep.pending_dial.take().is_some() {
-                                ep.media.clear();
+                            if let Some(call) = ep.active_call.take() {
+                                let now = Instant::now();
+                                let res = if ep.call_state.phase == CallPhase::Incoming {
+                                    ep.agent.reject(call, sipral::StatusCode::BUSY_HERE, now)
+                                } else {
+                                    ep.agent.hangup(call, now)
+                                };
+                                if let Err(err) = res {
+                                    log::warn!("unregister hangup/reject failed: {err}");
+                                }
+                                ep.media.remove(&call);
+                                ep.pending_dial = None;
                                 ep.audio_session = None;
+                                #[cfg(not(target_os = "android"))]
+                                {
+                                    ep.ringback_sample_offset = 0;
+                                    ep.ringback_next_play = None;
+                                }
                                 muted.store(false, Ordering::Relaxed);
                                 if let Some(path) = ep.recording_path.take() {
                                     listener.on_recording_changed(false, path);
                                 }
                                 reset_call_state_to_idle(&mut ep, "Disconnected".to_owned(), &listener);
+                            } else if ep.pending_dial.take().is_some() {
+                                ep.media.clear();
+                                ep.audio_session = None;
+                                #[cfg(not(target_os = "android"))]
+                                {
+                                    ep.ringback_sample_offset = 0;
+                                    ep.ringback_next_play = None;
+                                }
+                                muted.store(false, Ordering::Relaxed);
+                                if let Some(path) = ep.recording_path.take() {
+                                    listener.on_recording_changed(false, path);
+                                }
+                                reset_call_state_to_idle(&mut ep, "Disconnected".to_owned(), &listener);
+                            }
+                            if !ep.agent.calls().is_empty() {
+                                drain_terminating_calls(&mut ep, &mut sip_in_rx).await;
                             }
                             let _ = ep.agent.unregister(ep.account_id, Instant::now());
                             let mut transmits = Vec::new();
@@ -1102,7 +1192,7 @@ async fn run_engine_loop(
                                     log::warn!("hangup/reject failed: {err}");
                                 }
                                 while let Some(tx) = ep.agent.poll_transmit() {
-                                    send_sip_transmit(ep, tx.destination, tx.payload.to_vec());
+                                    send_sip_transmit_now(ep, tx.destination, tx.payload.to_vec()).await;
                                 }
                                 finish_active_call(ep, "Ended".to_owned(), &bridge, &muted, &listener);
                             } else if ep.call_state.phase != CallPhase::Idle {
