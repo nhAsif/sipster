@@ -103,7 +103,8 @@ class SipCallService : Service() {
                 val caller = intent.getStringExtra(EXTRA_CALLER).orEmpty()
                 val incoming = intent.getBooleanExtra(EXTRA_INCOMING, false)
                 val onHold = intent.getBooleanExtra(EXTRA_ON_HOLD, false)
-                startForegroundCompat(NOTIFICATION_CALL, callNotification(caller, incoming, onHold), includeMic = true)
+                val includeMic = !incoming && !onHold
+                startForegroundCompat(NOTIFICATION_CALL, callNotification(caller, incoming, onHold), includeMic = includeMic)
             }
 
             ACTION_ANSWER -> {
@@ -132,14 +133,24 @@ class SipCallService : Service() {
         includeMic: Boolean = false,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
-            if (includeMic &&
+            val baseType = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+            val wantsMic = includeMic &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            ) {
-                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            if (wantsMic) {
+                val combinedType = baseType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                try {
+                    startForeground(id, notification, combinedType)
+                    return
+                } catch (err: SecurityException) {
+                    Log.w(TAG, "Microphone FGS denied in current state; falling back to phoneCall: ${err.message}")
+                }
             }
-            startForeground(id, notification, type)
+            try {
+                startForeground(id, notification, baseType)
+            } catch (err: SecurityException) {
+                Log.e(TAG, "phoneCall FGS start failed: ${err.message}")
+            }
         } else {
             startForeground(id, notification)
         }

@@ -161,6 +161,10 @@ class SipRuntime private constructor(context: Context) {
                 repository.registerAccount(active)
             }
         }
+        val phase = viewModel.uiState.value.call.snapshot.phase
+        if (phase == SipCallPhase.DIALING || phase == SipCallPhase.RINGING || phase == SipCallPhase.ACTIVE) {
+            updateForegroundService(force = true)
+        }
         AndroidContactsSync.syncAsync(appContext, storage, settings)
     }
 
@@ -289,10 +293,10 @@ class SipRuntime private constructor(context: Context) {
         if (phase == SipCallPhase.ACTIVE) {
             audioEngine.setMuted(state.snapshot.isMuted)
         }
-        updateForegroundService()
+        updateForegroundService(force = phase == SipCallPhase.ACTIVE)
     }
 
-    private fun updateForegroundService() {
+    private fun updateForegroundService(force: Boolean = false) {
         val callState = repository.callState.value
         val reg = repository.registrationState.value
         val settingsSnapshot = storage.getSettings()
@@ -311,7 +315,7 @@ class SipRuntime private constructor(context: Context) {
             else -> ServiceMode.Stopped
         }
 
-        if (nextMode == lastServiceMode) return
+        if (!force && nextMode == lastServiceMode) return
         lastServiceMode = nextMode
 
         when (nextMode) {

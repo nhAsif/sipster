@@ -287,8 +287,8 @@ class SipConnectionService : ConnectionService() {
         ).also {
             activeConnectionRef.getAndSet(it)?.destroy()
         }
-        runtime.placeCallFromTelecom(target, callerName)
         launchCallScreen(applicationContext)
+        runtime.placeCallFromTelecom(target, callerName)
         return connection
     }
 
