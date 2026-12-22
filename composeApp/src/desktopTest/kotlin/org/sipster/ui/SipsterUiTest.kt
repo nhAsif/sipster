@@ -66,7 +66,7 @@ class SipsterUiTest {
             // 1b. Navigate to Contacts tab
             onNodeWithContentDescription("Contacts").performClick()
             waitForIdle()
-            onNodeWithText("CONTACTS").assertIsDisplayed()
+            onNodeWithText("Contacts").assertIsDisplayed()
             onNodeWithText("Mona").assertIsDisplayed()
 
             // 2. Navigate to Keypad tab, dial "66" (T9 matches Mona), place call
@@ -98,16 +98,16 @@ class SipsterUiTest {
             onNodeWithContentDescription("Stats").performClick()
             waitForIdle()
             onNodeWithText("Account balance").assertIsDisplayed()
-            onNodeWithText("OUTGOING BY NUMBER").assertIsDisplayed()
-            onNodeWithText("AMARIP ACCOUNT").assertIsDisplayed()
+            onNodeWithText("Outgoing by number").assertIsDisplayed()
+            onNodeWithText("Amarip account").assertIsDisplayed()
             onNodeWithContentDescription("Sync server").assertIsDisplayed()
 
             // 5. Open Settings and return
             onNodeWithContentDescription("Open settings").performClick()
             waitForIdle()
             onNodeWithText("Settings").assertIsDisplayed()
-            onNodeWithText("ACCOUNTS").assertIsDisplayed()
-            onNodeWithText("CALLING & AUDIO").assertIsDisplayed()
+            onNodeWithText("Accounts").assertIsDisplayed()
+            onNodeWithText("Calling & audio").assertIsDisplayed()
             onNodeWithText("Export SIP configuration").performScrollTo().assertIsDisplayed()
             onNodeWithText("Made by nhAsif").performScrollTo().assertIsDisplayed()
 
@@ -175,7 +175,7 @@ class SipsterUiTest {
             waitForIdle()
 
             // 1. Desktop Calling Hub shows two-pane Recents + Companion Dialpad
-            onNodeWithText("TODAY").assertIsDisplayed()
+            onNodeWithText("Today").assertIsDisplayed()
             onNodeWithText("Call number").assertIsDisplayed()
             onNodeWithText("amrip · UDP").assertIsDisplayed()
 
@@ -183,13 +183,13 @@ class SipsterUiTest {
             onNodeWithText("Stats").performClick()
             waitForIdle()
             onNodeWithText("AmarIP account").assertIsDisplayed()
-            onNodeWithText("OUTGOING BY NUMBER").assertIsDisplayed()
+            onNodeWithText("Outgoing by number").assertIsDisplayed()
 
             onNodeWithContentDescription("Settings").performClick()
             waitForIdle()
             onNodeWithText("Settings").assertIsDisplayed()
-            onNodeWithText("ACCOUNTS").assertIsDisplayed()
-            onNodeWithText("NETWORK & SYSTEM").assertIsDisplayed()
+            onNodeWithText("Accounts").assertIsDisplayed()
+            onNodeWithText("Network & system").assertIsDisplayed()
             onNodeWithText("Made by nhAsif").performScrollTo().assertIsDisplayed()
 
             // 3. Incoming call overlay inside Desktop shell
