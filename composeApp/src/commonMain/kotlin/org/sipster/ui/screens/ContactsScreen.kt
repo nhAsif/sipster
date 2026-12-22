@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -42,13 +43,15 @@ import org.sipster.ui.components.SectionOverline
 import org.sipster.ui.icons.SipIcons
 
 /**
- * Mobile Contacts screen displaying synced/local contacts with search and quick call actions.
+ * Contacts screen displaying synced/local/imported contacts with search, CSV import, and quick call actions.
  */
 @Composable
 fun ContactsScreen(
     contacts: List<ContactEntry>,
     onCallTarget: (number: String, displayName: String) -> Unit,
     onSelectContact: (ContactEntry) -> Unit,
+    isDesktop: Boolean = false,
+    onImportCsv: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -56,51 +59,70 @@ fun ContactsScreen(
         ContactsMatcher.filter(contacts, searchQuery)
     }
 
-    LazyColumn(
+    Box(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = SipSpacing.PageMargin,
-            end = SipSpacing.PageMargin,
-            top = SipSpacing.GutterXs,
-            bottom = 104.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        item(key = "contacts_search") {
-            PillSearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search people or numbers",
-            )
-            Spacer(modifier = Modifier.height(SipSpacing.GutterMd))
-        }
-
-        item(key = "contacts_header") {
-            ContactsHeaderRow(count = filteredContacts.size)
-            Spacer(modifier = Modifier.height(SipSpacing.GutterXs))
-        }
-
-        if (filteredContacts.isEmpty()) {
-            item(key = "contacts_empty") {
-                EmptyContactsCard(hasQuery = searchQuery.isNotBlank())
-            }
-        } else {
-            itemsIndexed(
-                items = filteredContacts,
-                key = { _, contact -> contact.id },
-            ) { index, contact ->
-                val shape = when {
-                    filteredContacts.size == 1 -> SipShapeTokens.Large
-                    index == 0 -> SipShapeTokens.GroupTop
-                    index == filteredContacts.lastIndex -> SipShapeTokens.GroupBottom
-                    else -> SipShapeTokens.ExtraSmall
-                }
-                ContactRow(
-                    contact = contact,
-                    shape = shape,
-                    onRowClick = { onSelectContact(contact) },
-                    onCallClick = { onCallTarget(contact.number, contact.displayName) },
+        LazyColumn(
+            modifier = if (isDesktop) {
+                Modifier.widthIn(max = 1152.dp).fillMaxSize()
+            } else {
+                Modifier.fillMaxSize()
+            },
+            contentPadding = if (isDesktop) {
+                PaddingValues(SipSpacing.GutterXl)
+            } else {
+                PaddingValues(
+                    start = SipSpacing.PageMargin,
+                    end = SipSpacing.PageMargin,
+                    top = SipSpacing.GutterXs,
+                    bottom = 104.dp,
                 )
+            },
+            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+        ) {
+            item(key = "contacts_search") {
+                PillSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search people or numbers",
+                )
+                Spacer(modifier = Modifier.height(SipSpacing.GutterMd))
+            }
+
+            item(key = "contacts_header") {
+                ContactsHeaderRow(
+                    count = filteredContacts.size,
+                    onImportCsv = onImportCsv,
+                )
+                Spacer(modifier = Modifier.height(SipSpacing.GutterXs))
+            }
+
+            if (filteredContacts.isEmpty()) {
+                item(key = "contacts_empty") {
+                    EmptyContactsCard(
+                        hasQuery = searchQuery.isNotBlank(),
+                        canImportCsv = onImportCsv != null,
+                    )
+                }
+            } else {
+                itemsIndexed(
+                    items = filteredContacts,
+                    key = { _, contact -> contact.id },
+                ) { index, contact ->
+                    val shape = when {
+                        filteredContacts.size == 1 -> SipShapeTokens.Large
+                        index == 0 -> SipShapeTokens.GroupTop
+                        index == filteredContacts.lastIndex -> SipShapeTokens.GroupBottom
+                        else -> SipShapeTokens.ExtraSmall
+                    }
+                    ContactRow(
+                        contact = contact,
+                        shape = shape,
+                        onRowClick = { onSelectContact(contact) },
+                        onCallClick = { onCallTarget(contact.number, contact.displayName) },
+                    )
+                }
             }
         }
     }
@@ -109,6 +131,7 @@ fun ContactsScreen(
 @Composable
 private fun ContactsHeaderRow(
     count: Int,
+    onImportCsv: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -116,19 +139,52 @@ private fun ContactsHeaderRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SectionOverline("Contacts")
-        Text(
-            text = if (count == 1) "1 contact" else "$count contacts",
-            style = SipTypeTokens.LabelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = SipSpacing.GutterXs),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+        ) {
+            SectionOverline("Contacts")
+            Text(
+                text = if (count == 1) "1 contact" else "$count contacts",
+                style = SipTypeTokens.LabelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = SipSpacing.GutterXs),
+            )
+        }
+        if (onImportCsv != null) {
+            Row(
+                modifier = Modifier
+                    .clip(SipShapeTokens.Full)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Import contacts from CSV",
+                        onClick = onImportCsv,
+                    )
+                    .padding(horizontal = SipSpacing.GutterMd, vertical = SipSpacing.GutterXs + 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+            ) {
+                Icon(
+                    imageVector = SipIcons.CloudUpload,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Import CSV",
+                    style = SipTypeTokens.LabelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun EmptyContactsCard(
     hasQuery: Boolean,
+    canImportCsv: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -147,10 +203,10 @@ private fun EmptyContactsCard(
             modifier = Modifier.size(20.dp),
         )
         Text(
-            text = if (hasQuery) {
-                "No matching contacts. Try a different name or number."
-            } else {
-                "No contacts synced yet. Sync device contacts or place a call to get started."
+            text = when {
+                hasQuery -> "No matching contacts. Try a different name or number."
+                canImportCsv -> "No contacts yet. Import a Google Contacts CSV file to get started."
+                else -> "No contacts synced yet. Sync device contacts or place a call to get started."
             },
             style = SipTypeTokens.BodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

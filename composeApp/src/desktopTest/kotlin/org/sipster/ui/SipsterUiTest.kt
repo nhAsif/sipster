@@ -179,7 +179,12 @@ class SipsterUiTest {
             onNodeWithText("Call number").assertIsDisplayed()
             onNodeWithText("amrip · UDP").assertIsDisplayed()
 
-            // 2. Navigate via Desktop NavigationRail to Stats & Settings
+            // 2. Navigate via Desktop NavigationRail to Contacts, Stats & Settings
+            onNodeWithText("Contacts").performClick()
+            waitForIdle()
+            onNodeWithText("1 contact").assertIsDisplayed()
+            onNodeWithText("Mona").assertIsDisplayed()
+
             onNodeWithText("Stats").performClick()
             waitForIdle()
             onNodeWithText("AmarIP account").assertIsDisplayed()
@@ -215,6 +220,40 @@ class SipsterUiTest {
             onNodeWithText("End call").performClick()
             waitForIdle()
             assertEquals(SipCallPhase.IDLE, harness.sipGateway.callState.value.phase)
+        } finally {
+            harness.viewModel.close()
+        }
+    }
+
+    @Test
+    fun desktopContactsImportsCsvFile() = runComposeUiTest {
+        val harness = createTestHarness()
+        val sampleCsv = """
+            First Name,Middle Name,Last Name,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value
+            Alice,,Demo,Mobile,+880 1700-000001 ::: +880 1700-000002,,
+            Test,,User,Mobile,01700-000003,Work,01700-000004
+        """.trimIndent()
+        try {
+            setContent {
+                Box(modifier = Modifier.size(width = 1280.dp, height = 800.dp)) {
+                    SipsterApp(
+                        viewModel = harness.viewModel,
+                        onImportContactsCsvFile = { onLoaded ->
+                            onLoaded(Result.success(sampleCsv))
+                        },
+                    )
+                }
+            }
+            waitForIdle()
+
+            onNodeWithText("Contacts").performClick()
+            waitForIdle()
+            onNodeWithText("Import CSV").assertIsDisplayed().performClick()
+            waitForIdle()
+
+            // 1 existing local contact (Mona) + 4 imported CSV numbers = 5 contacts
+            onNodeWithText("5 contacts").assertIsDisplayed()
+            onNodeWithText("Test User").assertIsDisplayed()
         } finally {
             harness.viewModel.close()
         }
@@ -256,7 +295,7 @@ class SipsterUiTest {
             sipGateway = sipGateway,
             amarIpGateway = UiFakeAmarIpGateway(),
             mainDispatcher = Dispatchers.Unconfined,
-            appVersion = "v2.1.2",
+            appVersion = "v2.2.0",
         )
         return TestHarness(vm, sipGateway)
     }

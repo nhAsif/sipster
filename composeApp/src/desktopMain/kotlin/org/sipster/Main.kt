@@ -50,7 +50,7 @@ fun main() {
         storage = storage,
         sipGateway = sipRepository.asGateway(),
         amarIpGateway = amarIpClient,
-        appVersion = "v2.1.2",
+        appVersion = "v2.2.0",
     )
     viewModel.initialize()
 
@@ -142,6 +142,7 @@ fun main() {
                 },
                 onExportBackupFile = ::saveDesktopBackupJsonToDownloads,
                 onImportBackupFile = { onLoaded -> pickDesktopBackupJsonFile(window, onLoaded) },
+                onImportContactsCsvFile = { onLoaded -> pickDesktopContactsCsvFile(window, onLoaded) },
             )
         }
     }
@@ -168,6 +169,28 @@ private fun pickDesktopBackupJsonFile(
             }
             filenameFilter = FilenameFilter { _, name -> name.endsWith(".json", ignoreCase = true) }
             file = "*.json"
+            isVisible = true
+        }
+        val selectedDir = dialog.directory
+        val selectedFile = dialog.file
+        if (selectedDir != null && selectedFile != null) {
+            onLoaded(runCatching { File(selectedDir, selectedFile).readText(Charsets.UTF_8) })
+        }
+    }
+}
+
+private fun pickDesktopContactsCsvFile(
+    owner: Frame?,
+    onLoaded: (Result<String>) -> Unit,
+) {
+    SwingUtilities.invokeLater {
+        val dialog = FileDialog(owner, "Import Contacts CSV", FileDialog.LOAD).apply {
+            val downloadsDir = File(System.getProperty("user.home"), "Downloads")
+            if (downloadsDir.isDirectory) {
+                directory = downloadsDir.absolutePath
+            }
+            filenameFilter = FilenameFilter { _, name -> name.endsWith(".csv", ignoreCase = true) }
+            file = "*.csv"
             isVisible = true
         }
         val selectedDir = dialog.directory

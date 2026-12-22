@@ -26,6 +26,7 @@ import org.sipster.domain.BalanceInfo
 import org.sipster.domain.CallQualitySnapshot
 import org.sipster.domain.CallRates
 import org.sipster.domain.CallRecordingStatus
+import org.sipster.domain.ContactsCsvParser
 import org.sipster.domain.ContactsMatcher
 import org.sipster.domain.ProviderStats
 import org.sipster.domain.RecentCallGroup
@@ -125,7 +126,7 @@ data class SipUiState(
     val settings: AppSettingsSnapshot = AppSettingsSnapshot(),
     val audioDevices: List<AudioDeviceSnapshot> = emptyList(),
     val call: CallUiState = CallUiState(),
-    val appVersion: String = "v2.1.2",
+    val appVersion: String = "v2.2.0",
     val statusMessage: String? = null,
 )
 
@@ -137,7 +138,7 @@ class SipViewModel(
     private val sipGateway: SipGateway,
     private val amarIpGateway: AmarIpGateway,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-    private val appVersion: String = "v2.1.2",
+    private val appVersion: String = "v2.2.0",
 ) {
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
 
@@ -715,6 +716,26 @@ class SipViewModel(
             _events.tryEmit(err.message ?: "Failed to import backup")
         }
         return result
+    }
+
+    fun importContactsCsv(rawCsv: String): Result<Int> {
+        val result = runCatching {
+            val contacts = ContactsCsvParser.parse(rawCsv)
+            storage.replaceContactsForSource(ContactsCsvParser.SOURCE_CSV, contacts)
+            contacts.size
+        }
+        result.onSuccess { count ->
+            statusMessage.value = if (count == 1) "Imported 1 contact" else "Imported $count contacts"
+        }.onFailure { err ->
+            _events.tryEmit(err.message ?: "Failed to import contacts CSV")
+        }
+        return result
+    }
+
+    fun reportError(message: String) {
+        if (message.isNotBlank()) {
+            _events.tryEmit(message)
+        }
     }
 
     fun close() {

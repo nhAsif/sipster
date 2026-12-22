@@ -89,6 +89,7 @@ fun SipsterApp(
     onShareRecording: ((String) -> Unit)? = null,
     onExportBackupFile: ((String) -> Result<String>)? = null,
     onImportBackupFile: (((Result<String>) -> Unit) -> Unit)? = null,
+    onImportContactsCsvFile: (((Result<String>) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -128,6 +129,15 @@ fun SipsterApp(
             val isDesktop = maxWidth >= 600.dp
             val destination = resolveDestination(state)
 
+            val onImportContactsCsv = onImportContactsCsvFile?.let { picker ->
+                {
+                    picker { result ->
+                        result.onSuccess { raw -> viewModel.importContactsCsv(raw) }
+                            .onFailure { err -> viewModel.reportError(err.message ?: "Failed to read CSV file") }
+                    }
+                }
+            }
+
             if (isDesktop) {
                 DesktopScaffold(
                     state = state,
@@ -140,6 +150,7 @@ fun SipsterApp(
                     onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
                     onOpenRecording = onOpenRecording,
                     onShareRecording = onShareRecording,
+                    onImportContactsCsv = onImportContactsCsv,
                 )
             } else {
                 MobileScaffold(
@@ -153,6 +164,7 @@ fun SipsterApp(
                     onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
                     onOpenRecording = onOpenRecording,
                     onShareRecording = onShareRecording,
+                    onImportContactsCsv = onImportContactsCsv,
                 )
             }
 
@@ -201,6 +213,7 @@ private fun MobileScaffold(
     onOpenSystemCallingAccounts: (() -> Unit)?,
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
+    onImportContactsCsv: (() -> Unit)?,
 ) {
     AnimatedContent(
         targetState = destination,
@@ -366,6 +379,7 @@ private fun MobileScaffold(
                                         viewModel.setDialedInput(contact.number)
                                         viewModel.selectTab(MainTab.KEYPAD)
                                     },
+                                    onImportCsv = onImportContactsCsv,
                                 )
 
                                 MainTab.KEYPAD -> KeypadScreen(
@@ -421,6 +435,7 @@ private fun DesktopScaffold(
     onOpenSystemCallingAccounts: (() -> Unit)?,
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
+    onImportContactsCsv: (() -> Unit)?,
 ) {
     val accountSummary = state.activeAccount?.let { acc ->
         val name = acc.label.ifBlank { acc.username }
@@ -440,6 +455,12 @@ private fun DesktopScaffold(
                     viewModel.restoreCallScreen()
                 }
                 viewModel.selectTab(MainTab.RECENTS)
+            },
+            onSelectContacts = {
+                if (state.call.isInCall && !state.call.isMinimized) {
+                    viewModel.minimizeCallScreen()
+                }
+                viewModel.selectTab(MainTab.CONTACTS)
             },
             onSelectStats = {
                 if (state.call.isInCall && !state.call.isMinimized) {
@@ -568,47 +589,70 @@ private fun DesktopScaffold(
                     }
 
                     RootDestination.MAIN -> {
+                        val desktopTab = when (state.selectedTab) {
+                            MainTab.CONTACTS -> MainTab.CONTACTS
+                            MainTab.STATS -> MainTab.STATS
+                            else -> MainTab.RECENTS
+                        }
                         AnimatedContent(
-                            targetState = state.selectedTab == MainTab.STATS,
+                            targetState = desktopTab,
                             transitionSpec = {
+                                val forward = tabOrder(targetState) >= tabOrder(initialState)
                                 (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) {
-                                    if (targetState) it / 10 else -it / 10
+                                    if (forward) it / 10 else -it / 10
                                 } + fadeIn(tween(200))) togetherWith
                                     fadeOut(tween(150))
                             },
                             label = "DesktopMainTab",
                             modifier = Modifier.fillMaxSize(),
-                        ) { isStats ->
-                            if (isStats) {
-                                StatsScreen(
-                                    stats = state.stats,
-                                    isDesktop = true,
-                                    onRefreshProvider = { viewModel.refreshProviderStats() },
-                                    onDeleteRecording = viewModel::deleteRecording,
-                                    onOpenRecording = onOpenRecording,
-                                    onShareRecording = onShareRecording,
-                                )
-                            } else {
-                                DesktopCallingHubScreen(
-                                    recentGroups = state.recentGroups,
-                                    dialedInput = state.dialedInput,
-                                    isUriMode = state.isUriMode,
-                                    dialpadMatches = state.dialpadMatches,
-                                    dialedRatePreview = state.dialedRatePreview,
-                                    activeAccount = state.activeAccount,
-                                    registration = state.registration,
-                                    onCallTarget = { number, name -> viewModel.placeCall(number, name) },
-                                    onSelectRecent = { group -> viewModel.setDialedInput(group.number) },
-                                    onAppendChar = viewModel::appendDialChar,
-                                    onSetInput = viewModel::setDialedInput,
-                                    onBackspace = viewModel::backspaceDial,
-                                    onClearDial = viewModel::clearDial,
-                                    onToggleUriMode = viewModel::toggleUriMode,
-                                    onSelectContact = { contact ->
-                                        viewModel.placeCall(contact.number, contact.displayName)
-                                    },
-                                    onPlaceCall = { viewModel.placeCall() },
-                                )
+                        ) { tab ->
+                            when (tab) {
+                                MainTab.CONTACTS -> {
+                                    ContactsScreen(
+                                        contacts = state.contacts,
+                                        onCallTarget = { number, name -> viewModel.placeCall(number, name) },
+                                        onSelectContact = { contact ->
+                                            viewModel.setDialedInput(contact.number)
+                                            viewModel.selectTab(MainTab.RECENTS)
+                                        },
+                                        isDesktop = true,
+                                        onImportCsv = onImportContactsCsv,
+                                    )
+                                }
+
+                                MainTab.STATS -> {
+                                    StatsScreen(
+                                        stats = state.stats,
+                                        isDesktop = true,
+                                        onRefreshProvider = { viewModel.refreshProviderStats() },
+                                        onDeleteRecording = viewModel::deleteRecording,
+                                        onOpenRecording = onOpenRecording,
+                                        onShareRecording = onShareRecording,
+                                    )
+                                }
+
+                                else -> {
+                                    DesktopCallingHubScreen(
+                                        recentGroups = state.recentGroups,
+                                        dialedInput = state.dialedInput,
+                                        isUriMode = state.isUriMode,
+                                        dialpadMatches = state.dialpadMatches,
+                                        dialedRatePreview = state.dialedRatePreview,
+                                        activeAccount = state.activeAccount,
+                                        registration = state.registration,
+                                        onCallTarget = { number, name -> viewModel.placeCall(number, name) },
+                                        onSelectRecent = { group -> viewModel.setDialedInput(group.number) },
+                                        onAppendChar = viewModel::appendDialChar,
+                                        onSetInput = viewModel::setDialedInput,
+                                        onBackspace = viewModel::backspaceDial,
+                                        onClearDial = viewModel::clearDial,
+                                        onToggleUriMode = viewModel::toggleUriMode,
+                                        onSelectContact = { contact ->
+                                            viewModel.placeCall(contact.number, contact.displayName)
+                                        },
+                                        onPlaceCall = { viewModel.placeCall() },
+                                    )
+                                }
                             }
                         }
                     }

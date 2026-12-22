@@ -539,13 +539,14 @@ private fun MobileNavItem(
 
 /**
  * Desktop `96.dp` NavigationRail matching `designs/sipster_m3e_desktop_*`:
- * Brand `48.dp` `primaryContainer` call squircle, `Calls` & `Stats` nav items, bottom Settings button.
+ * Brand `48.dp` `primaryContainer` call squircle, `Calls`, `Contacts` & `Stats` nav items, bottom Settings button.
  */
 @Composable
 fun DesktopNavigationRail(
     selectedTab: MainTab,
     isSettingsOpen: Boolean,
     onSelectCalls: () -> Unit,
+    onSelectContacts: () -> Unit,
     onSelectStats: () -> Unit,
     onSelectSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -588,8 +589,16 @@ fun DesktopNavigationRail(
                     DesktopRailItem(
                         label = "Calls",
                         icon = SipIcons.Schedule,
-                        selected = !isSettingsOpen && selectedTab != MainTab.STATS,
+                        selected = !isSettingsOpen &&
+                            selectedTab != MainTab.CONTACTS &&
+                            selectedTab != MainTab.STATS,
                         onClick = onSelectCalls,
+                    )
+                    DesktopRailItem(
+                        label = "Contacts",
+                        icon = SipIcons.Person,
+                        selected = !isSettingsOpen && selectedTab == MainTab.CONTACTS,
+                        onClick = onSelectContacts,
                     )
                     DesktopRailItem(
                         label = "Stats",
