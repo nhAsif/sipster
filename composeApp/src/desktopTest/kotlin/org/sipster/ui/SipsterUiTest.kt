@@ -66,7 +66,7 @@ class SipsterUiTest {
             // 1b. Navigate to Contacts tab
             onNodeWithContentDescription("Contacts").performClick()
             waitForIdle()
-            onNodeWithText("Contacts").assertIsDisplayed()
+            onNodeWithText("1 contact").assertIsDisplayed()
             onNodeWithText("Mona").assertIsDisplayed()
 
             // 2. Navigate to Keypad tab, dial "66" (T9 matches Mona), place call
