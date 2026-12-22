@@ -253,7 +253,8 @@ class SipsterUiTest {
 
             // 1 existing local contact (Mona) + 4 imported CSV numbers = 5 contacts
             onNodeWithText("5 contacts").assertIsDisplayed()
-            onNodeWithText("Test User").assertIsDisplayed()
+            onNodeWithText("01700-000003").assertIsDisplayed()
+            onNodeWithText("01700-000004").assertIsDisplayed()
         } finally {
             harness.viewModel.close()
         }
