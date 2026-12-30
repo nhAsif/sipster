@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.AmarIpJsonParser
 import org.sipster.domain.CallRates
+import org.sipster.domain.CarrierPortalSnapshot
 import org.sipster.domain.CdrEntry
 import org.sipster.domain.ProviderStats
 import org.sipster.storage.RecordingEntry
@@ -57,6 +58,11 @@ fun StatsScreen(
     onOpenRecording: ((String) -> Unit)? = null,
     onShareRecording: ((String) -> Unit)? = null,
     onManageRecordings: (() -> Unit)? = null,
+    carrierPortals: List<CarrierPortalSnapshot> = emptyList(),
+    showUssdBalances: Boolean = true,
+    fetchingPortalIds: Set<String> = emptySet(),
+    onRefreshUssdBalances: (() -> Unit)? = null,
+    onOpenBalances: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (isDesktop) {
@@ -67,6 +73,11 @@ fun StatsScreen(
             onOpenRecording = onOpenRecording,
             onShareRecording = onShareRecording,
             onManageRecordings = onManageRecordings,
+            carrierPortals = carrierPortals,
+            showUssdBalances = showUssdBalances,
+            fetchingPortalIds = fetchingPortalIds,
+            onRefreshUssdBalances = onRefreshUssdBalances,
+            onOpenBalances = onOpenBalances,
             modifier = modifier,
         )
     } else {
@@ -77,6 +88,11 @@ fun StatsScreen(
             onOpenRecording = onOpenRecording,
             onShareRecording = onShareRecording,
             onManageRecordings = onManageRecordings,
+            carrierPortals = carrierPortals,
+            showUssdBalances = showUssdBalances,
+            fetchingPortalIds = fetchingPortalIds,
+            onRefreshUssdBalances = onRefreshUssdBalances,
+            onOpenBalances = onOpenBalances,
             modifier = modifier,
         )
     }
@@ -90,6 +106,11 @@ private fun MobileStatsContent(
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
     onManageRecordings: (() -> Unit)?,
+    carrierPortals: List<CarrierPortalSnapshot>,
+    showUssdBalances: Boolean,
+    fetchingPortalIds: Set<String>,
+    onRefreshUssdBalances: (() -> Unit)?,
+    onOpenBalances: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -110,6 +131,16 @@ private fun MobileStatsContent(
                 isDesktop = false,
                 onRefresh = onRefreshProvider,
             )
+        }
+        if (showUssdBalances) {
+            item(key = "stats_ussd_balances") {
+                UssdBalancesSection(
+                    carrierPortals = carrierPortals,
+                    fetchingPortalIds = fetchingPortalIds,
+                    onRefresh = onRefreshUssdBalances,
+                    onOpenBalances = onOpenBalances,
+                )
+            }
         }
         item(key = "stats_by_number") {
             OutgoingByNumberSection(items = stats.perNumberStats, isDesktop = false)
@@ -139,6 +170,11 @@ private fun DesktopStatsContent(
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
     onManageRecordings: (() -> Unit)?,
+    carrierPortals: List<CarrierPortalSnapshot>,
+    showUssdBalances: Boolean,
+    fetchingPortalIds: Set<String>,
+    onRefreshUssdBalances: (() -> Unit)?,
+    onOpenBalances: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -162,6 +198,16 @@ private fun DesktopStatsContent(
                 onRefresh = onRefreshProvider,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            if (showUssdBalances) {
+                UssdBalancesSection(
+                    carrierPortals = carrierPortals,
+                    fetchingPortalIds = fetchingPortalIds,
+                    onRefresh = onRefreshUssdBalances,
+                    onOpenBalances = onOpenBalances,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             // Bottom Row: 5:7 Outgoing By Number (+ Recordings) | Server CDRs
             Row(
@@ -211,6 +257,138 @@ private fun DesktopStatsContent(
                                 style = SipTypeTokens.BodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UssdBalancesSection(
+    carrierPortals: List<CarrierPortalSnapshot>,
+    fetchingPortalIds: Set<String>,
+    onRefresh: (() -> Unit)?,
+    onOpenBalances: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val enabledPortals = carrierPortals.filter { it.enabled }
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionOverline("SIM & USSD balances")
+            Row(horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
+                if (onRefresh != null) {
+                    TextButton(onClick = onRefresh) {
+                        Text(
+                            text = "Refresh",
+                            style = SipTypeTokens.LabelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                if (onOpenBalances != null) {
+                    TextButton(onClick = onOpenBalances) {
+                        Text(
+                            text = "Manage",
+                            style = SipTypeTokens.LabelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SipShapeTokens.Card)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(SipSpacing.GutterLg),
+            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+        ) {
+            if (enabledPortals.isEmpty()) {
+                Text(
+                    text = "No SIM balances available yet",
+                    style = SipTypeTokens.BodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                enabledPortals.forEachIndexed { index, portal ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    val isFetching = portal.id in fetchingPortalIds
+                    val subtitle = buildString {
+                        if (portal.phoneNumber.isNotBlank()) append(portal.phoneNumber)
+                        if (portal.effectiveUssdCode.isNotBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append(portal.effectiveUssdCode)
+                        }
+                        if (isFetching) {
+                            if (isNotEmpty()) append(" · ")
+                            append("Checking...")
+                        } else if (portal.errorMessage.isNotBlank() && portal.mainBalanceText.isBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append(portal.errorMessage)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+                        ) {
+                            MonogramAvatar(label = portal.type.shortTag, size = 40.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = portal.effectiveLabel,
+                                    style = SipTypeTokens.TitleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (subtitle.isNotBlank()) {
+                                    Text(
+                                        text = subtitle,
+                                        style = SipTypeTokens.BodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.padding(start = SipSpacing.GutterMd),
+                        ) {
+                            Text(
+                                text = portal.mainBalanceText.ifBlank { if (isFetching) "..." else "--" },
+                                style = SipTypeTokens.TitleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            if (portal.showValidity && portal.validityText.isNotBlank()) {
+                                Text(
+                                    text = "Exp ${portal.validityText}",
+                                    style = SipTypeTokens.LabelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }

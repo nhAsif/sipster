@@ -15,6 +15,7 @@ enum class CarrierPortalType(
     val shortTag: String,
     val portalUrl: String,
     val accentColorHex: Long,
+    val ussdCodes: List<String>,
 ) {
     GP(
         id = "gp",
@@ -22,6 +23,7 @@ enum class CarrierPortalType(
         shortTag = "GP",
         portalUrl = "https://www.grameenphone.com/dashboard",
         accentColorHex = 0xFF0078D4,
+        ussdCodes = listOf("*566#"),
     ),
     BANGLALINK(
         id = "banglalink",
@@ -29,6 +31,7 @@ enum class CarrierPortalType(
         shortTag = "BL",
         portalUrl = "https://www.banglalink.net/en/personal/mybl",
         accentColorHex = 0xFFEA580C,
+        ussdCodes = listOf("*124#"),
     ),
     AIRTEL_CIRKLE(
         id = "airtel_cirkle",
@@ -36,6 +39,7 @@ enum class CarrierPortalType(
         shortTag = "CK",
         portalUrl = "https://cirkle.digital",
         accentColorHex = 0xFFE11D48,
+        ussdCodes = listOf("*778#"),
     ),
     ROBI(
         id = "robi",
@@ -43,6 +47,7 @@ enum class CarrierPortalType(
         shortTag = "RB",
         portalUrl = "https://www.robi.com.bd/en",
         accentColorHex = 0xFFD92D20,
+        ussdCodes = listOf("*222#", "*1#"),
     ),
     TELETALK(
         id = "teletalk",
@@ -50,8 +55,12 @@ enum class CarrierPortalType(
         shortTag = "TT",
         portalUrl = "https://teletalk.com.bd/en/e-selfcare",
         accentColorHex = 0xFF15803D,
+        ussdCodes = listOf("*152#"),
     ),
     ;
+
+    val primaryUssdCode: String
+        get() = ussdCodes.firstOrNull().orEmpty()
 
     companion object {
         fun fromId(id: String): CarrierPortalType? =
@@ -75,11 +84,18 @@ data class CarrierPortalSnapshot(
     val requiresReauth: Boolean = false,
     val lastUpdatedMs: Long = 0L,
     val errorMessage: String = "",
+    val ussdCode: String = "",
+    val subscriptionId: Int? = null,
+    val showValidity: Boolean = true,
+    val lastUssdResponse: String = "",
 ) {
     val effectiveLabel: String
         get() = label.trim().ifEmpty {
             phoneNumber.trim().ifEmpty { type.displayName }
         }
+
+    val effectiveUssdCode: String
+        get() = ussdCode.trim().ifEmpty { type.primaryUssdCode }
 }
 
 @Serializable
@@ -112,6 +128,7 @@ enum class HeaderBalanceMetric(
     DATA("data", "Data"),
     MIN("min", "Minutes"),
     SMS("sms", "SMS"),
+    EXPIRY("expiry", "Expiry"),
 }
 
 data class HeaderBalanceItem(
@@ -208,6 +225,9 @@ object HeaderBalanceResolver {
             addMetric(HeaderBalanceMetric.DATA, portal.dataText)
             addMetric(HeaderBalanceMetric.MIN, portal.voiceText)
             addMetric(HeaderBalanceMetric.SMS, portal.smsText)
+            if (portal.showValidity && portal.validityText.isNotBlank()) {
+                addMetric(HeaderBalanceMetric.EXPIRY, portal.validityText)
+            }
 
             groups.add(
                 HeaderBalanceSourceGroup(
@@ -285,6 +305,12 @@ object HeaderBalanceResolver {
                     .replace(Regex("(?i)\\s*sms$"), " SMS")
                     .trim()
                     .take(10)
+            }
+            HeaderBalanceMetric.EXPIRY -> {
+                collapsed
+                    .replace(Regex("(?i)^(?:exp(?:iry)?|valid(?:ity)?(?:\\s*till|\\s*until)?)[:\\s-]*"), "")
+                    .trim()
+                    .take(12)
             }
         }
     }

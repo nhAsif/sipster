@@ -34,12 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.distinctUntilChanged
+import org.sipster.domain.CarrierPortalSnapshot
 import org.sipster.domain.HeaderBalanceResolver
 import org.sipster.domain.MizuBalanceSource
 import org.sipster.domain.MizuParsedBalance
 import org.sipster.domain.ScheduledCall
 import org.sipster.domain.ScheduledCallRepository
 import org.sipster.domain.ScheduledCallStatus
+import org.sipster.domain.SimUssdOption
+import org.sipster.domain.UssdBalanceResult
 import org.sipster.storage.BalancePortalStore
 import org.sipster.storage.SavedAccount
 import org.sipster.storage.currentEpochMs
@@ -128,6 +131,11 @@ fun SipsterApp(
     onImportContactsCsvFile: (((Result<String>) -> Unit) -> Unit)? = null,
     balancePortalStore: BalancePortalStore? = null,
     onOpenPortalUrl: ((String) -> Unit)? = null,
+    availableSims: List<SimUssdOption> = emptyList(),
+    fetchingPortalIds: Set<String> = emptySet(),
+    onDialUssdCode: ((subscriptionId: Int, ussdCode: String) -> Unit)? = null,
+    onRefreshSimBalances: ((force: Boolean) -> Unit)? = null,
+    onFetchUssdBalance: ((subscriptionId: Int, ussdCode: String, onResult: (UssdBalanceResult) -> Unit) -> Unit)? = null,
     scheduledCallRepository: ScheduledCallRepository? = null,
     activeScheduledAlert: ScheduledCall? = null,
     canScheduleExactAlarms: Boolean = true,
@@ -149,6 +157,7 @@ fun SipsterApp(
     val scheduledCalls by resolvedSchedulerRepo.scheduledCalls.collectAsState()
     val sipBalances by resolvedBalanceStore.sipBalances.collectAsState()
     val carrierPortals by resolvedBalanceStore.carrierPortals.collectAsState()
+    val showUssdInStats by resolvedBalanceStore.showUssdInStats.collectAsState()
     val cardOrder by resolvedBalanceStore.cardOrder.collectAsState()
     val headerSelections by resolvedBalanceStore.headerSelections.collectAsState()
     val headerCustomized by resolvedBalanceStore.headerCustomized.collectAsState()
@@ -327,21 +336,31 @@ fun SipsterApp(
                         )
                     }
                     DiagnosticsScreen.BALANCES -> {
+                        LaunchedEffect(Unit) {
+                            onRefreshSimBalances?.invoke(false)
+                        }
                         BalanceScreen(
                             accounts = state.accounts,
                             registration = state.registration,
                             activeAccountId = state.activeAccount?.id,
                             sipBalances = sipBalances,
                             carrierPortals = carrierPortals,
+                            fetchingPortalIds = fetchingPortalIds,
                             cardOrder = cardOrder,
                             headerSelections = headerSelections,
                             headerCustomized = headerCustomized,
                             onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
-                            onRefreshAll = { viewModel.refreshProviderStats() },
+                            onRefreshAll = {
+                                viewModel.refreshProviderStats()
+                                onRefreshSimBalances?.invoke(true)
+                            },
                             onRefreshAccount = { accountId ->
                                 viewModel.refreshProviderStats(state.accounts.firstOrNull { it.id == accountId })
                             },
                             onOpenPortalUrl = onOpenPortalUrl,
+                            availableSims = availableSims,
+                            onDialUssdCode = onDialUssdCode,
+                            onFetchUssdBalance = onFetchUssdBalance,
                             onSaveCarrierPortal = resolvedBalanceStore::upsertCarrierPortal,
                             onDeleteCarrierPortal = resolvedBalanceStore::removeCarrierPortal,
                             onToggleCarrierEnabled = resolvedBalanceStore::toggleCarrierPortalEnabled,
@@ -390,6 +409,11 @@ fun SipsterApp(
                                 onOpenDialog = { dialog = it },
                                 onOpenDiagnostics = { diagnosticsScreen = it },
                                 hasExpiredBalanceSession = hasExpiredBalanceSession,
+                                carrierPortals = carrierPortals,
+                                showUssdInStats = showUssdInStats,
+                                fetchingPortalIds = fetchingPortalIds,
+                                onToggleShowUssdInStats = resolvedBalanceStore::setShowUssdInStats,
+                                onRefreshUssdBalances = { onRefreshSimBalances?.invoke(true) },
                                 onCheckAppUpdate = onCheckAppUpdate,
                                 systemCallingAccountEnabled = systemCallingAccountEnabled,
                                 onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
@@ -408,6 +432,11 @@ fun SipsterApp(
                                 onOpenDialog = { dialog = it },
                                 onOpenDiagnostics = { diagnosticsScreen = it },
                                 hasExpiredBalanceSession = hasExpiredBalanceSession,
+                                carrierPortals = carrierPortals,
+                                showUssdInStats = showUssdInStats,
+                                fetchingPortalIds = fetchingPortalIds,
+                                onToggleShowUssdInStats = resolvedBalanceStore::setShowUssdInStats,
+                                onRefreshUssdBalances = { onRefreshSimBalances?.invoke(true) },
                                 onCheckAppUpdate = onCheckAppUpdate,
                                 systemCallingAccountEnabled = systemCallingAccountEnabled,
                                 onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
@@ -524,6 +553,11 @@ private fun MobileScaffold(
     onOpenDialog: (ActiveDialog) -> Unit,
     onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
     hasExpiredBalanceSession: Boolean,
+    carrierPortals: List<CarrierPortalSnapshot>,
+    showUssdInStats: Boolean,
+    fetchingPortalIds: Set<String>,
+    onToggleShowUssdInStats: (Boolean) -> Unit,
+    onRefreshUssdBalances: () -> Unit,
     onCheckAppUpdate: (() -> Unit)?,
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
@@ -635,6 +669,8 @@ private fun MobileScaffold(
                         onOpenRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
                         onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                         onOpenCallScheduler = { onOpenDiagnostics(DiagnosticsScreen.CALL_SCHEDULER) },
+                        showUssdInStats = showUssdInStats,
+                        onToggleShowUssdInStats = onToggleShowUssdInStats,
                         systemCallingAccountEnabled = systemCallingAccountEnabled,
                         onToggleSystemDialerIntegration = { enabled ->
                             onToggleSystemDialerIntegration?.invoke(enabled)
@@ -747,6 +783,11 @@ private fun MobileScaffold(
                                     onOpenRecording = onOpenRecording,
                                     onShareRecording = onShareRecording,
                                     onManageRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
+                                    carrierPortals = carrierPortals,
+                                    showUssdBalances = showUssdInStats,
+                                    fetchingPortalIds = fetchingPortalIds,
+                                    onRefreshUssdBalances = onRefreshUssdBalances,
+                                    onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                                 )
                             }
                         }
@@ -771,6 +812,11 @@ private fun DesktopScaffold(
     onOpenDialog: (ActiveDialog) -> Unit,
     onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
     hasExpiredBalanceSession: Boolean,
+    carrierPortals: List<CarrierPortalSnapshot>,
+    showUssdInStats: Boolean,
+    fetchingPortalIds: Set<String>,
+    onToggleShowUssdInStats: (Boolean) -> Unit,
+    onRefreshUssdBalances: () -> Unit,
     onCheckAppUpdate: (() -> Unit)?,
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
@@ -938,6 +984,8 @@ private fun DesktopScaffold(
                             onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
                             onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                             onOpenCallScheduler = { onOpenDiagnostics(DiagnosticsScreen.CALL_SCHEDULER) },
+                            showUssdInStats = showUssdInStats,
+                            onToggleShowUssdInStats = onToggleShowUssdInStats,
                             systemCallingAccountEnabled = systemCallingAccountEnabled,
                             onToggleSystemDialerIntegration = { enabled ->
                                 onToggleSystemDialerIntegration?.invoke(enabled)
@@ -990,6 +1038,11 @@ private fun DesktopScaffold(
                                         onOpenRecording = onOpenRecording,
                                         onShareRecording = onShareRecording,
                                         onManageRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
+                                        carrierPortals = carrierPortals,
+                                        showUssdBalances = showUssdInStats,
+                                        fetchingPortalIds = fetchingPortalIds,
+                                        onRefreshUssdBalances = onRefreshUssdBalances,
+                                        onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                                     )
                                 }
 

@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,8 +57,11 @@ import org.sipster.domain.HeaderBalanceItem
 import org.sipster.domain.HeaderBalanceResolver
 import org.sipster.domain.HeaderBalanceSourceGroup
 import org.sipster.domain.MizuBalanceTone
+import org.sipster.domain.SimUssdOption
 import org.sipster.domain.SipAccountBalanceCache
 import org.sipster.domain.SipRegistrationSnapshot
+import org.sipster.domain.UssdBalanceParser
+import org.sipster.domain.UssdBalanceResult
 import org.sipster.storage.SavedAccount
 import org.sipster.storage.currentEpochMs
 import org.sipster.theme.LocalSipSemanticColors
@@ -120,6 +124,7 @@ fun BalanceScreen(
     activeAccountId: String?,
     sipBalances: Map<String, SipAccountBalanceCache>,
     carrierPortals: List<CarrierPortalSnapshot>,
+    fetchingPortalIds: Set<String> = emptySet(),
     cardOrder: List<String>,
     headerSelections: Set<String>,
     headerCustomized: Boolean,
@@ -127,6 +132,9 @@ fun BalanceScreen(
     onRefreshAll: () -> Unit = {},
     onRefreshAccount: (String) -> Unit = {},
     onOpenPortalUrl: ((String) -> Unit)? = null,
+    availableSims: List<SimUssdOption> = emptyList(),
+    onDialUssdCode: ((subscriptionId: Int, ussdCode: String) -> Unit)? = null,
+    onFetchUssdBalance: ((subscriptionId: Int, ussdCode: String, onResult: (UssdBalanceResult) -> Unit) -> Unit)? = null,
     onSaveCarrierPortal: (CarrierPortalSnapshot) -> Unit = {},
     onDeleteCarrierPortal: (String) -> Unit = {},
     onToggleCarrierEnabled: (String, Boolean) -> Unit = { _, _ -> },
@@ -136,7 +144,8 @@ fun BalanceScreen(
     modifier: Modifier = Modifier,
 ) {
     var reorderMode by remember { mutableStateOf(false) }
-    var showAddPortalDialog by remember { mutableStateOf(false) }
+    var showUssdDialog by remember { mutableStateOf(false) }
+    var ussdTargetPortal by remember { mutableStateOf<CarrierPortalSnapshot?>(null) }
     var editingPortal by remember { mutableStateOf<CarrierPortalSnapshot?>(null) }
     var showHeaderPicker by remember { mutableStateOf(false) }
     var detailAccount by remember { mutableStateOf<SavedAccount?>(null) }
@@ -207,10 +216,12 @@ fun BalanceScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 val portalCount = carrierPortals.count { it.enabled }
+                val fetchingCount = fetchingPortalIds.size
                 val subtitle = buildString {
                     append("${accounts.size} SIP")
-                    if (portalCount > 0) append(" · $portalCount carrier")
-                    if (hasExpiredHeaderSession) append(" · Session expired")
+                    if (portalCount > 0) append(" · $portalCount SIM")
+                    if (fetchingCount > 0) append(" · Checking...")
+                    else if (hasExpiredHeaderSession) append(" · Session expired")
                 }
                 Text(
                     text = subtitle,
@@ -222,17 +233,24 @@ fun BalanceScreen(
                     },
                 )
             }
+            if (onFetchUssdBalance != null) {
+                IconButton(
+                    onClick = {
+                        ussdTargetPortal = null
+                        showUssdDialog = true
+                    },
+                ) {
+                    Icon(
+                        imageVector = SipIcons.Call,
+                        contentDescription = "Check balance via USSD",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             IconButton(onClick = onRefreshAll) {
                 Icon(
                     imageVector = SipIcons.Refresh,
                     contentDescription = "Refresh all balances",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = { showAddPortalDialog = true }) {
-                Icon(
-                    imageVector = SipIcons.Add,
-                    contentDescription = "Add carrier portal",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -313,15 +331,15 @@ fun BalanceScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Add a SIP account or link a carrier portal to track balances here.",
+                            text = "No SIP accounts or SIM cards detected yet. Insert a SIM and tap Refresh.",
                             style = SipTypeTokens.BodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        FilledTonalButton(onClick = { showAddPortalDialog = true }) {
-                            Icon(SipIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        FilledTonalButton(onClick = onRefreshAll) {
+                            Icon(SipIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add carrier portal")
+                            Text("Refresh")
                         }
                     }
                 } else {
@@ -359,6 +377,7 @@ fun BalanceScreen(
                                 if (portal != null) {
                                     CarrierPortalCard(
                                         portal = portal,
+                                        isFetching = portal.id in fetchingPortalIds,
                                         isDragging = isDragging,
                                         onClick = { detailPortal = portal },
                                     )
@@ -371,23 +390,39 @@ fun BalanceScreen(
         }
     }
 
-    if (showAddPortalDialog || editingPortal != null) {
+    editingPortal?.let { existing ->
         CarrierPortalEditorDialog(
-            initial = editingPortal,
+            initial = existing,
+            availableSims = availableSims,
+            onFetchUssdBalance = onFetchUssdBalance,
             onDismiss = {
-                showAddPortalDialog = false
                 editingPortal = null
             },
             onSave = { snapshot ->
                 onSaveCarrierPortal(snapshot)
-                showAddPortalDialog = false
                 editingPortal = null
             },
-            onDelete = editingPortal?.let { existing ->
-                {
-                    onDeleteCarrierPortal(existing.id)
-                    editingPortal = null
-                }
+            onDelete = {
+                onDeleteCarrierPortal(existing.id)
+                editingPortal = null
+            },
+        )
+    }
+
+    if (showUssdDialog && onFetchUssdBalance != null) {
+        UssdCheckDialog(
+            initialPortal = ussdTargetPortal,
+            availableSims = availableSims,
+            onDialNative = onDialUssdCode,
+            onFetch = onFetchUssdBalance,
+            onSaveSnapshot = { snapshot ->
+                onSaveCarrierPortal(snapshot)
+                showUssdDialog = false
+                ussdTargetPortal = null
+            },
+            onDismiss = {
+                showUssdDialog = false
+                ussdTargetPortal = null
             },
         )
     }
@@ -430,6 +465,23 @@ fun BalanceScreen(
             onToggleEnabled = { enabled ->
                 onToggleCarrierEnabled(portal.id, enabled)
                 detailPortal = portal.copy(enabled = enabled)
+            },
+            onToggleShowValidity = { showValidity ->
+                val updated = portal.copy(showValidity = showValidity)
+                onSaveCarrierPortal(updated)
+                detailPortal = updated
+            },
+            onDialUssd = onFetchUssdBalance?.let {
+                {
+                    detailPortal = null
+                    ussdTargetPortal = portal
+                    showUssdDialog = true
+                }
+            },
+            onDialNativeUssd = onDialUssdCode?.let { dialer ->
+                {
+                    dialer(portal.subscriptionId ?: -1, portal.effectiveUssdCode)
+                }
             },
             onMarkReauth = { expired ->
                 val updated = portal.copy(
@@ -610,6 +662,7 @@ private fun SipBalanceCard(
 @Composable
 private fun CarrierPortalCard(
     portal: CarrierPortalSnapshot,
+    isFetching: Boolean = false,
     isDragging: Boolean,
     onClick: () -> Unit,
 ) {
@@ -649,7 +702,12 @@ private fun CarrierPortalCard(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
-                if (portal.requiresReauth) {
+                if (isFetching) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.8.dp,
+                    )
+                } else if (portal.requiresReauth) {
                     Box(
                         modifier = Modifier
                             .size(7.dp)
@@ -685,7 +743,14 @@ private fun CarrierPortalCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            if (portal.requiresReauth) {
+            if (isFetching) {
+                Text(
+                    text = "Checking ${portal.effectiveUssdCode}...",
+                    style = SipTypeTokens.LabelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                )
+            } else if (portal.requiresReauth) {
                 Text(
                     text = "Session expired",
                     style = SipTypeTokens.LabelSmall,
@@ -694,14 +759,23 @@ private fun CarrierPortalCard(
                 )
             } else {
                 val extras = listOfNotNull(
+                    portal.validityText.takeIf { portal.showValidity && it.isNotBlank() }?.let { "Exp $it" },
                     portal.dataText.takeIf { it.isNotBlank() }?.let { "Data $it" },
                     portal.voiceText.takeIf { it.isNotBlank() }?.let { "Min $it" },
                     portal.smsText.takeIf { it.isNotBlank() }?.let { "SMS $it" },
                 )
                 Text(
-                    text = if (extras.isNotEmpty()) extras.joinToString(" · ") else formatRelativeTime(portal.lastUpdatedMs),
+                    text = when {
+                        extras.isNotEmpty() -> extras.joinToString(" · ")
+                        portal.errorMessage.isNotBlank() -> portal.errorMessage
+                        else -> formatRelativeTime(portal.lastUpdatedMs)
+                    },
                     style = SipTypeTokens.LabelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (extras.isEmpty() && portal.errorMessage.isNotBlank()) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -713,6 +787,9 @@ private fun CarrierPortalCard(
 @Composable
 fun CarrierPortalEditorDialog(
     initial: CarrierPortalSnapshot?,
+    availableSims: List<SimUssdOption> = emptyList(),
+    onDialUssdCode: ((subscriptionId: Int, ussdCode: String) -> Unit)? = null,
+    onFetchUssdBalance: ((subscriptionId: Int, ussdCode: String, onResult: (UssdBalanceResult) -> Unit) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (CarrierPortalSnapshot) -> Unit,
     onDelete: (() -> Unit)? = null,
@@ -721,6 +798,21 @@ fun CarrierPortalEditorDialog(
     var label by remember(initial) { mutableStateOf(initial?.label.orEmpty()) }
     var phone by remember(initial) { mutableStateOf(initial?.phoneNumber.orEmpty()) }
     var mainBalance by remember(initial) { mutableStateOf(initial?.mainBalanceText.orEmpty()) }
+    var validityText by remember(initial) { mutableStateOf(initial?.validityText.orEmpty()) }
+    var ussdCode by remember(initial) {
+        mutableStateOf(initial?.ussdCode?.ifBlank { initial.type.primaryUssdCode } ?: CarrierPortalType.GP.primaryUssdCode)
+    }
+    var selectedSubId by remember(initial, availableSims) {
+        mutableStateOf(
+            initial?.subscriptionId
+                ?: availableSims.firstOrNull { it.detectedCarrier == (initial?.type ?: CarrierPortalType.GP) }?.subscriptionId
+                ?: availableSims.firstOrNull()?.subscriptionId,
+        )
+    }
+    var showValidity by remember(initial) { mutableStateOf(initial?.showValidity ?: true) }
+    var lastUssdResponse by remember(initial) { mutableStateOf(initial?.lastUssdResponse.orEmpty()) }
+    var ussdLoading by remember { mutableStateOf(false) }
+    var ussdStatus by remember { mutableStateOf("") }
     var dataText by remember(initial) { mutableStateOf(initial?.dataText.orEmpty()) }
     var voiceText by remember(initial) { mutableStateOf(initial?.voiceText.orEmpty()) }
     var smsText by remember(initial) { mutableStateOf(initial?.smsText.orEmpty()) }
@@ -753,7 +845,16 @@ fun CarrierPortalEditorDialog(
                             shape = SipShapeTokens.Full,
                             color = if (selected) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = if (selected) BorderStroke(1.5.dp, accent) else null,
-                            onClick = { selectedType = type },
+                            onClick = {
+                                val previousPrimary = selectedType.primaryUssdCode
+                                selectedType = type
+                                if (ussdCode.isBlank() || ussdCode == previousPrimary || CarrierPortalType.entries.any { ussdCode in it.ussdCodes }) {
+                                    ussdCode = type.primaryUssdCode
+                                }
+                                availableSims.firstOrNull { it.detectedCarrier == type }?.let {
+                                    selectedSubId = it.subscriptionId
+                                }
+                            },
                         ) {
                             Text(
                                 text = "${type.shortTag} · ${type.displayName}",
@@ -764,6 +865,116 @@ fun CarrierPortalEditorDialog(
                                 color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = ussdCode,
+                    onValueChange = { ussdCode = it },
+                    label = { Text("USSD balance code") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (selectedType.ussdCodes.size > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        selectedType.ussdCodes.forEach { code ->
+                            val isChosen = ussdCode.trim() == code
+                            Surface(
+                                shape = SipShapeTokens.Full,
+                                color = if (isChosen) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                onClick = { ussdCode = code },
+                            ) {
+                                Text(
+                                    text = code,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = SipTypeTokens.MonoSmall,
+                                    color = if (isChosen) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (availableSims.size > 1) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        availableSims.forEach { sim ->
+                            val selected = selectedSubId == sim.subscriptionId
+                            Surface(
+                                shape = SipShapeTokens.Full,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                onClick = { selectedSubId = sim.subscriptionId },
+                            ) {
+                                Text(
+                                    text = sim.label,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = SipTypeTokens.LabelSmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (onFetchUssdBalance != null) {
+                    FilledTonalButton(
+                        enabled = !ussdLoading && ussdCode.isNotBlank(),
+                        onClick = {
+                            ussdLoading = true
+                            ussdStatus = "Dialing ${ussdCode.trim()}..."
+                            onFetchUssdBalance(selectedSubId ?: -1, ussdCode.trim()) { result ->
+                                ussdLoading = false
+                                if (result.success) {
+                                    if (result.mainBalanceText.isNotBlank()) mainBalance = result.mainBalanceText
+                                    if (result.validityText.isNotBlank()) validityText = result.validityText
+                                    lastUssdResponse = result.rawResponse
+                                    ussdStatus = buildString {
+                                        append("Fetched")
+                                        if (result.mainBalanceText.isNotBlank()) append(": ${result.mainBalanceText}")
+                                        if (result.validityText.isNotBlank()) append(" · Exp ${result.validityText}")
+                                    }
+                                } else {
+                                    ussdStatus = result.errorMessage.ifBlank { "USSD request failed" }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (ussdLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(SipIcons.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (ussdLoading) "Dialing..." else "Fetch via USSD (${ussdCode.trim().ifBlank { selectedType.primaryUssdCode }})")
+                    }
+                    if (ussdStatus.isNotBlank()) {
+                        Text(
+                            text = ussdStatus,
+                            style = SipTypeTokens.LabelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
@@ -781,13 +992,22 @@ fun CarrierPortalEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = mainBalance,
-                    onValueChange = { mainBalance = it },
-                    label = { Text("Main balance (e.g. ৳45.00)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = mainBalance,
+                        onValueChange = { mainBalance = it },
+                        label = { Text("Main balance") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = validityText,
+                        onValueChange = { validityText = it },
+                        label = { Text("Expiry / Validity") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = dataText,
@@ -812,6 +1032,18 @@ fun CarrierPortalEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Show expiry on balance card", style = SipTypeTokens.BodyMedium)
+                    M3ESwitch(
+                        checked = showValidity,
+                        onCheckedChange = { showValidity = it },
+                        contentDescription = "Show expiry on balance card",
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -867,11 +1099,15 @@ fun CarrierPortalEditorDialog(
                             dataText = dataText.trim(),
                             voiceText = voiceText.trim(),
                             smsText = smsText.trim(),
-                            validityText = initial?.validityText.orEmpty(),
+                            validityText = validityText.trim(),
                             pointsText = initial?.pointsText.orEmpty(),
                             requiresReauth = requiresReauth,
                             lastUpdatedMs = currentEpochMs(),
                             errorMessage = if (requiresReauth) "Session expired" else "",
+                            ussdCode = ussdCode.trim(),
+                            subscriptionId = selectedSubId,
+                            showValidity = showValidity,
+                            lastUssdResponse = lastUssdResponse,
                         ),
                     )
                 },
@@ -1051,6 +1287,9 @@ private fun CarrierPortalDetailDialog(
     onEdit: () -> Unit,
     onOpenPortal: (() -> Unit)?,
     onToggleEnabled: (Boolean) -> Unit,
+    onToggleShowValidity: (Boolean) -> Unit,
+    onDialUssd: (() -> Unit)?,
+    onDialNativeUssd: (() -> Unit)? = null,
     onMarkReauth: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1068,20 +1307,64 @@ private fun CarrierPortalDetailDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     text = "${portal.type.displayName}${if (portal.phoneNumber.isNotBlank()) " · ${portal.phoneNumber}" else ""}",
                     style = SipTypeTokens.BodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 DetailMetricRow("Main", portal.mainBalanceText.ifBlank { "--" })
+                if (portal.validityText.isNotBlank()) DetailMetricRow("Expiry", portal.validityText)
                 if (portal.dataText.isNotBlank()) DetailMetricRow("Data", portal.dataText)
                 if (portal.voiceText.isNotBlank()) DetailMetricRow("Minutes", portal.voiceText)
                 if (portal.smsText.isNotBlank()) DetailMetricRow("SMS", portal.smsText)
-                if (portal.validityText.isNotBlank()) DetailMetricRow("Validity", portal.validityText)
                 if (portal.pointsText.isNotBlank()) DetailMetricRow("Points", portal.pointsText)
+                if (portal.effectiveUssdCode.isNotBlank()) DetailMetricRow("USSD Code", portal.effectiveUssdCode)
+
+                if (portal.errorMessage.isNotBlank()) {
+                    Surface(
+                        shape = SipShapeTokens.Small,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                    ) {
+                        Text(
+                            text = portal.errorMessage,
+                            modifier = Modifier.padding(8.dp),
+                            style = SipTypeTokens.BodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
+
+                if (portal.lastUssdResponse.isNotBlank()) {
+                    Surface(
+                        shape = SipShapeTokens.Small,
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ) {
+                        Text(
+                            text = portal.lastUssdResponse,
+                            modifier = Modifier.padding(8.dp),
+                            style = SipTypeTokens.MonoSmall,
+                        )
+                    }
+                }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Show expiry on card", style = SipTypeTokens.BodyMedium)
+                    M3ESwitch(
+                        checked = portal.showValidity,
+                        onCheckedChange = onToggleShowValidity,
+                        contentDescription = "Show expiry on card",
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1094,6 +1377,26 @@ private fun CarrierPortalDetailDialog(
                         onCheckedChange = onToggleEnabled,
                         contentDescription = "Enabled in grid",
                     )
+                }
+
+                if (onDialUssd != null) {
+                    FilledTonalButton(
+                        onClick = onDialUssd,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(SipIcons.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Check via USSD (${portal.effectiveUssdCode})")
+                    }
+                }
+
+                if (onDialNativeUssd != null) {
+                    OutlinedButton(
+                        onClick = onDialNativeUssd,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Dial ${portal.effectiveUssdCode} (View Popup)")
+                    }
                 }
 
                 if (onOpenPortal != null) {
@@ -1117,6 +1420,257 @@ private fun CarrierPortalDetailDialog(
         },
         confirmButton = {
             Button(onClick = onEdit) { Text("Edit") }
+        },
+    )
+}
+
+@Composable
+private fun UssdCheckDialog(
+    initialPortal: CarrierPortalSnapshot?,
+    availableSims: List<SimUssdOption>,
+    onDialNative: ((subscriptionId: Int, ussdCode: String) -> Unit)? = null,
+    onFetch: (subscriptionId: Int, ussdCode: String, onResult: (UssdBalanceResult) -> Unit) -> Unit,
+    onSaveSnapshot: (CarrierPortalSnapshot) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val defaultCarrier = initialPortal?.type
+        ?: availableSims.firstOrNull()?.detectedCarrier
+        ?: CarrierPortalType.GP
+    var selectedType by remember(initialPortal) { mutableStateOf(defaultCarrier) }
+    var selectedSimIndex by remember(initialPortal, availableSims) {
+        val idx = when {
+            initialPortal?.subscriptionId != null ->
+                availableSims.indexOfFirst { it.subscriptionId == initialPortal.subscriptionId }
+            else -> availableSims.indexOfFirst { it.detectedCarrier == defaultCarrier }
+        }
+        mutableStateOf(if (idx >= 0) idx else 0)
+    }
+    var ussdCode by remember(initialPortal) {
+        mutableStateOf(initialPortal?.effectiveUssdCode?.ifBlank { defaultCarrier.primaryUssdCode } ?: defaultCarrier.primaryUssdCode)
+    }
+    var isDialing by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UssdBalanceResult?>(null) }
+
+    val selectedSim = availableSims.getOrNull(selectedSimIndex)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Check Balance via USSD") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (availableSims.size > 1) {
+                    Text(
+                        text = "SIM card",
+                        style = SipTypeTokens.LabelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        availableSims.forEachIndexed { index, sim ->
+                            val selected = index == selectedSimIndex
+                            Surface(
+                                shape = SipShapeTokens.Full,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                onClick = {
+                                    selectedSimIndex = index
+                                    sim.detectedCarrier?.let { carrier ->
+                                        selectedType = carrier
+                                        ussdCode = carrier.primaryUssdCode
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = sim.label,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    style = SipTypeTokens.LabelSmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Operator code",
+                    style = SipTypeTokens.LabelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CarrierPortalType.entries.forEach { type ->
+                        val selected = selectedType == type
+                        val accent = Color(type.accentColorHex)
+                        Surface(
+                            shape = SipShapeTokens.Full,
+                            color = if (selected) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (selected) BorderStroke(1.5.dp, accent) else null,
+                            onClick = {
+                                selectedType = type
+                                ussdCode = type.primaryUssdCode
+                            },
+                        ) {
+                            Text(
+                                text = "${type.shortTag} ${type.primaryUssdCode}",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = SipTypeTokens.LabelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                if (selectedType.ussdCodes.size > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        selectedType.ussdCodes.forEach { code ->
+                            val isChosen = ussdCode.trim() == code
+                            Surface(
+                                shape = SipShapeTokens.Full,
+                                color = if (isChosen) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                onClick = { ussdCode = code },
+                            ) {
+                                Text(
+                                    text = code,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = SipTypeTokens.MonoSmall,
+                                    color = if (isChosen) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = ussdCode,
+                    onValueChange = { ussdCode = it },
+                    label = { Text("USSD Code") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                FilledTonalButton(
+                    enabled = !isDialing && ussdCode.isNotBlank(),
+                    onClick = {
+                        isDialing = true
+                        result = null
+                        onFetch(selectedSim?.subscriptionId ?: initialPortal?.subscriptionId ?: -1, ussdCode.trim()) {
+                            isDialing = false
+                            result = it
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (isDialing) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(SipIcons.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isDialing) "Waiting for carrier..." else "Dial & Fetch")
+                }
+
+                result?.let { res ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (res.success) {
+                        DetailMetricRow("Main", res.mainBalanceText.ifBlank { "Not detected" })
+                        DetailMetricRow("Expiry", res.validityText.ifBlank { "Not detected" })
+                        if (res.rawResponse.isNotBlank()) {
+                            Surface(
+                                shape = SipShapeTokens.Small,
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ) {
+                                Text(
+                                    text = res.rawResponse,
+                                    modifier = Modifier.padding(8.dp),
+                                    style = SipTypeTokens.MonoSmall,
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = res.errorMessage.ifBlank { "USSD request failed" },
+                            style = SipTypeTokens.BodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        if (res.rawResponse.isNotBlank()) {
+                            Surface(
+                                shape = SipShapeTokens.Small,
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ) {
+                                Text(
+                                    text = res.rawResponse,
+                                    modifier = Modifier.padding(8.dp),
+                                    style = SipTypeTokens.MonoSmall,
+                                )
+                            }
+                        }
+                        if (onDialNative != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    onDialNative(
+                                        selectedSim?.subscriptionId ?: initialPortal?.subscriptionId ?: -1,
+                                        ussdCode.trim(),
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    if (res.isInteractiveMenu) {
+                                        "Dial ${ussdCode.trim()} (View Popup)"
+                                    } else {
+                                        "Open ${ussdCode.trim()} in Phone"
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+        confirmButton = {
+            val currentResult = result
+            Button(
+                enabled = currentResult != null && currentResult.success,
+                onClick = {
+                    val fetched = currentResult ?: return@Button
+                    val updated = UssdBalanceParser.applyToSnapshot(
+                        existing = initialPortal,
+                        carrierType = selectedType,
+                        result = fetched,
+                        simOption = selectedSim,
+                    )
+                    onSaveSnapshot(updated)
+                },
+            ) {
+                Text("Save to Portal")
+            }
         },
     )
 }

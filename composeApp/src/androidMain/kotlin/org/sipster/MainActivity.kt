@@ -27,15 +27,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.sipster.backup.BackupManager
 import org.sipster.backup.BackupScheduler
 import org.sipster.domain.CallVolumePolicy
 import org.sipster.domain.ScheduledCallRepository
+import org.sipster.domain.SimUssdOption
+import org.sipster.domain.UssdBalanceResult
 import org.sipster.platform.AndroidContactsSync
 import org.sipster.platform.SipCallService
 import org.sipster.platform.SipConnectionService
 import org.sipster.platform.SipRuntime
+import org.sipster.platform.UssdBalanceFetcher
 import org.sipster.scheduler.CallSchedulerManager
 import org.sipster.scheduler.ScheduledCallAlertService
 import org.sipster.scheduler.ScheduledCallAlertState
@@ -54,10 +60,18 @@ import java.util.Locale
  */
 class MainActivity : ComponentActivity() {
 
+    private companion object {
+        const val AUTO_USSD_REFRESH_INTERVAL_MS = 10 * 60_000L
+    }
+
     private lateinit var runtime: SipRuntime
     private var systemCallingAccountEnabled by mutableStateOf(false)
     private var overlayPermissionEnabled by mutableStateOf(false)
     private var canScheduleExactAlarms by mutableStateOf(true)
+    private var availableSims by mutableStateOf<List<SimUssdOption>>(emptyList())
+    private var fetchingPortalIds by mutableStateOf<Set<String>>(emptySet())
+    private var isAutoFetchingUssd = false
+    private val lastAutoAttemptMsByPortal = mutableMapOf<String, Long>()
     private var requestedRoute by mutableStateOf<String?>(null)
     private var openedForTelecomCall = false
     private var pendingJsonImportCallback: ((Result<String>) -> Unit)? = null
@@ -103,6 +117,13 @@ class MainActivity : ComponentActivity() {
         if (contactsGranted || callLogGranted) {
             AndroidContactsSync.syncAsync(applicationContext, runtime.storage, runtime.settings)
         }
+        val phoneStateGranted = results[Manifest.permission.READ_PHONE_STATE] == true ||
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        val callPhoneGranted = results[Manifest.permission.CALL_PHONE] == true ||
+            checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        if (phoneStateGranted || callPhoneGranted) {
+            refreshDetectedSimsAndBalances(force = false)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,6 +140,7 @@ class MainActivity : ComponentActivity() {
             val state by runtime.viewModel.uiState.collectAsState()
             val scheduledAlert by ScheduledCallAlertState.activeAlert.collectAsState()
             val scheduledCallRepository = remember { ScheduledCallRepository(runtime.settings) }
+            val coroutineScope = rememberCoroutineScope()
             val systemDark = isSystemInDarkTheme()
             val isDark = when (state.settings.darkThemeMode.lowercase()) {
                 "light" -> false
@@ -174,6 +196,56 @@ class MainActivity : ComponentActivity() {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }.onFailure {
                         Toast.makeText(this, "Unable to open portal URL", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                availableSims = availableSims,
+                fetchingPortalIds = fetchingPortalIds,
+                onDialUssdCode = { subscriptionId, ussdCode ->
+                    if (!UssdBalanceFetcher.hasCallPhonePermission(applicationContext)) {
+                        requestUssdPermissions()
+                        Toast.makeText(
+                            this,
+                            "Allow Phone permission to dial $ussdCode",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        UssdBalanceFetcher.dialUssdOnSim(
+                            context = applicationContext,
+                            subscriptionId = subscriptionId,
+                            ussdCode = ussdCode,
+                        ).onFailure { error ->
+                            Toast.makeText(
+                                this,
+                                error.message ?: "Unable to dial $ussdCode",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                },
+                onRefreshSimBalances = { force ->
+                    refreshDetectedSimsAndBalances(force = force)
+                },
+                onFetchUssdBalance = { subscriptionId, ussdCode, onResult ->
+                    if (!UssdBalanceFetcher.hasCallPhonePermission(applicationContext)) {
+                        requestUssdPermissions()
+                        onResult(
+                            UssdBalanceResult(
+                                subscriptionId = subscriptionId,
+                                ussdCode = ussdCode,
+                                rawResponse = "",
+                                success = false,
+                                errorMessage = "Please allow Phone permission and try again.",
+                            ),
+                        )
+                    } else {
+                        coroutineScope.launch {
+                            val result = UssdBalanceFetcher.fetchBalance(
+                                context = applicationContext,
+                                subscriptionId = subscriptionId,
+                                ussdCode = ussdCode,
+                            )
+                            onResult(result)
+                        }
                     }
                 },
                 scheduledCallRepository = scheduledCallRepository,
@@ -242,6 +314,91 @@ class MainActivity : ComponentActivity() {
         overlayPermissionEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             Settings.canDrawOverlays(this)
         canScheduleExactAlarms = CallSchedulerManager.canScheduleExactAlarms(applicationContext)
+        refreshDetectedSimsAndBalances(force = false)
+    }
+
+    private fun refreshDetectedSimsAndBalances(force: Boolean) {
+        val sims = UssdBalanceFetcher.listAvailableSims(applicationContext)
+        availableSims = sims
+        if (!UssdBalanceFetcher.hasReadPhoneStatePermission(applicationContext)) {
+            if (force) requestUssdPermissions()
+            return
+        }
+        val portals = runtime.balancePortalStore.syncDetectedSims(sims)
+        if (sims.isEmpty() || portals.isEmpty()) return
+        if (!UssdBalanceFetcher.hasCallPhonePermission(applicationContext)) {
+            if (force) requestUssdPermissions()
+            return
+        }
+        if (isAutoFetchingUssd) return
+
+        val nowMs = System.currentTimeMillis()
+        val simsBySubId = sims.associateBy { it.subscriptionId }
+        val seenSubIds = mutableSetOf<Int>()
+        val toFetch = portals
+            .filter { portal ->
+                if (!portal.enabled || portal.effectiveUssdCode.isBlank()) return@filter false
+                val subId = portal.subscriptionId ?: return@filter false
+                if (subId !in simsBySubId) return@filter false
+                if (!seenSubIds.add(subId)) return@filter false
+                if (force) return@filter true
+                val lastAttemptMs = lastAutoAttemptMsByPortal[portal.id] ?: 0L
+                if (lastAttemptMs > 0L && (nowMs - lastAttemptMs) < AUTO_USSD_REFRESH_INTERVAL_MS) {
+                    return@filter false
+                }
+                portal.mainBalanceText.isBlank() || (nowMs - portal.lastUpdatedMs) > AUTO_USSD_REFRESH_INTERVAL_MS
+            }
+            // Fetch previously-succeeding SIMs first so an interactive menu returning -1
+            // does not delay the other SIM.
+            .sortedWith(
+                compareBy(
+                    { it.errorMessage.isNotBlank() },
+                    { it.effectiveUssdCode == "*566#" },
+                    { it.subscriptionId ?: Int.MAX_VALUE },
+                ),
+            )
+        if (toFetch.isEmpty()) return
+
+        toFetch.forEach { lastAutoAttemptMsByPortal[it.id] = nowMs }
+        isAutoFetchingUssd = true
+        lifecycleScope.launch {
+            try {
+                for (portal in toFetch) {
+                    val subId = portal.subscriptionId ?: continue
+                    val code = portal.effectiveUssdCode
+                    fetchingPortalIds = fetchingPortalIds + portal.id
+                    try {
+                        val result = UssdBalanceFetcher.fetchBalance(
+                            context = applicationContext,
+                            subscriptionId = subId,
+                            ussdCode = code,
+                        )
+                        lastAutoAttemptMsByPortal[portal.id] = System.currentTimeMillis()
+                        runtime.balancePortalStore.applyUssdResult(
+                            portalId = portal.id,
+                            result = result,
+                            simOption = simsBySubId[subId],
+                        )
+                    } finally {
+                        fetchingPortalIds = fetchingPortalIds - portal.id
+                    }
+                }
+            } finally {
+                isAutoFetchingUssd = false
+            }
+        }
+    }
+
+    private fun requestUssdPermissions() {
+        val needed = buildList {
+            add(Manifest.permission.CALL_PHONE)
+            add(Manifest.permission.READ_PHONE_STATE)
+        }.filter { perm ->
+            checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED
+        }
+        if (needed.isNotEmpty()) {
+            permissionLauncher.launch(needed.toTypedArray())
+        }
     }
 
     private fun handleSystemDialerIntegrationToggle(enabled: Boolean) {
@@ -456,6 +613,8 @@ class MainActivity : ComponentActivity() {
     private fun requestMissingPermissions() {
         val needed = buildList {
             add(Manifest.permission.RECORD_AUDIO)
+            add(Manifest.permission.READ_PHONE_STATE)
+            add(Manifest.permission.CALL_PHONE)
             add(Manifest.permission.READ_CONTACTS)
             add(Manifest.permission.READ_CALL_LOG)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

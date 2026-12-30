@@ -77,6 +77,8 @@ fun SettingsScreen(
     onOpenRecordings: () -> Unit = {},
     onOpenBalances: () -> Unit = {},
     onOpenCallScheduler: () -> Unit = {},
+    showUssdInStats: Boolean = true,
+    onToggleShowUssdInStats: (Boolean) -> Unit = {},
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
@@ -154,6 +156,8 @@ fun SettingsScreen(
                             onOpenServerInspector = onOpenServerInspector,
                             onOpenBalances = onOpenBalances,
                             onOpenCallScheduler = onOpenCallScheduler,
+                            showUssdInStats = showUssdInStats,
+                            onToggleShowUssdInStats = onToggleShowUssdInStats,
                         )
                     }
                 }
@@ -215,6 +219,8 @@ fun SettingsScreen(
                 onOpenServerInspector = onOpenServerInspector,
                 onOpenBalances = onOpenBalances,
                 onOpenCallScheduler = onOpenCallScheduler,
+                showUssdInStats = showUssdInStats,
+                onToggleShowUssdInStats = onToggleShowUssdInStats,
             )
             DeveloperCreditFooter()
         }
@@ -359,6 +365,8 @@ private fun CallingAudioSettingsGroup(
     onOpenRecordings: () -> Unit = {},
     onOpenBalances: () -> Unit = {},
     onOpenCallScheduler: () -> Unit = {},
+    showUssdInStats: Boolean = true,
+    onToggleShowUssdInStats: (Boolean) -> Unit = {},
     onToggleAudioEffects: (Boolean) -> Unit,
     onToggleAutoRecord: (Boolean) -> Unit,
     onToggleIncomingCalls: (Boolean) -> Unit,
@@ -533,6 +541,8 @@ private fun DiagnosticsSettingsGroup(
     onOpenServerInspector: () -> Unit,
     onOpenBalances: () -> Unit,
     onOpenCallScheduler: () -> Unit,
+    showUssdInStats: Boolean,
+    onToggleShowUssdInStats: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
         SectionOverline("Diagnostics & tools")
@@ -543,6 +553,13 @@ private fun DiagnosticsSettingsGroup(
                 trailingText = "Open",
                 shape = SipShapeTokens.GroupTop,
                 onClick = onOpenBalances,
+            )
+            SettingsToggleRow(
+                title = "Show USSD balances in Stats",
+                description = "Display SIM balance and expiry date on the Stats screen",
+                leadingIcon = SipIcons.BarChart,
+                checked = showUssdInStats,
+                onCheckedChange = onToggleShowUssdInStats,
             )
             SettingsActionRow(
                 title = "Call Scheduler",
