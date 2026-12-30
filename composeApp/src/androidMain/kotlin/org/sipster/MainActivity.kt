@@ -31,10 +31,14 @@ import androidx.compose.runtime.setValue
 import org.sipster.backup.BackupManager
 import org.sipster.backup.BackupScheduler
 import org.sipster.domain.CallVolumePolicy
+import org.sipster.domain.ScheduledCallRepository
 import org.sipster.platform.AndroidContactsSync
 import org.sipster.platform.SipCallService
 import org.sipster.platform.SipConnectionService
 import org.sipster.platform.SipRuntime
+import org.sipster.scheduler.CallSchedulerManager
+import org.sipster.scheduler.ScheduledCallAlertService
+import org.sipster.scheduler.ScheduledCallAlertState
 import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.MainTab
 import java.io.File
@@ -51,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var runtime: SipRuntime
     private var systemCallingAccountEnabled by mutableStateOf(false)
     private var overlayPermissionEnabled by mutableStateOf(false)
+    private var canScheduleExactAlarms by mutableStateOf(true)
     private var openedForTelecomCall = false
     private var pendingJsonImportCallback: ((Result<String>) -> Unit)? = null
     private var recordingPlayer: MediaPlayer? = null
@@ -109,6 +114,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by runtime.viewModel.uiState.collectAsState()
+            val scheduledAlert by ScheduledCallAlertState.activeAlert.collectAsState()
+            val scheduledCallRepository = remember { ScheduledCallRepository(runtime.settings) }
             val systemDark = isSystemInDarkTheme()
             val isDark = when (state.settings.darkThemeMode.lowercase()) {
                 "light" -> false
@@ -166,6 +173,25 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this, "Unable to open portal URL", Toast.LENGTH_SHORT).show()
                     }
                 },
+                scheduledCallRepository = scheduledCallRepository,
+                activeScheduledAlert = scheduledAlert,
+                canScheduleExactAlarms = canScheduleExactAlarms,
+                onRequestExactAlarmPermission = { CallSchedulerManager.openExactAlarmSettings(this) },
+                onScheduleAlarm = { call -> CallSchedulerManager.schedule(applicationContext, call) },
+                onCancelAlarm = { callId -> CallSchedulerManager.cancel(applicationContext, callId) },
+                onDismissScheduledAlert = { alert ->
+                    ScheduledCallAlertService.stop(applicationContext)
+                    ScheduledCallAlertState.clear(alert.id)
+                },
+                onSnoozeScheduledAlert = { alert ->
+                    ScheduledCallAlertService.stop(applicationContext)
+                    ScheduledCallAlertState.clear(alert.id)
+                    val snoozed = alert.copy(
+                        scheduledAtMs = System.currentTimeMillis() + 5 * 60_000L,
+                        status = org.sipster.domain.ScheduledCallStatus.PENDING,
+                    )
+                    CallSchedulerManager.schedule(applicationContext, snoozed)
+                },
             )
         }
     }
@@ -209,6 +235,7 @@ class MainActivity : ComponentActivity() {
         systemCallingAccountEnabled = SipConnectionService.isCallProviderAccountEnabled(applicationContext)
         overlayPermissionEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             Settings.canDrawOverlays(this)
+        canScheduleExactAlarms = CallSchedulerManager.canScheduleExactAlarms(applicationContext)
     }
 
     private fun handleSystemDialerIntegrationToggle(enabled: Boolean) {
@@ -447,6 +474,12 @@ class MainActivity : ComponentActivity() {
                 openedForTelecomCall = true
             }
             runtime.viewModel.restoreCallScreen()
+            return
+        }
+        if (intent.action == CallSchedulerManager.ACTION_SCHEDULED_CALL_ALERT) {
+            CallSchedulerManager.readScheduledCallFromIntent(intent)?.let { call ->
+                ScheduledCallAlertState.trigger(call)
+            }
             return
         }
         val data: Uri = intent.data ?: return

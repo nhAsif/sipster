@@ -69,6 +69,7 @@ fun SettingsScreen(
     onOpenAudioCodecs: () -> Unit = {},
     onOpenRecordings: () -> Unit = {},
     onOpenBalances: () -> Unit = {},
+    onOpenCallScheduler: () -> Unit = {},
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
@@ -145,6 +146,7 @@ fun SettingsScreen(
                             onOpenActivityLog = onOpenActivityLog,
                             onOpenServerInspector = onOpenServerInspector,
                             onOpenBalances = onOpenBalances,
+                            onOpenCallScheduler = onOpenCallScheduler,
                         )
                     }
                 }
@@ -205,6 +207,7 @@ fun SettingsScreen(
                 onOpenActivityLog = onOpenActivityLog,
                 onOpenServerInspector = onOpenServerInspector,
                 onOpenBalances = onOpenBalances,
+                onOpenCallScheduler = onOpenCallScheduler,
             )
             DeveloperCreditFooter()
         }
@@ -350,6 +353,7 @@ private fun CallingAudioSettingsGroup(
     onOpenAudioCodecs: () -> Unit = {},
     onOpenRecordings: () -> Unit = {},
     onOpenBalances: () -> Unit = {},
+    onOpenCallScheduler: () -> Unit = {},
     onToggleAudioEffects: (Boolean) -> Unit,
     onToggleAutoRecord: (Boolean) -> Unit,
     onToggleIncomingCalls: (Boolean) -> Unit,
@@ -523,6 +527,7 @@ private fun DiagnosticsSettingsGroup(
     onOpenActivityLog: () -> Unit,
     onOpenServerInspector: () -> Unit,
     onOpenBalances: () -> Unit,
+    onOpenCallScheduler: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
         SectionOverline("Diagnostics & tools")
@@ -533,6 +538,13 @@ private fun DiagnosticsSettingsGroup(
                 trailingText = "Open",
                 shape = SipShapeTokens.GroupTop,
                 onClick = onOpenBalances,
+            )
+            SettingsActionRow(
+                title = "Call Scheduler",
+                leadingIcon = SipIcons.Schedule,
+                trailingText = "Open",
+                shape = SipShapeTokens.ExtraSmall,
+                onClick = onOpenCallScheduler,
             )
             SettingsActionRow(
                 title = "SIP Activity Log",

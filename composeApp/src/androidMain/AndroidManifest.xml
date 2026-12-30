@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -67,6 +69,11 @@
                 <data android:scheme="sips" />
                 <data android:scheme="tel" />
             </intent-filter>
+
+            <intent-filter>
+                <action android:name="org.sipster.action.SCHEDULED_CALL_ALERT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <service
@@ -103,6 +110,27 @@
                 <action android:name="org.sipster.action.KEEPALIVE_TICK" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".scheduler.ScheduledCallReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.sipster.action.TRIGGER_SCHEDULED_CALL" />
+                <action android:name="org.sipster.action.DISMISS_SCHEDULED_CALL" />
+                <action android:name="org.sipster.action.SNOOZE_SCHEDULED_CALL" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".scheduler.ScheduledCallAlertService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="scheduled_call_alert" />
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

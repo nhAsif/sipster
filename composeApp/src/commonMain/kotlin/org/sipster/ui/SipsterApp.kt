@@ -32,9 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.russhwolf.settings.Settings
 import org.sipster.domain.HeaderBalanceResolver
+import org.sipster.domain.ScheduledCall
+import org.sipster.domain.ScheduledCallRepository
+import org.sipster.domain.ScheduledCallStatus
 import org.sipster.storage.BalancePortalStore
 import org.sipster.storage.SavedAccount
+import org.sipster.storage.currentEpochMs
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipsterTheme
 import org.sipster.ui.components.AccountEditDialog
@@ -52,6 +57,8 @@ import org.sipster.ui.screens.ActiveCallScreen
 import org.sipster.ui.screens.ActivityLogScreen
 import org.sipster.ui.screens.AudioCodecScreen
 import org.sipster.ui.screens.BalanceScreen
+import org.sipster.ui.screens.CallSchedulerScreen
+import org.sipster.ui.screens.ScheduledCallAlertOverlay
 import org.sipster.ui.screens.ContactsScreen
 import org.sipster.ui.screens.DesktopCallingHubScreen
 import org.sipster.ui.screens.IncomingCallScreen
@@ -82,6 +89,7 @@ private enum class DiagnosticsScreen {
     AUDIO_CODECS,
     RECORDINGS,
     BALANCES,
+    CALL_SCHEDULER,
 }
 
 private enum class RootDestination {
@@ -116,6 +124,14 @@ fun SipsterApp(
     onImportContactsCsvFile: (((Result<String>) -> Unit) -> Unit)? = null,
     balancePortalStore: BalancePortalStore? = null,
     onOpenPortalUrl: ((String) -> Unit)? = null,
+    scheduledCallRepository: ScheduledCallRepository? = null,
+    activeScheduledAlert: ScheduledCall? = null,
+    canScheduleExactAlarms: Boolean = true,
+    onRequestExactAlarmPermission: (() -> Unit)? = null,
+    onScheduleAlarm: ((ScheduledCall) -> Unit)? = null,
+    onCancelAlarm: ((String) -> Unit)? = null,
+    onDismissScheduledAlert: ((ScheduledCall) -> Unit)? = null,
+    onSnoozeScheduledAlert: ((ScheduledCall) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -123,6 +139,8 @@ fun SipsterApp(
     var dialog by remember { mutableStateOf<ActiveDialog>(ActiveDialog.None) }
     var diagnosticsScreen by remember { mutableStateOf(DiagnosticsScreen.NONE) }
     val resolvedBalanceStore = balancePortalStore ?: remember { BalancePortalStore() }
+    val resolvedSchedulerRepo = scheduledCallRepository ?: remember { ScheduledCallRepository(Settings()) }
+    val scheduledCalls by resolvedSchedulerRepo.scheduledCalls.collectAsState()
     val sipBalances by resolvedBalanceStore.sipBalances.collectAsState()
     val carrierPortals by resolvedBalanceStore.carrierPortals.collectAsState()
     val cardOrder by resolvedBalanceStore.cardOrder.collectAsState()
@@ -245,6 +263,35 @@ fun SipsterApp(
                     onResetHeaderSelections = resolvedBalanceStore::resetHeaderSelections,
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (diagnosticsScreen == DiagnosticsScreen.CALL_SCHEDULER) {
+                CallSchedulerScreen(
+                    calls = scheduledCalls,
+                    contacts = state.contacts,
+                    accounts = state.accounts,
+                    canScheduleExactAlarms = canScheduleExactAlarms,
+                    onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                    onSaveCall = { call ->
+                        resolvedSchedulerRepo.upsert(call)
+                        onScheduleAlarm?.invoke(call)
+                    },
+                    onDeleteCall = { callId ->
+                        onCancelAlarm?.invoke(callId)
+                        resolvedSchedulerRepo.delete(callId)
+                    },
+                    onCallNow = { call ->
+                        resolvedSchedulerRepo.updateStatus(call.id, ScheduledCallStatus.COMPLETED)
+                        onCancelAlarm?.invoke(call.id)
+                        call.lineId?.takeIf { it.isNotBlank() }?.let(viewModel::selectAccount)
+                        viewModel.placeCall(call.phoneNumber, call.contactName)
+                        diagnosticsScreen = DiagnosticsScreen.NONE
+                    },
+                    onDismissCall = { callId ->
+                        onCancelAlarm?.invoke(callId)
+                        resolvedSchedulerRepo.updateStatus(callId, ScheduledCallStatus.DISMISSED)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
             } else if (isDesktop) {
                 DesktopScaffold(
                     state = state,
@@ -302,6 +349,35 @@ fun SipsterApp(
                 onRestoreFromFolder = onRestoreFromFolder,
                 onDismiss = { dialog = ActiveDialog.None },
             )
+
+            if (activeScheduledAlert != null) {
+                ScheduledCallAlertOverlay(
+                    call = activeScheduledAlert,
+                    onCallNow = { alert ->
+                        resolvedSchedulerRepo.updateStatus(alert.id, ScheduledCallStatus.COMPLETED)
+                        onDismissScheduledAlert?.invoke(alert)
+                        alert.lineId?.takeIf { it.isNotBlank() }?.let(viewModel::selectAccount)
+                        viewModel.placeCall(alert.phoneNumber, alert.contactName)
+                    },
+                    onSnooze = { alert ->
+                        val snoozed = alert.copy(
+                            scheduledAtMs = currentEpochMs() + 5 * 60_000L,
+                            status = ScheduledCallStatus.PENDING,
+                        )
+                        resolvedSchedulerRepo.upsert(snoozed)
+                        if (onSnoozeScheduledAlert != null) {
+                            onSnoozeScheduledAlert(alert)
+                        } else {
+                            onScheduleAlarm?.invoke(snoozed)
+                        }
+                    },
+                    onDismiss = { alert ->
+                        resolvedSchedulerRepo.updateStatus(alert.id, ScheduledCallStatus.DISMISSED)
+                        onDismissScheduledAlert?.invoke(alert)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
@@ -447,6 +523,7 @@ private fun MobileScaffold(
                         onOpenAudioCodecs = { onOpenDiagnostics(DiagnosticsScreen.AUDIO_CODECS) },
                         onOpenRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
                         onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
+                        onOpenCallScheduler = { onOpenDiagnostics(DiagnosticsScreen.CALL_SCHEDULER) },
                         systemCallingAccountEnabled = systemCallingAccountEnabled,
                         onToggleSystemDialerIntegration = { enabled ->
                             onToggleSystemDialerIntegration?.invoke(enabled)
@@ -721,6 +798,7 @@ private fun DesktopScaffold(
                             onOpenActivityLog = { onOpenDiagnostics(DiagnosticsScreen.ACTIVITY_LOG) },
                             onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
                             onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
+                        onOpenCallScheduler = { onOpenDiagnostics(DiagnosticsScreen.CALL_SCHEDULER) },
                             systemCallingAccountEnabled = systemCallingAccountEnabled,
                             onToggleSystemDialerIntegration = { enabled ->
                                 onToggleSystemDialerIntegration?.invoke(enabled)

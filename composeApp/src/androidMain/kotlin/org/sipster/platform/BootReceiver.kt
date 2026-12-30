@@ -10,7 +10,9 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.sipster.domain.ScheduledCallRepository
 import org.sipster.domain.SipKeepAlivePolicy
+import org.sipster.scheduler.CallSchedulerManager
 
 /**
  * Restores SIP registration and periodic keep-alive scheduling after device reboot or app update.
@@ -25,6 +27,10 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val runtime = SipRuntime.getOrInit(appContext)
+                CallSchedulerManager.rescheduleAllPending(
+                    appContext,
+                    ScheduledCallRepository(runtime.settings),
+                )
                 val activeAccount = runtime.storage.getActiveAccount()
                 val hasMic = ContextCompat.checkSelfPermission(
                     appContext,
