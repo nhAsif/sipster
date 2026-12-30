@@ -1,8 +1,10 @@
 package org.sipster.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,9 +53,11 @@ import org.sipster.storage.BackupFrequency
 import org.sipster.storage.BackupSettings
 import org.sipster.storage.ContactEntry
 import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.icons.SipIcons
 
 private val CODEC_OPTIONS = AudioCodecs.dialogOptions
@@ -183,29 +187,43 @@ fun AccountEditDialog(
                     ) {
                         for (opt in listOf("udp", "tcp")) {
                             val selected = transport.equals(opt, ignoreCase = true)
+                            val optInteraction = remember { MutableInteractionSource() }
+                            val optBg by animateColorAsState(
+                                targetValue = if (selected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                                animationSpec = SipMotion.FastEffectsColor,
+                                label = "TransportOptBg",
+                            )
+                            val optFg by animateColorAsState(
+                                targetValue = if (selected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                animationSpec = SipMotion.FastEffectsColor,
+                                label = "TransportOptFg",
+                            )
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(40.dp)
+                                    .expressivePressScale(optInteraction, pressedScale = 0.94f)
                                     .clip(SipShapeTokens.Full)
-                                    .background(
-                                        if (selected) {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainer
-                                        },
-                                    )
-                                    .clickable(role = Role.RadioButton) { transport = opt },
+                                    .background(optBg)
+                                    .clickable(
+                                        interactionSource = optInteraction,
+                                        indication = null,
+                                        role = Role.RadioButton,
+                                    ) { transport = opt },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = opt.uppercase(),
                                     style = SipTypeTokens.LabelLarge,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = optFg,
                                 )
                             }
                         }
@@ -266,12 +284,18 @@ fun AccountEditDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        val saveInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .height(40.dp)
+                                .expressivePressScale(saveInteraction, pressedScale = 0.94f)
                                 .clip(SipShapeTokens.Full)
                                 .background(MaterialTheme.colorScheme.primary)
-                                .clickable(role = Role.Button) {
+                                .clickable(
+                                    interactionSource = saveInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                ) {
                                     val cleanUser = username.trim()
                                     val cleanServer = server.trim()
                                     if (cleanUser.isEmpty() || (cleanServer.isEmpty() && !cleanUser.contains('@'))) {
@@ -487,18 +511,37 @@ private fun AudioOptionRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val rowBg by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "AudioOptionBg",
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "AudioOptionFg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .expressivePressScale(interactionSource, pressedScale = 0.97f)
             .clip(SipShapeTokens.Small)
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
+            .background(rowBg)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick,
             )
-            .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = SipSpacing.GutterMd, vertical = SipSpacing.GutterSm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -507,11 +550,7 @@ private fun AudioOptionRow(
             Text(
                 text = title,
                 style = SipTypeTokens.BodyLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -739,19 +778,37 @@ fun BackupDialog(
                 ) {
                     tabs.forEach { (tabIdx, title) ->
                         val active = selectedTab == tabIdx
+                        val tabInteraction = remember { MutableInteractionSource() }
+                        val tabBg by animateColorAsState(
+                            targetValue = if (active) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            animationSpec = SipMotion.FastEffectsColor,
+                            label = "BackupTabBg",
+                        )
+                        val tabFg by animateColorAsState(
+                            targetValue = if (active) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = SipMotion.FastEffectsColor,
+                            label = "BackupTabFg",
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)
+                                .expressivePressScale(tabInteraction, pressedScale = 0.94f)
                                 .clip(SipShapeTokens.Full)
-                                .background(
-                                    if (active) {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainer
-                                    },
-                                )
-                                .clickable(role = Role.Tab) {
+                                .background(tabBg)
+                                .clickable(
+                                    interactionSource = tabInteraction,
+                                    indication = null,
+                                    role = Role.Tab,
+                                ) {
                                     selectedTab = tabIdx
                                     statusNotice = null
                                 },
@@ -760,11 +817,7 @@ fun BackupDialog(
                             Text(
                                 text = title,
                                 style = SipTypeTokens.LabelLarge,
-                                color = if (active) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                color = tabFg,
                             )
                         }
                     }
@@ -1157,12 +1210,18 @@ fun BackupDialog(
                             )
                         }
                     } else {
+                        val saveInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .height(40.dp)
+                                .expressivePressScale(saveInteraction, pressedScale = 0.94f)
                                 .clip(SipShapeTokens.Full)
                                 .background(MaterialTheme.colorScheme.primary)
-                                .clickable(role = Role.Button) {
+                                .clickable(
+                                    interactionSource = saveInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                ) {
                                     clipboard.setText(AnnotatedString(exportedJson))
                                     isErrorNotice = false
                                     statusNotice = "Copied JSON to clipboard"

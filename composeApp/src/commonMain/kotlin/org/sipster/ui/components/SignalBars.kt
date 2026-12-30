@@ -1,5 +1,8 @@
 package org.sipster.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.CallQualitySnapshot
 import org.sipster.domain.CallRates
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
@@ -54,7 +59,16 @@ fun SignalBars(
     modifier: Modifier = Modifier,
 ) {
     val clamped = level.coerceIn(0, 4)
-    val baseColor = signalColor(clamped)
+    val baseColor by animateColorAsState(
+        targetValue = signalColor(clamped),
+        animationSpec = SipMotion.DefaultEffectsColor,
+        label = "SignalColor",
+    )
+    val animatedLevel by animateFloatAsState(
+        targetValue = clamped.toFloat(),
+        animationSpec = SipMotion.FastEffectsFloat,
+        label = "SignalLevel",
+    )
     val label = signalQualityLabel(clamped)
 
     Canvas(
@@ -70,13 +84,12 @@ fun SignalBars(
             val barHeight = size.height * (0.4f + 0.2f * index)
             val left = index * (barWidth + gap)
             val top = size.height - barHeight
-            val alpha = when {
-                index < clamped -> 1f
+            val targetAlpha = when {
                 clamped == 0 -> 0.28f
-                else -> 0.24f
+                else -> 0.24f + 0.76f * (animatedLevel - index).coerceIn(0f, 1f)
             }
             drawRoundRect(
-                color = baseColor.copy(alpha = alpha),
+                color = baseColor.copy(alpha = targetAlpha),
                 topLeft = Offset(left, top),
                 size = Size(barWidth, barHeight),
                 cornerRadius = CornerRadius(cornerRadius, cornerRadius),
@@ -96,13 +109,18 @@ fun SignalQualityPill(
     modifier: Modifier = Modifier,
 ) {
     val level = (quality?.signalLevel ?: 0).coerceIn(0, 4)
-    val color = signalColor(level)
+    val color by animateColorAsState(
+        targetValue = signalColor(level),
+        animationSpec = SipMotion.DefaultEffectsColor,
+        label = "SignalPillColor",
+    )
     val label = signalQualityLabel(level)
 
     Row(
         modifier = modifier
             .clip(SipShapeTokens.Full)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .animateContentSize(animationSpec = SipMotion.defaultSpatial())
             .padding(horizontal = SipSpacing.GutterMd, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),

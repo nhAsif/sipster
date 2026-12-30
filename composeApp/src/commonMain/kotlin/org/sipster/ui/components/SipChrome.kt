@@ -3,19 +3,22 @@ package org.sipster.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,11 +42,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,9 +55,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.theme.LocalSipSemanticColors
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.icons.SipIcons
 import org.sipster.viewmodel.CallUiState
 import org.sipster.viewmodel.MainTab
@@ -78,7 +84,8 @@ fun SipTopAppBar(
     val semantics = LocalSipSemanticColors.current
     val statusColor by animateColorAsState(
         targetValue = if (registration.registered) semantics.statusOnline else semantics.statusOffline,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "SipStatusColor",
     )
     val statusLabel = if (registration.registered) "SIP Online" else registration.status.ifBlank { "Offline" }
     val tabTitle = when (selectedTab) {
@@ -164,9 +171,9 @@ fun SipTopAppBar(
             AnimatedContent(
                 targetState = tabTitle,
                 transitionSpec = {
-                    (slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 3 } +
-                        fadeIn(tween(200))) togetherWith
-                        (slideOutVertically(tween(150)) { -it / 3 } + fadeOut(tween(140)))
+                    (slideInVertically(SipMotion.DefaultSpatialIntOffset) { it / 3 } +
+                        fadeIn(SipMotion.DefaultEffectsFloat)) togetherWith
+                        (slideOutVertically(SipMotion.FastSpatialIntOffset) { -it / 3 } + fadeOut(SipMotion.FastEffectsFloat))
                 },
                 label = "TopBarTitle",
             ) { title ->
@@ -186,37 +193,25 @@ fun SipTopAppBar(
             modifier = Modifier.padding(bottom = 2.dp),
         ) {
             if (onSyncServer != null) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(
-                            enabled = !isSyncing,
-                            onClickLabel = "Sync server",
-                            role = Role.Button,
-                            onClick = onSyncServer,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = SipIcons.Refresh,
-                        contentDescription = if (isSyncing) "Syncing server" else "Sync server",
-                        tint = if (isSyncing) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                SyncIconButton(
+                    isSyncing = isSyncing,
+                    onClick = onSyncServer,
+                )
             }
+            val settingsInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .expressivePressScale(settingsInteraction, pressedScale = 0.9f)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(onClickLabel = "Open settings", role = Role.Button, onClick = onOpenSettings),
+                    .clickable(
+                        interactionSource = settingsInteraction,
+                        indication = null,
+                        onClickLabel = "Open settings",
+                        role = Role.Button,
+                        onClick = onOpenSettings,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -252,12 +247,20 @@ fun SettingsTopAppBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
     ) {
+        val backInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .size(44.dp)
+                .expressivePressScale(backInteraction, pressedScale = 0.9f)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClickLabel = "Back to SIPster", role = Role.Button, onClick = onBack),
+                .clickable(
+                    interactionSource = backInteraction,
+                    indication = null,
+                    onClickLabel = "Back to SIPster",
+                    role = Role.Button,
+                    onClick = onBack,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -296,7 +299,8 @@ fun DesktopTopAppBar(
     val semantics = LocalSipSemanticColors.current
     val statusColor by animateColorAsState(
         targetValue = if (registration.registered) semantics.statusOnline else semantics.statusOffline,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "SipStatusColor",
     )
     val statusLabel = if (registration.registered) "SIP Online" else registration.status.ifBlank { "Offline" }
 
@@ -396,30 +400,10 @@ fun DesktopTopAppBar(
                         }
                     }
                     if (onSyncServer != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable(
-                                    enabled = !isSyncing,
-                                    onClickLabel = "Sync server",
-                                    role = Role.Button,
-                                    onClick = onSyncServer,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = SipIcons.Refresh,
-                                contentDescription = if (isSyncing) "Syncing server" else "Sync server",
-                                tint = if (isSyncing) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        SyncIconButton(
+                            isSyncing = isSyncing,
+                            onClick = onSyncServer,
+                        )
                     }
                 }
             }
@@ -442,13 +426,15 @@ fun MobileBottomNavBar(
     modifier: Modifier = Modifier,
 ) {
     val isKeypadSelected = selectedTab == MainTab.KEYPAD
+    val keypadInteraction = remember { MutableInteractionSource() }
     val keypadBg by animateColorAsState(
         targetValue = if (isKeypadSelected) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.primaryContainer
         },
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "KeypadFabBg",
     )
     val keypadTint by animateColorAsState(
         targetValue = if (isKeypadSelected) {
@@ -456,11 +442,13 @@ fun MobileBottomNavBar(
         } else {
             MaterialTheme.colorScheme.onPrimaryContainer
         },
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "KeypadFabTint",
     )
     val keypadScale by animateFloatAsState(
-        targetValue = if (isKeypadSelected) 1.05f else 1f,
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (isKeypadSelected) 1.06f else 1f,
+        animationSpec = SipMotion.FastSpatialFloat,
+        label = "KeypadFabScale",
     )
 
     Row(
@@ -513,9 +501,15 @@ fun MobileBottomNavBar(
         Surface(
             modifier = Modifier
                 .size(56.dp)
-                .scale(keypadScale)
+                .graphicsLayer {
+                    scaleX = keypadScale
+                    scaleY = keypadScale
+                }
+                .expressivePressScale(keypadInteraction, pressedScale = 0.9f)
                 .clip(RoundedCornerShape(18.dp))
                 .clickable(
+                    interactionSource = keypadInteraction,
+                    indication = null,
                     role = Role.Tab,
                     onClickLabel = "Keypad",
                     onClick = { onSelectTab(MainTab.KEYPAD) },
@@ -545,13 +539,15 @@ private fun MobileNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     val indicatorColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
             Color.Transparent
         },
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "MobileNavBg",
     )
     val contentTint by animateColorAsState(
         targetValue = if (selected) {
@@ -559,15 +555,22 @@ private fun MobileNavItem(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "MobileNavTint",
     )
 
     Row(
         modifier = modifier
             .height(44.dp)
+            .expressivePressScale(interactionSource, pressedScale = 0.93f)
             .clip(SipShapeTokens.Full)
             .background(indicatorColor)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .padding(horizontal = if (selected) 18.dp else 16.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -580,8 +583,8 @@ private fun MobileNavItem(
         )
         AnimatedVisibility(
             visible = selected,
-            enter = expandHorizontally(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
-            exit = shrinkHorizontally(tween(160)) + fadeOut(tween(120)),
+            enter = SipMotion.expandHorizontalEnter(),
+            exit = SipMotion.shrinkHorizontalExit(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(8.dp))
@@ -708,20 +711,28 @@ private fun DesktopRailItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     val indicatorColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "DesktopRailBg",
     )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .expressivePressScale(interactionSource, pressedScale = 0.94f)
             .clip(SipShapeTokens.Small)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
@@ -757,6 +768,66 @@ private fun DesktopRailItem(
     }
 }
 
+@Composable
+private fun SyncIconButton(
+    isSyncing: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val iconTint by animateColorAsState(
+        targetValue = if (isSyncing) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "SyncIconTint",
+    )
+    // Only allocate the infinite transition while actively syncing (zero idle GPU work).
+    val rotationAngle = if (isSyncing) {
+        val transition = rememberInfiniteTransition(label = "SyncSpin")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "SyncRotation",
+        )
+        animated
+    } else {
+        0f
+    }
+
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .expressivePressScale(interactionSource, pressedScale = 0.9f)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = !isSyncing,
+                onClickLabel = "Sync server",
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = SipIcons.Refresh,
+            contentDescription = if (isSyncing) "Syncing server" else "Sync server",
+            tint = iconTint,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer { rotationZ = rotationAngle },
+        )
+    }
+}
+
 /**
  * Compact banner shown when an active call is minimized so the user can jump back or hang up.
  */
@@ -767,12 +838,19 @@ fun ReturnToCallBanner(
     onHangup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bannerInteraction = remember { MutableInteractionSource() }
+    val hangupInteraction = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .expressivePressScale(bannerInteraction, pressedScale = 0.98f)
             .padding(horizontal = SipSpacing.PageMargin, vertical = SipSpacing.GutterXs)
             .clip(SipShapeTokens.Medium)
-            .clickable(onClick = onRestore)
+            .clickable(
+                interactionSource = bannerInteraction,
+                indication = null,
+                onClick = onRestore,
+            )
             .semantics { contentDescription = "Return to active call with ${call.callerTitle}" },
         color = MaterialTheme.colorScheme.primaryContainer,
         shape = SipShapeTokens.Medium,
@@ -814,9 +892,16 @@ fun ReturnToCallBanner(
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .expressivePressScale(hangupInteraction, pressedScale = 0.9f)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error)
-                    .clickable(onClickLabel = "End call", role = Role.Button, onClick = onHangup),
+                    .clickable(
+                        interactionSource = hangupInteraction,
+                        indication = null,
+                        onClickLabel = "End call",
+                        role = Role.Button,
+                        onClick = onHangup,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

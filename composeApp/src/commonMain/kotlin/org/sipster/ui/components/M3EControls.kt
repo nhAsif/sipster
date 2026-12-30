@@ -1,9 +1,13 @@
 package org.sipster.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,9 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,9 +49,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.sipster.domain.RecentsGrouper
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.icons.SipIcons
 
 /**
@@ -77,13 +83,16 @@ fun M3ESwitch(
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val trackColor by animateColorAsState(
         targetValue = if (checked) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surfaceContainerHighest
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "SwitchTrackColor",
     )
     val thumbColor by animateColorAsState(
         targetValue = if (checked) {
@@ -91,13 +100,27 @@ fun M3ESwitch(
         } else {
             MaterialTheme.colorScheme.outline
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "SwitchThumbColor",
     )
     val thumbSize by animateDpAsState(
-        targetValue = if (checked) 24.dp else 16.dp,
-        animationSpec = tween(durationMillis = 100),
+        targetValue = when {
+            pressed -> 28.dp
+            checked -> 24.dp
+            else -> 16.dp
+        },
+        animationSpec = SipMotion.FastSpatialDp,
+        label = "SwitchThumbSize",
     )
-    val trackAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) {
+            if (pressed) 20.dp else 24.dp
+        } else {
+            if (pressed) 2.dp else 6.dp
+        },
+        animationSpec = SipMotion.FastSpatialDp,
+        label = "SwitchThumbOffset",
+    )
 
     Box(
         modifier = modifier
@@ -112,6 +135,8 @@ fun M3ESwitch(
                 },
             )
             .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 role = Role.Switch,
                 onClick = { onCheckedChange(!checked) },
             )
@@ -120,18 +145,22 @@ fun M3ESwitch(
                     this.contentDescription = contentDescription
                 }
                 stateDescription = if (checked) "On" else "Off"
-            }
-            .padding(horizontal = if (checked) 4.dp else 6.dp),
-        contentAlignment = trackAlignment,
+            },
+        contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             modifier = Modifier
+                .graphicsLayer { translationX = thumbOffset.toPx() }
                 .size(thumbSize)
                 .clip(CircleShape)
                 .background(thumbColor),
             contentAlignment = Alignment.Center,
         ) {
-            if (checked) {
+            AnimatedVisibility(
+                visible = checked,
+                enter = scaleIn(animationSpec = SipMotion.FastSpatialFloat) + fadeIn(animationSpec = SipMotion.FastEffectsFloat),
+                exit = scaleOut(animationSpec = SipMotion.FastSpatialFloat) + fadeOut(animationSpec = SipMotion.FastEffectsFloat),
+            ) {
                 Icon(
                     imageVector = SipIcons.Check,
                     contentDescription = null,
@@ -274,11 +303,13 @@ private fun DialpadKeyButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val cornerRadius by animateDpAsState(
         targetValue = if (pressed) 16.dp else 28.dp,
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastSpatialDp,
+        label = "DialpadKeyCorner",
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = tween(durationMillis = 100),
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = SipMotion.FastSpatialFloat,
+        label = "DialpadKeyScale",
     )
     val bgColor by animateColorAsState(
         targetValue = if (pressed) {
@@ -286,14 +317,18 @@ private fun DialpadKeyButton(
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "DialpadKeyBg",
     )
     val shape = RoundedCornerShape(cornerRadius)
 
     Column(
         modifier = modifier
             .height(64.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(bgColor)
             .combinedClickable(
@@ -345,13 +380,15 @@ fun CallActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
         targetValue = if (active) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "CallTileBg",
     )
     val fgColor by animateColorAsState(
         targetValue = if (active) {
@@ -359,18 +396,26 @@ fun CallActionTile(
         } else {
             MaterialTheme.colorScheme.onSurface
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "CallTileFg",
     )
     val corner by animateDpAsState(
         targetValue = if (active) 999.dp else 28.dp,
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastSpatialDp,
+        label = "CallTileCorner",
     )
 
     Column(
         modifier = modifier
+            .expressivePressScale(interactionSource, pressedScale = 0.93f)
             .clip(RoundedCornerShape(corner))
             .background(bgColor)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .semantics {
                 stateDescription = if (active) "Active" else "Inactive"
             }
@@ -441,12 +486,20 @@ fun PillSearchBar(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (query.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = query.isNotEmpty(),
+            enter = scaleIn(animationSpec = SipMotion.FastSpatialFloat) + fadeIn(animationSpec = SipMotion.FastEffectsFloat),
+            exit = scaleOut(animationSpec = SipMotion.FastSpatialFloat) + fadeOut(animationSpec = SipMotion.FastEffectsFloat),
+        ) {
+            val clearInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(28.dp)
+                    .expressivePressScale(clearInteraction, pressedScale = 0.88f)
                     .clip(CircleShape)
                     .clickable(
+                        interactionSource = clearInteraction,
+                        indication = null,
                         role = Role.Button,
                         onClickLabel = "Clear search",
                         onClick = { onQueryChange("") },

@@ -2,6 +2,7 @@ package org.sipster.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import org.sipster.storage.ContactEntry
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.MonogramAvatar
 import org.sipster.ui.components.PillSearchBar
 import org.sipster.ui.components.SectionOverline
@@ -121,6 +123,7 @@ fun ContactsScreen(
                         shape = shape,
                         onRowClick = { onSelectContact(contact) },
                         onCallClick = { onCallTarget(contact.number, contact.displayName) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -152,11 +155,15 @@ private fun ContactsHeaderRow(
             )
         }
         if (onImportCsv != null) {
+            val importInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
+                    .expressivePressScale(importInteraction, pressedScale = 0.93f)
                     .clip(SipShapeTokens.Full)
                     .background(MaterialTheme.colorScheme.secondaryContainer)
                     .clickable(
+                        interactionSource = importInteraction,
+                        indication = null,
                         role = Role.Button,
                         onClickLabel = "Import contacts from CSV",
                         onClick = onImportCsv,
@@ -263,13 +270,17 @@ private fun ContactRow(
             }
         }
 
+        val callInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .padding(start = SipSpacing.GutterMd)
                 .size(44.dp)
+                .expressivePressScale(callInteraction, pressedScale = 0.88f)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.secondaryContainer)
                 .clickable(
+                    interactionSource = callInteraction,
+                    indication = null,
                     role = Role.Button,
                     onClickLabel = "Call $title",
                     onClick = onCallClick,

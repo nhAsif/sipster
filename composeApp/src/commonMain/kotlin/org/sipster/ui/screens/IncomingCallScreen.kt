@@ -1,9 +1,17 @@
 package org.sipster.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,9 +41,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.MonogramAvatar
 import org.sipster.ui.icons.SipIcons
 import org.sipster.viewmodel.CallUiState
@@ -170,6 +180,23 @@ private fun IncomingCallerIdentity(
     avatarSize: Dp,
     modifier: Modifier = Modifier,
 ) {
+    // Gentle breathing pulse only while actively ringing (stops when silenced/answered).
+    val pulseScale = if (!call.isIncomingSilenced) {
+        val transition = rememberInfiniteTransition(label = "IncomingRingPulse")
+        val animated by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.07f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "IncomingAvatarScale",
+        )
+        animated
+    } else {
+        1f
+    }
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -181,6 +208,10 @@ private fun IncomingCallerIdentity(
             ringWidth = 8.dp,
             ringColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             largeText = true,
+            modifier = Modifier.graphicsLayer {
+                scaleX = pulseScale
+                scaleY = pulseScale
+            },
         )
 
         Spacer(Modifier.height(SipSpacing.GutterLg))
@@ -222,13 +253,18 @@ private fun IncomingQuickChips(
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        animationSpec = tween(durationMillis = 100),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "SilenceChipBg",
     )
-    val silenceFg = if (silenced) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val silenceFg by animateColorAsState(
+        targetValue = if (silenced) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "SilenceChipFg",
+    )
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
@@ -259,11 +295,18 @@ private fun IncomingChipButton(
     contentColor: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
+            .expressivePressScale(interactionSource, pressedScale = 0.93f)
             .clip(SipShapeTokens.Full)
             .background(containerColor)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterSm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
@@ -287,6 +330,8 @@ private fun IncomingDecisionButtons(
     onDecline: () -> Unit,
     onAnswer: () -> Unit,
 ) {
+    val declineInteraction = remember { MutableInteractionSource() }
+    val answerInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
@@ -295,9 +340,16 @@ private fun IncomingDecisionButtons(
             modifier = Modifier
                 .weight(1f)
                 .height(64.dp)
+                .expressivePressScale(declineInteraction, pressedScale = 0.94f)
                 .clip(SipShapeTokens.Full)
                 .background(MaterialTheme.colorScheme.error)
-                .clickable(role = Role.Button, onClickLabel = "Decline call", onClick = onDecline),
+                .clickable(
+                    interactionSource = declineInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = "Decline call",
+                    onClick = onDecline,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -319,9 +371,16 @@ private fun IncomingDecisionButtons(
             modifier = Modifier
                 .weight(1f)
                 .height(64.dp)
+                .expressivePressScale(answerInteraction, pressedScale = 0.94f)
                 .clip(SipShapeTokens.Full)
                 .background(MaterialTheme.colorScheme.primary)
-                .clickable(role = Role.Button, onClickLabel = "Answer call", onClick = onAnswer),
+                .clickable(
+                    interactionSource = answerInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = "Answer call",
+                    onClick = onAnswer,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {

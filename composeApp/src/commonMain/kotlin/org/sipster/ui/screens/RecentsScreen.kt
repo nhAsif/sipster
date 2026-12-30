@@ -3,15 +3,9 @@ package org.sipster.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,8 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,9 +46,11 @@ import org.sipster.domain.RecentCallGroup
 import org.sipster.domain.RecentsGrouper
 import org.sipster.storage.CallDirection
 import org.sipster.storage.currentEpochMs
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.MonogramAvatar
 import org.sipster.ui.components.PillSearchBar
 import org.sipster.ui.components.SectionOverline
@@ -186,6 +182,7 @@ fun RecentsScreen(
                         },
                         onRowClick = { onSelectRecent(group) },
                         onCallClick = { onCallTarget(group.number, group.displayName) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -200,13 +197,15 @@ private fun RecentsFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "FilterChipBg",
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) {
@@ -214,23 +213,30 @@ private fun RecentsFilterChip(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = SipMotion.FastEffectsColor,
+        label = "FilterChipFg",
     )
 
     Row(
         modifier = modifier
             .height(36.dp)
+            .expressivePressScale(interactionSource, pressedScale = 0.93f)
             .clip(SipShapeTokens.Full)
             .background(bgColor)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .padding(horizontal = SipSpacing.GutterLg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
     ) {
         AnimatedVisibility(
             visible = selected,
-            enter = expandHorizontally(tween(180)) + fadeIn(tween(150)),
-            exit = shrinkHorizontally(tween(150)) + fadeOut(tween(120)),
+            enter = SipMotion.expandHorizontalEnter(),
+            exit = SipMotion.shrinkHorizontalExit(),
         ) {
             Icon(
                 imageVector = SipIcons.Check,
@@ -339,7 +345,7 @@ fun RecentCallRow(
     val toggleExpand = onToggleExpand ?: { localExpanded = !localExpanded }
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = SipMotion.FastSpatialFloat,
         label = "RecentChevronRotation",
     )
     val isMissed = group.direction == CallDirection.MISSED
@@ -433,11 +439,16 @@ fun RecentCallRow(
             horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
             modifier = Modifier.padding(start = SipSpacing.GutterSm),
         ) {
+            val expandInteraction = remember { MutableInteractionSource() }
+            val callInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .expressivePressScale(expandInteraction, pressedScale = 0.88f)
                     .clip(CircleShape)
                     .clickable(
+                        interactionSource = expandInteraction,
+                        indication = null,
                         role = Role.Button,
                         onClickLabel = if (isExpanded) "Collapse call details" else "Expand call details",
                         onClick = toggleExpand,
@@ -450,14 +461,17 @@ fun RecentCallRow(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(18.dp)
-                        .rotate(chevronRotation),
+                        .graphicsLayer { rotationZ = chevronRotation },
                 )
             }
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .expressivePressScale(callInteraction, pressedScale = 0.88f)
                     .clip(CircleShape)
                     .clickable(
+                        interactionSource = callInteraction,
+                        indication = null,
                         role = Role.Button,
                         onClickLabel = "Call ${group.label}",
                         onClick = onCallClick,
@@ -476,8 +490,8 @@ fun RecentCallRow(
 
         AnimatedVisibility(
             visible = isExpanded,
-            enter = expandVertically(tween(180)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(150)) + fadeOut(tween(140)),
+            enter = SipMotion.expandVerticalEnter(),
+            exit = SipMotion.shrinkVerticalExit(),
         ) {
             Column(
                 modifier = Modifier

@@ -1,15 +1,10 @@
 package org.sipster.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,6 +42,7 @@ import org.sipster.domain.ScheduledCallStatus
 import org.sipster.storage.BalancePortalStore
 import org.sipster.storage.SavedAccount
 import org.sipster.storage.currentEpochMs
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipsterTheme
 import org.sipster.ui.components.AccountEditDialog
@@ -272,129 +268,158 @@ fun SipsterApp(
                 }
             }
 
-            if (diagnosticsScreen == DiagnosticsScreen.ACTIVITY_LOG) {
-                ActivityLogScreen(
-                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
-                    onMessage = { msg -> viewModel.reportError(msg) },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (diagnosticsScreen == DiagnosticsScreen.SERVER_INSPECTOR) {
-                ServerInspectorScreen(
-                    accounts = state.accounts,
-                    activeAccount = state.activeAccount,
-                    registration = state.registration,
-                    call = state.call.snapshot,
-                    quality = state.call.quality,
-                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (diagnosticsScreen == DiagnosticsScreen.AUDIO_CODECS) {
-                AudioCodecScreen(
-                    selectedCodecPreference = state.settings.codecPreference,
-                    onSelectCodecPreference = viewModel::setCodecPreference,
-                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (diagnosticsScreen == DiagnosticsScreen.RECORDINGS) {
-                RecordingsScreen(
-                    recordings = state.stats.recordings,
-                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
-                    onDeleteRecording = viewModel::deleteRecording,
-                    onOpenRecording = onOpenRecording,
-                    onShareRecording = onShareRecording,
-                    onPlayPauseRecording = onPlayPauseRecording,
-                    onStopPlayback = onStopRecordingPlayback,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (diagnosticsScreen == DiagnosticsScreen.BALANCES) {
-                BalanceScreen(
-                    accounts = state.accounts,
-                    registration = state.registration,
-                    activeAccountId = state.activeAccount?.id,
-                    sipBalances = sipBalances,
-                    carrierPortals = carrierPortals,
-                    cardOrder = cardOrder,
-                    headerSelections = headerSelections,
-                    headerCustomized = headerCustomized,
-                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
-                    onRefreshAll = { viewModel.refreshProviderStats() },
-                    onRefreshAccount = { accountId ->
-                        viewModel.refreshProviderStats(state.accounts.firstOrNull { it.id == accountId })
-                    },
-                    onOpenPortalUrl = onOpenPortalUrl,
-                    onSaveCarrierPortal = resolvedBalanceStore::upsertCarrierPortal,
-                    onDeleteCarrierPortal = resolvedBalanceStore::removeCarrierPortal,
-                    onToggleCarrierEnabled = resolvedBalanceStore::toggleCarrierPortalEnabled,
-                    onSaveCardOrder = resolvedBalanceStore::saveCardOrder,
-                    onSaveHeaderSelections = resolvedBalanceStore::saveHeaderSelections,
-                    onResetHeaderSelections = resolvedBalanceStore::resetHeaderSelections,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (diagnosticsScreen == DiagnosticsScreen.CALL_SCHEDULER) {
-                CallSchedulerScreen(
-                    calls = scheduledCalls,
-                    contacts = state.contacts,
-                    accounts = state.accounts,
-                    canScheduleExactAlarms = canScheduleExactAlarms,
-                    onRequestExactAlarmPermission = onRequestExactAlarmPermission,
-                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
-                    onSaveCall = { call ->
-                        resolvedSchedulerRepo.upsert(call)
-                        onScheduleAlarm?.invoke(call)
-                    },
-                    onDeleteCall = { callId ->
-                        onCancelAlarm?.invoke(callId)
-                        resolvedSchedulerRepo.delete(callId)
-                    },
-                    onCallNow = { call ->
-                        resolvedSchedulerRepo.updateStatus(call.id, ScheduledCallStatus.COMPLETED)
-                        onCancelAlarm?.invoke(call.id)
-                        call.lineId?.takeIf { it.isNotBlank() }?.let(viewModel::selectAccount)
-                        viewModel.placeCall(call.phoneNumber, call.contactName)
-                        diagnosticsScreen = DiagnosticsScreen.NONE
-                    },
-                    onDismissCall = { callId ->
-                        onCancelAlarm?.invoke(callId)
-                        resolvedSchedulerRepo.updateStatus(callId, ScheduledCallStatus.DISMISSED)
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (isDesktop) {
-                DesktopScaffold(
-                    state = state,
-                    destination = destination,
-                    viewModel = viewModel,
-                    onOpenDialog = { dialog = it },
-                    onOpenDiagnostics = { diagnosticsScreen = it },
-                    hasExpiredBalanceSession = hasExpiredBalanceSession,
-                    onCheckAppUpdate = onCheckAppUpdate,
-                    systemCallingAccountEnabled = systemCallingAccountEnabled,
-                    onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
-                    onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
-                    overlayPermissionEnabled = overlayPermissionEnabled,
-                    onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
-                    onOpenRecording = onOpenRecording,
-                    onShareRecording = onShareRecording,
-                    onImportContactsCsv = onImportContactsCsv,
-                )
-            } else {
-                MobileScaffold(
-                    state = state,
-                    destination = destination,
-                    viewModel = viewModel,
-                    onOpenDialog = { dialog = it },
-                    onOpenDiagnostics = { diagnosticsScreen = it },
-                    hasExpiredBalanceSession = hasExpiredBalanceSession,
-                    onCheckAppUpdate = onCheckAppUpdate,
-                    systemCallingAccountEnabled = systemCallingAccountEnabled,
-                    onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
-                    onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
-                    overlayPermissionEnabled = overlayPermissionEnabled,
-                    onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
-                    onOpenRecording = onOpenRecording,
-                    onShareRecording = onShareRecording,
-                    onImportContactsCsv = onImportContactsCsv,
-                )
+            AnimatedContent(
+                targetState = diagnosticsScreen,
+                transitionSpec = {
+                    when {
+                        targetState != DiagnosticsScreen.NONE && initialState == DiagnosticsScreen.NONE -> {
+                            SipMotion.slideForwardEnter() togetherWith SipMotion.slideForwardExit()
+                        }
+                        targetState == DiagnosticsScreen.NONE && initialState != DiagnosticsScreen.NONE -> {
+                            SipMotion.slideBackEnter() togetherWith SipMotion.slideBackExit()
+                        }
+                        else -> {
+                            SipMotion.fadeCrossEnter() togetherWith SipMotion.fadeCrossExit()
+                        }
+                    }
+                },
+                label = "DiagnosticsOverlayTransition",
+                modifier = Modifier.fillMaxSize(),
+            ) { diag ->
+                when (diag) {
+                    DiagnosticsScreen.ACTIVITY_LOG -> {
+                        ActivityLogScreen(
+                            onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                            onMessage = { msg -> viewModel.reportError(msg) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    DiagnosticsScreen.SERVER_INSPECTOR -> {
+                        ServerInspectorScreen(
+                            accounts = state.accounts,
+                            activeAccount = state.activeAccount,
+                            registration = state.registration,
+                            call = state.call.snapshot,
+                            quality = state.call.quality,
+                            onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    DiagnosticsScreen.AUDIO_CODECS -> {
+                        AudioCodecScreen(
+                            selectedCodecPreference = state.settings.codecPreference,
+                            onSelectCodecPreference = viewModel::setCodecPreference,
+                            onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    DiagnosticsScreen.RECORDINGS -> {
+                        RecordingsScreen(
+                            recordings = state.stats.recordings,
+                            onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                            onDeleteRecording = viewModel::deleteRecording,
+                            onOpenRecording = onOpenRecording,
+                            onShareRecording = onShareRecording,
+                            onPlayPauseRecording = onPlayPauseRecording,
+                            onStopPlayback = onStopRecordingPlayback,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    DiagnosticsScreen.BALANCES -> {
+                        BalanceScreen(
+                            accounts = state.accounts,
+                            registration = state.registration,
+                            activeAccountId = state.activeAccount?.id,
+                            sipBalances = sipBalances,
+                            carrierPortals = carrierPortals,
+                            cardOrder = cardOrder,
+                            headerSelections = headerSelections,
+                            headerCustomized = headerCustomized,
+                            onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                            onRefreshAll = { viewModel.refreshProviderStats() },
+                            onRefreshAccount = { accountId ->
+                                viewModel.refreshProviderStats(state.accounts.firstOrNull { it.id == accountId })
+                            },
+                            onOpenPortalUrl = onOpenPortalUrl,
+                            onSaveCarrierPortal = resolvedBalanceStore::upsertCarrierPortal,
+                            onDeleteCarrierPortal = resolvedBalanceStore::removeCarrierPortal,
+                            onToggleCarrierEnabled = resolvedBalanceStore::toggleCarrierPortalEnabled,
+                            onSaveCardOrder = resolvedBalanceStore::saveCardOrder,
+                            onSaveHeaderSelections = resolvedBalanceStore::saveHeaderSelections,
+                            onResetHeaderSelections = resolvedBalanceStore::resetHeaderSelections,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    DiagnosticsScreen.CALL_SCHEDULER -> {
+                        CallSchedulerScreen(
+                            calls = scheduledCalls,
+                            contacts = state.contacts,
+                            accounts = state.accounts,
+                            canScheduleExactAlarms = canScheduleExactAlarms,
+                            onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                            onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                            onSaveCall = { call ->
+                                resolvedSchedulerRepo.upsert(call)
+                                onScheduleAlarm?.invoke(call)
+                            },
+                            onDeleteCall = { callId ->
+                                onCancelAlarm?.invoke(callId)
+                                resolvedSchedulerRepo.delete(callId)
+                            },
+                            onCallNow = { call ->
+                                resolvedSchedulerRepo.updateStatus(call.id, ScheduledCallStatus.COMPLETED)
+                                onCancelAlarm?.invoke(call.id)
+                                call.lineId?.takeIf { it.isNotBlank() }?.let(viewModel::selectAccount)
+                                viewModel.placeCall(call.phoneNumber, call.contactName)
+                                diagnosticsScreen = DiagnosticsScreen.NONE
+                            },
+                            onDismissCall = { callId ->
+                                onCancelAlarm?.invoke(callId)
+                                resolvedSchedulerRepo.updateStatus(callId, ScheduledCallStatus.DISMISSED)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    DiagnosticsScreen.NONE -> {
+                        if (isDesktop) {
+                            DesktopScaffold(
+                                state = state,
+                                destination = destination,
+                                viewModel = viewModel,
+                                onOpenDialog = { dialog = it },
+                                onOpenDiagnostics = { diagnosticsScreen = it },
+                                hasExpiredBalanceSession = hasExpiredBalanceSession,
+                                onCheckAppUpdate = onCheckAppUpdate,
+                                systemCallingAccountEnabled = systemCallingAccountEnabled,
+                                onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
+                                onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                                overlayPermissionEnabled = overlayPermissionEnabled,
+                                onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
+                                onOpenRecording = onOpenRecording,
+                                onShareRecording = onShareRecording,
+                                onImportContactsCsv = onImportContactsCsv,
+                            )
+                        } else {
+                            MobileScaffold(
+                                state = state,
+                                destination = destination,
+                                viewModel = viewModel,
+                                onOpenDialog = { dialog = it },
+                                onOpenDiagnostics = { diagnosticsScreen = it },
+                                hasExpiredBalanceSession = hasExpiredBalanceSession,
+                                onCheckAppUpdate = onCheckAppUpdate,
+                                systemCallingAccountEnabled = systemCallingAccountEnabled,
+                                onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
+                                onOpenSystemCallingAccounts = onOpenSystemCallingAccounts,
+                                overlayPermissionEnabled = overlayPermissionEnabled,
+                                onOpenOverlayPermissionSettings = onOpenOverlayPermissionSettings,
+                                onOpenRecording = onOpenRecording,
+                                onShareRecording = onShareRecording,
+                                onImportContactsCsv = onImportContactsCsv,
+                            )
+                        }
+                    }
+                }
             }
 
             SnackbarHost(
@@ -417,33 +442,44 @@ fun SipsterApp(
                 onDismiss = { dialog = ActiveDialog.None },
             )
 
+            var lastScheduledAlert by remember { mutableStateOf(activeScheduledAlert) }
             if (activeScheduledAlert != null) {
-                ScheduledCallAlertOverlay(
-                    call = activeScheduledAlert,
-                    onCallNow = { alert ->
-                        resolvedSchedulerRepo.updateStatus(alert.id, ScheduledCallStatus.COMPLETED)
-                        onDismissScheduledAlert?.invoke(alert)
-                        alert.lineId?.takeIf { it.isNotBlank() }?.let(viewModel::selectAccount)
-                        viewModel.placeCall(alert.phoneNumber, alert.contactName)
-                    },
-                    onSnooze = { alert ->
-                        val snoozed = alert.copy(
-                            scheduledAtMs = currentEpochMs() + 5 * 60_000L,
-                            status = ScheduledCallStatus.PENDING,
-                        )
-                        resolvedSchedulerRepo.upsert(snoozed)
-                        if (onSnoozeScheduledAlert != null) {
-                            onSnoozeScheduledAlert(alert)
-                        } else {
-                            onScheduleAlarm?.invoke(snoozed)
-                        }
-                    },
-                    onDismiss = { alert ->
-                        resolvedSchedulerRepo.updateStatus(alert.id, ScheduledCallStatus.DISMISSED)
-                        onDismissScheduledAlert?.invoke(alert)
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                lastScheduledAlert = activeScheduledAlert
+            }
+            AnimatedVisibility(
+                visible = activeScheduledAlert != null,
+                enter = SipMotion.overlayPopEnter(),
+                exit = SipMotion.overlayPopExit(),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                lastScheduledAlert?.let { alertData ->
+                    ScheduledCallAlertOverlay(
+                        call = alertData,
+                        onCallNow = { alert ->
+                            resolvedSchedulerRepo.updateStatus(alert.id, ScheduledCallStatus.COMPLETED)
+                            onDismissScheduledAlert?.invoke(alert)
+                            alert.lineId?.takeIf { it.isNotBlank() }?.let(viewModel::selectAccount)
+                            viewModel.placeCall(alert.phoneNumber, alert.contactName)
+                        },
+                        onSnooze = { alert ->
+                            val snoozed = alert.copy(
+                                scheduledAtMs = currentEpochMs() + 5 * 60_000L,
+                                status = ScheduledCallStatus.PENDING,
+                            )
+                            resolvedSchedulerRepo.upsert(snoozed)
+                            if (onSnoozeScheduledAlert != null) {
+                                onSnoozeScheduledAlert(alert)
+                            } else {
+                                onScheduleAlarm?.invoke(snoozed)
+                            }
+                        },
+                        onDismiss = { alert ->
+                            resolvedSchedulerRepo.updateStatus(alert.id, ScheduledCallStatus.DISMISSED)
+                            onDismissScheduledAlert?.invoke(alert)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -493,32 +529,23 @@ private fun MobileScaffold(
         transitionSpec = {
             when {
                 targetState == RootDestination.SETTINGS && initialState == RootDestination.MAIN -> {
-                    (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 4 } +
-                        fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(160)))
+                    SipMotion.slideForwardEnter(fractionDivisor = 4) togetherWith SipMotion.slideForwardExit(fractionDivisor = 6)
                 }
 
                 targetState == RootDestination.MAIN && initialState == RootDestination.SETTINGS -> {
-                    (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 6 } +
-                        fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(160)))
+                    SipMotion.slideBackEnter(fractionDivisor = 6) togetherWith SipMotion.slideBackExit(fractionDivisor = 4)
                 }
 
                 targetState == RootDestination.ACTIVE_CALL || targetState == RootDestination.INCOMING_CALL -> {
-                    (slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 5 } +
-                        scaleIn(initialScale = 0.96f, animationSpec = tween(280)) +
-                        fadeIn(tween(220))) togetherWith
-                        fadeOut(tween(180))
+                    SipMotion.modalVerticalEnter(fractionDivisor = 5) togetherWith SipMotion.fadeCrossExit()
                 }
 
                 initialState == RootDestination.ACTIVE_CALL || initialState == RootDestination.INCOMING_CALL -> {
-                    fadeIn(tween(220)) togetherWith
-                        (slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it / 5 } +
-                            fadeOut(tween(180)))
+                    SipMotion.fadeCrossEnter() togetherWith SipMotion.modalVerticalExit(fractionDivisor = 5)
                 }
 
                 else -> {
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                    SipMotion.fadeCrossEnter() togetherWith SipMotion.fadeCrossExit()
                 }
             }
         },
@@ -624,7 +651,11 @@ private fun MobileScaffold(
                             onSyncServer = { viewModel.refreshProviderStats() },
                             isSyncing = state.stats.isRefreshingProviderStats,
                         )
-                        if (state.call.isInCall && state.call.isMinimized) {
+                        AnimatedVisibility(
+                            visible = state.call.isInCall && state.call.isMinimized,
+                            enter = SipMotion.expandVerticalEnter(),
+                            exit = SipMotion.shrinkVerticalExit(),
+                        ) {
                             ReturnToCallBanner(
                                 call = state.call,
                                 onRestore = viewModel::restoreCallScreen,
@@ -801,7 +832,11 @@ private fun DesktopScaffold(
                 isSyncing = state.stats.isRefreshingProviderStats,
             )
 
-            if (state.call.isInCall && state.call.isMinimized && destination != RootDestination.ACTIVE_CALL) {
+            AnimatedVisibility(
+                visible = state.call.isInCall && state.call.isMinimized && destination != RootDestination.ACTIVE_CALL,
+                enter = SipMotion.expandVerticalEnter(),
+                exit = SipMotion.shrinkVerticalExit(),
+            ) {
                 ReturnToCallBanner(
                     call = state.call,
                     onRestore = viewModel::restoreCallScreen,
@@ -812,9 +847,14 @@ private fun DesktopScaffold(
             AnimatedContent(
                 targetState = destination,
                 transitionSpec = {
-                    (slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 16 } +
-                        fadeIn(tween(220))) togetherWith
-                        fadeOut(tween(150))
+                    when {
+                        targetState == RootDestination.ACTIVE_CALL || targetState == RootDestination.INCOMING_CALL -> {
+                            SipMotion.modalVerticalEnter(fractionDivisor = 12) togetherWith SipMotion.fadeCrossExit()
+                        }
+                        else -> {
+                            SipMotion.fadeCrossEnter() togetherWith SipMotion.fadeCrossExit()
+                        }
+                    }
                 },
                 label = "DesktopRootDestination",
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -909,10 +949,10 @@ private fun DesktopScaffold(
                             targetState = desktopTab,
                             transitionSpec = {
                                 val forward = tabOrder(targetState) >= tabOrder(initialState)
-                                (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) {
+                                (slideInHorizontally(SipMotion.SlowSpatialIntOffset) {
                                     if (forward) it / 10 else -it / 10
-                                } + fadeIn(tween(200))) togetherWith
-                                    fadeOut(tween(150))
+                                } + fadeIn(SipMotion.DefaultEffectsFloat)) togetherWith
+                                    fadeOut(SipMotion.FastEffectsFloat)
                             },
                             label = "DesktopMainTab",
                             modifier = Modifier.fillMaxSize(),

@@ -1,11 +1,19 @@
 package org.sipster.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +49,11 @@ import androidx.compose.ui.unit.dp
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.storage.ContactEntry
 import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.DialpadGrid
 import org.sipster.ui.components.MonogramAvatar
 import org.sipster.ui.icons.SipIcons
@@ -83,7 +93,11 @@ fun KeypadScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
         ) {
-            if (dialpadMatches.isNotEmpty() && dialedInput.isNotBlank()) {
+            AnimatedVisibility(
+                visible = dialpadMatches.isNotEmpty() && dialedInput.isNotBlank(),
+                enter = SipMotion.expandVerticalEnter(),
+                exit = SipMotion.shrinkVerticalExit(),
+            ) {
                 DialpadMatchesStrip(
                     matches = dialpadMatches,
                     onSelectContact = onSelectContact,
@@ -121,25 +135,34 @@ fun KeypadScreen(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val toggleInteraction = remember { MutableInteractionSource() }
                     val toggleBg by animateColorAsState(
                         targetValue = if (isUriMode) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
                         },
-                        animationSpec = tween(durationMillis = 100),
+                        animationSpec = SipMotion.FastEffectsColor,
+                        label = "UriToggleBg",
                     )
-                    val toggleFg = if (isUriMode) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
+                    val toggleFg by animateColorAsState(
+                        targetValue = if (isUriMode) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        animationSpec = SipMotion.FastEffectsColor,
+                        label = "UriToggleFg",
+                    )
                     Box(
                         modifier = Modifier
                             .size(44.dp)
+                            .expressivePressScale(toggleInteraction, pressedScale = 0.9f)
                             .clip(CircleShape)
                             .background(toggleBg)
                             .clickable(
+                                interactionSource = toggleInteraction,
+                                indication = null,
                                 role = Role.Button,
                                 onClickLabel = "Toggle SIP URI keyboard",
                                 onClick = onToggleUriMode,
@@ -159,12 +182,16 @@ fun KeypadScreen(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val callFabInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(width = 80.dp, height = 64.dp)
+                            .expressivePressScale(callFabInteraction, pressedScale = 0.92f)
                             .clip(SipShapeTokens.ExtraLarge)
                             .background(MaterialTheme.colorScheme.primary)
                             .clickable(
+                                interactionSource = callFabInteraction,
+                                indication = null,
                                 role = Role.Button,
                                 onClickLabel = "Place SIP call",
                                 onClick = onPlaceCall,
@@ -370,46 +397,64 @@ fun DialerDisplayCard(
             if (trailingPrefixAction != null) {
                 trailingPrefixAction()
             }
-            if (dialedInput.isBlank()) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = "Paste number",
-                            onClick = pasteFromClipboard,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = SipIcons.ContentPaste,
-                        contentDescription = "Paste number",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .combinedClickable(
-                            role = Role.Button,
-                            onClickLabel = "Delete last digit",
-                            onClick = onBackspace,
-                            onLongClick = onClearDial,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = SipIcons.Backspace,
-                        contentDescription = "Delete last digit",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
+            AnimatedContent(
+                targetState = dialedInput.isBlank(),
+                transitionSpec = {
+                    (scaleIn(initialScale = 0.8f, animationSpec = SipMotion.FastSpatialFloat) +
+                        fadeIn(animationSpec = SipMotion.FastEffectsFloat)) togetherWith
+                        (scaleOut(targetScale = 0.8f, animationSpec = SipMotion.FastSpatialFloat) +
+                            fadeOut(animationSpec = SipMotion.FastEffectsFloat))
+                },
+                label = "DialerTrailingAction",
+            ) { isEmpty ->
+                val actionInteraction = remember { MutableInteractionSource() }
+                if (isEmpty) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .expressivePressScale(actionInteraction, pressedScale = 0.9f)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable(
+                                interactionSource = actionInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClickLabel = "Paste number",
+                                onClick = pasteFromClipboard,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SipIcons.ContentPaste,
+                            contentDescription = "Paste number",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .expressivePressScale(actionInteraction, pressedScale = 0.9f)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .combinedClickable(
+                                interactionSource = actionInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClickLabel = "Delete last digit",
+                                onClick = onBackspace,
+                                onLongClick = onClearDial,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SipIcons.Backspace,
+                            contentDescription = "Delete last digit",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }

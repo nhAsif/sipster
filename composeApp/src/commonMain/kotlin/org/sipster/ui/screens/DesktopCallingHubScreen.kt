@@ -1,9 +1,11 @@
 package org.sipster.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,9 +36,11 @@ import org.sipster.domain.RecentCallGroup
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.storage.ContactEntry
 import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.DialpadGrid
 import org.sipster.ui.icons.SipIcons
 
@@ -133,20 +137,25 @@ fun DesktopCallingHubScreen(
                     onClearDial = onClearDial,
                     onSubmitCall = onPlaceCall,
                     trailingPrefixAction = {
+                        val toggleInteraction = remember { MutableInteractionSource() }
                         val toggleBg by animateColorAsState(
                             targetValue = if (isUriMode) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHigh
                             },
-                            animationSpec = tween(durationMillis = 100),
+                            animationSpec = SipMotion.FastEffectsColor,
+                            label = "DesktopUriToggleBg",
                         )
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
+                                .expressivePressScale(toggleInteraction, pressedScale = 0.9f)
                                 .clip(CircleShape)
                                 .background(toggleBg)
                                 .clickable(
+                                    interactionSource = toggleInteraction,
+                                    indication = null,
                                     role = Role.Button,
                                     onClickLabel = "Toggle SIP URI keyboard",
                                     onClick = onToggleUriMode,
@@ -167,7 +176,11 @@ fun DesktopCallingHubScreen(
                     },
                 )
 
-                if (dialpadMatches.isNotEmpty() && dialedInput.isNotBlank()) {
+                AnimatedVisibility(
+                    visible = dialpadMatches.isNotEmpty() && dialedInput.isNotBlank(),
+                    enter = SipMotion.expandVerticalEnter(),
+                    exit = SipMotion.shrinkVerticalExit(),
+                ) {
                     DialpadMatchesStrip(
                         matches = dialpadMatches,
                         onSelectContact = onSelectContact,
@@ -180,13 +193,17 @@ fun DesktopCallingHubScreen(
                     },
                 )
 
+                val callButtonInteraction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
+                        .expressivePressScale(callButtonInteraction, pressedScale = 0.96f)
                         .clip(SipShapeTokens.Full)
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable(
+                            interactionSource = callButtonInteraction,
+                            indication = null,
                             role = Role.Button,
                             onClickLabel = "Call dialed number",
                             onClick = onPlaceCall,

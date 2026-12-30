@@ -2,6 +2,8 @@ package org.sipster.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import org.sipster.storage.SavedAccount
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.M3ESwitch
 import org.sipster.ui.components.SectionOverline
 import org.sipster.ui.components.codecDisplayLabel
@@ -618,12 +621,24 @@ private fun SettingsActionRow(
     shape: Shape = SipShapeTokens.ExtraSmall,
     onClick: (() -> Unit)?,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.expressivePressScale(interactionSource, pressedScale = 0.985f) else Modifier)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -681,12 +696,19 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .expressivePressScale(interactionSource, pressedScale = 0.985f)
             .clip(SipShapeTokens.ExtraSmall)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Switch,
+                onClick = { onCheckedChange(!checked) },
+            )
             .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

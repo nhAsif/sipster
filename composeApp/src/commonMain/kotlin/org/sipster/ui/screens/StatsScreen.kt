@@ -1,5 +1,6 @@
 package org.sipster.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +34,7 @@ import org.sipster.domain.CallRates
 import org.sipster.domain.CdrEntry
 import org.sipster.domain.ProviderStats
 import org.sipster.storage.RecordingEntry
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
@@ -314,6 +317,11 @@ private fun PerNumberStatRow(
         }
 
         // Proportional duration bar
+        val animatedProgress by animateFloatAsState(
+            targetValue = item.progressFraction.coerceIn(0f, 1f),
+            animationSpec = SipMotion.DefaultSpatialFloat,
+            label = "StatBarProgress",
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -323,7 +331,7 @@ private fun PerNumberStatRow(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(item.progressFraction)
+                    .fillMaxWidth(animatedProgress)
                     .fillMaxHeight()
                     .clip(SipShapeTokens.Full)
                     .background(

@@ -1,7 +1,14 @@
 package org.sipster.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,9 +41,11 @@ import androidx.compose.ui.unit.dp
 import org.sipster.domain.SipCallPhase
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.CallActionTile
 import org.sipster.ui.components.DialpadGrid
 import org.sipster.ui.components.MonogramAvatar
@@ -153,12 +162,20 @@ private fun MobileActiveCallScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val minimizeInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .expressivePressScale(minimizeInteraction, pressedScale = 0.9f)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(role = Role.Button, onClickLabel = "Minimize call", onClick = onMinimize),
+                    .clickable(
+                        interactionSource = minimizeInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = "Minimize call",
+                        onClick = onMinimize,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -192,70 +209,79 @@ private fun MobileActiveCallScreen(
         }
 
         // Center Stage: Either Caller Hero or In-Call DTMF Keypad Sheet
-        if (call.isInCallDialpadOpen) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = SipSpacing.GutterMd),
-                verticalArrangement = Arrangement.Center,
-            ) {
+        AnimatedContent(
+            targetState = call.isInCallDialpadOpen,
+            transitionSpec = {
+                (scaleIn(initialScale = 0.94f, animationSpec = SipMotion.DefaultSpatialFloat) +
+                    fadeIn(animationSpec = SipMotion.DefaultEffectsFloat)) togetherWith
+                    fadeOut(animationSpec = SipMotion.FastEffectsFloat)
+            },
+            label = "ActiveCallCenterStage",
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { dialpadOpen ->
+            if (dialpadOpen) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(SipShapeTokens.ExtraLarge)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(SipSpacing.GutterLg),
-                    verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = SipSpacing.GutterMd),
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(SipShapeTokens.ExtraLarge)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(SipSpacing.GutterLg),
+                        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${call.callerTitle} · ${call.timerText}",
-                                style = SipTypeTokens.LabelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = call.dtmfHistory.ifBlank { "Press keys to send" },
-                                style = SipTypeTokens.HeadlineMedium,
-                                color = if (call.dtmfHistory.isBlank()) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${call.callerTitle} · ${call.timerText}",
+                                    style = SipTypeTokens.LabelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = call.dtmfHistory.ifBlank { "Press keys to send" },
+                                    style = SipTypeTokens.HeadlineMedium,
+                                    color = if (call.dtmfHistory.isBlank()) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            TextButton(onClick = onOpenTransfer) {
+                                Text(
+                                    text = "Transfer",
+                                    style = SipTypeTokens.LabelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
-                        TextButton(onClick = onOpenTransfer) {
-                            Text(
-                                text = "Transfer",
-                                style = SipTypeTokens.LabelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
 
-                    DialpadGrid(
-                        onKeyPress = onSendDtmf,
-                        allowPlusLongPress = false,
-                        showSubLabelsOnOne = false,
-                    )
+                        DialpadGrid(
+                            onKeyPress = onSendDtmf,
+                            allowPlusLongPress = false,
+                            showSubLabelsOnOne = false,
+                        )
+                    }
                 }
+            } else {
+                CallerHeroIdentity(
+                    call = call,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = SipSpacing.GutterLg),
+                )
             }
-        } else {
-            CallerHeroIdentity(
-                call = call,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(vertical = SipSpacing.GutterLg),
-            )
         }
 
         // Bottom M3E Call Controls + End Call Pill
@@ -557,13 +583,21 @@ private fun EndCallPillButton(
     onClick: () -> Unit,
     minWidthDp: Int,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .widthIn(min = minWidthDp.dp)
             .height(64.dp)
+            .expressivePressScale(interactionSource, pressedScale = 0.94f)
             .clip(SipShapeTokens.Full)
             .background(MaterialTheme.colorScheme.error)
-            .clickable(role = Role.Button, onClickLabel = "End call", onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = "End call",
+                onClick = onClick,
+            )
             .padding(horizontal = SipSpacing.GutterXl),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
