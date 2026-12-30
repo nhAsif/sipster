@@ -22,7 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,29 +151,24 @@ fun DesktopCallingHubScreen(
                             animationSpec = SipMotion.FastEffectsColor,
                             label = "DesktopUriToggleBg",
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .expressivePressScale(toggleInteraction, pressedScale = 0.9f)
-                                .clip(CircleShape)
-                                .background(toggleBg)
-                                .clickable(
-                                    interactionSource = toggleInteraction,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClickLabel = "Toggle SIP URI keyboard",
-                                    onClick = onToggleUriMode,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = SipIcons.Keyboard,
-                                contentDescription = "Toggle SIP URI input",
-                                tint = if (isUriMode) {
+                        FilledTonalIconButton(
+                            onClick = onToggleUriMode,
+                            interactionSource = toggleInteraction,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = toggleBg,
+                                contentColor = if (isUriMode) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
+                            ),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .expressivePressScale(toggleInteraction, pressedScale = 0.9f),
+                        ) {
+                            Icon(
+                                imageVector = SipIcons.Keyboard,
+                                contentDescription = "Toggle SIP URI input",
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -194,33 +193,27 @@ fun DesktopCallingHubScreen(
                 )
 
                 val callButtonInteraction = remember { MutableInteractionSource() }
-                Row(
+                Button(
+                    onClick = onPlaceCall,
+                    interactionSource = callButtonInteraction,
+                    shape = SipShapeTokens.Full,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .expressivePressScale(callButtonInteraction, pressedScale = 0.96f)
-                        .clip(SipShapeTokens.Full)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable(
-                            interactionSource = callButtonInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClickLabel = "Call dialed number",
-                            onClick = onPlaceCall,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+                        .expressivePressScale(callButtonInteraction, pressedScale = 0.96f),
                 ) {
                     Icon(
                         imageVector = SipIcons.Call,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = "Call number",
-                        style = SipTypeTokens.LabelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(start = SipSpacing.GutterSm),
                     )
                 }

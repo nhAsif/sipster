@@ -34,12 +34,18 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -119,7 +125,7 @@ fun SipTopAppBar(
             ) {
                 Text(
                     text = "SIPster",
-                    style = SipTypeTokens.LabelLarge,
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -147,7 +153,7 @@ fun SipTopAppBar(
                         if (balanceCompactText.isNotBlank()) {
                             Text(
                                 text = "· $balanceCompactText",
-                                style = SipTypeTokens.LabelLarge,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
@@ -155,7 +161,7 @@ fun SipTopAppBar(
                         if (hasExpiredBalanceSession) {
                             Text(
                                 text = "Expired",
-                                style = SipTypeTokens.LabelSmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onError,
                                 maxLines = 1,
                                 modifier = Modifier
@@ -179,7 +185,7 @@ fun SipTopAppBar(
             ) { title ->
                 Text(
                     text = title,
-                    style = SipTypeTokens.DisplayLargeMobile,
+                    style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -199,25 +205,20 @@ fun SipTopAppBar(
                 )
             }
             val settingsInteraction = remember { MutableInteractionSource() }
-            Box(
+            FilledTonalIconButton(
+                onClick = onOpenSettings,
+                interactionSource = settingsInteraction,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
                 modifier = Modifier
                     .size(44.dp)
-                    .expressivePressScale(settingsInteraction, pressedScale = 0.9f)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(
-                        interactionSource = settingsInteraction,
-                        indication = null,
-                        onClickLabel = "Open settings",
-                        role = Role.Button,
-                        onClick = onOpenSettings,
-                    ),
-                contentAlignment = Alignment.Center,
+                    .expressivePressScale(settingsInteraction, pressedScale = 0.9f),
             ) {
                 Icon(
                     imageVector = SipIcons.Settings,
                     contentDescription = "Open settings",
-                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -248,31 +249,26 @@ fun SettingsTopAppBar(
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
     ) {
         val backInteraction = remember { MutableInteractionSource() }
-        Box(
+        FilledTonalIconButton(
+            onClick = onBack,
+            interactionSource = backInteraction,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             modifier = Modifier
                 .size(44.dp)
-                .expressivePressScale(backInteraction, pressedScale = 0.9f)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(
-                    interactionSource = backInteraction,
-                    indication = null,
-                    onClickLabel = "Back to SIPster",
-                    role = Role.Button,
-                    onClick = onBack,
-                ),
-            contentAlignment = Alignment.Center,
+                .expressivePressScale(backInteraction, pressedScale = 0.9f),
         ) {
             Icon(
                 imageVector = SipIcons.ArrowBack,
                 contentDescription = "Back to SIPster",
-                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(18.dp),
             )
         }
         Text(
             text = "Settings",
-            style = SipTypeTokens.HeadlineMedium,
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -467,8 +463,8 @@ fun MobileBottomNavBar(
             modifier = Modifier.weight(1f),
             shape = SipShapeTokens.Full,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 4.dp,
-            shadowElevation = 8.dp,
+            tonalElevation = 3.dp,
+            shadowElevation = 3.dp,
         ) {
             Row(
                 modifier = Modifier
@@ -498,35 +494,30 @@ fun MobileBottomNavBar(
             }
         }
 
-        Surface(
+        FloatingActionButton(
+            onClick = { onSelectTab(MainTab.KEYPAD) },
+            interactionSource = keypadInteraction,
+            shape = SipShapeTokens.Large,
+            containerColor = keypadBg,
+            contentColor = keypadTint,
+            elevation = FloatingActionButtonDefaults.elevation(
+                defaultElevation = 3.dp,
+                pressedElevation = 1.dp,
+            ),
             modifier = Modifier
                 .size(56.dp)
                 .graphicsLayer {
                     scaleX = keypadScale
                     scaleY = keypadScale
                 }
-                .expressivePressScale(keypadInteraction, pressedScale = 0.9f)
-                .clip(RoundedCornerShape(18.dp))
-                .clickable(
-                    interactionSource = keypadInteraction,
-                    indication = null,
-                    role = Role.Tab,
-                    onClickLabel = "Keypad",
-                    onClick = { onSelectTab(MainTab.KEYPAD) },
-                )
+                .expressivePressScale(keypadInteraction, pressedScale = 0.92f)
                 .semantics { contentDescription = "Keypad" },
-            shape = RoundedCornerShape(18.dp),
-            color = keypadBg,
-            shadowElevation = 8.dp,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = SipIcons.Dialpad,
-                    contentDescription = null,
-                    tint = keypadTint,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            Icon(
+                imageVector = SipIcons.Dialpad,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
@@ -567,7 +558,7 @@ private fun MobileNavItem(
             .background(indicatorColor)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 role = Role.Tab,
                 onClick = onClick,
             )
@@ -590,7 +581,7 @@ private fun MobileNavItem(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = label,
-                    style = SipTypeTokens.LabelLarge,
+                    style = MaterialTheme.typography.labelLarge,
                     color = contentTint,
                     maxLines = 1,
                 )
@@ -671,28 +662,29 @@ fun DesktopNavigationRail(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isSettingsOpen) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                    )
-                    .clickable(onClickLabel = "Settings", role = Role.Button, onClick = onSelectSettings),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = SipIcons.Settings,
-                    contentDescription = "Settings",
-                    tint = if (isSettingsOpen) {
+            val settingsRailInteraction = remember { MutableInteractionSource() }
+            FilledTonalIconButton(
+                onClick = onSelectSettings,
+                interactionSource = settingsRailInteraction,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = if (isSettingsOpen) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (isSettingsOpen) {
                         MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
+                ),
+                modifier = Modifier
+                    .size(44.dp)
+                    .expressivePressScale(settingsRailInteraction, pressedScale = 0.9f),
+            ) {
+                Icon(
+                    imageVector = SipIcons.Settings,
+                    contentDescription = "Settings",
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -726,10 +718,10 @@ private fun DesktopRailItem(
         modifier = Modifier
             .fillMaxWidth()
             .expressivePressScale(interactionSource, pressedScale = 0.94f)
-            .clip(SipShapeTokens.Small)
+            .clip(SipShapeTokens.Medium)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 role = Role.Tab,
                 onClick = onClick,
             )
@@ -801,26 +793,23 @@ private fun SyncIconButton(
         0f
     }
 
-    Box(
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = !isSyncing,
+        interactionSource = interactionSource,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = iconTint,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = iconTint,
+        ),
         modifier = modifier
             .size(44.dp)
-            .expressivePressScale(interactionSource, pressedScale = 0.9f)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = !isSyncing,
-                onClickLabel = "Sync server",
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+            .expressivePressScale(interactionSource, pressedScale = 0.9f),
     ) {
         Icon(
             imageVector = SipIcons.Refresh,
             contentDescription = if (isSyncing) "Syncing server" else "Sync server",
-            tint = iconTint,
             modifier = Modifier
                 .size(18.dp)
                 .graphicsLayer { rotationZ = rotationAngle },
@@ -841,19 +830,15 @@ fun ReturnToCallBanner(
     val bannerInteraction = remember { MutableInteractionSource() }
     val hangupInteraction = remember { MutableInteractionSource() }
     Surface(
+        onClick = onRestore,
+        interactionSource = bannerInteraction,
         modifier = modifier
             .fillMaxWidth()
             .expressivePressScale(bannerInteraction, pressedScale = 0.98f)
             .padding(horizontal = SipSpacing.PageMargin, vertical = SipSpacing.GutterXs)
-            .clip(SipShapeTokens.Medium)
-            .clickable(
-                interactionSource = bannerInteraction,
-                indication = null,
-                onClick = onRestore,
-            )
             .semantics { contentDescription = "Return to active call with ${call.callerTitle}" },
         color = MaterialTheme.colorScheme.primaryContainer,
-        shape = SipShapeTokens.Medium,
+        shape = SipShapeTokens.Large,
     ) {
         Row(
             modifier = Modifier
@@ -876,38 +861,33 @@ fun ReturnToCallBanner(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = call.callerTitle,
-                        style = SipTypeTokens.TitleMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "${call.timerText} · Tap to return",
-                        style = SipTypeTokens.LabelSmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                     )
                 }
             }
             Spacer(Modifier.width(SipSpacing.GutterSm))
-            Box(
+            FilledIconButton(
+                onClick = onHangup,
+                interactionSource = hangupInteraction,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
                 modifier = Modifier
                     .size(44.dp)
-                    .expressivePressScale(hangupInteraction, pressedScale = 0.9f)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.error)
-                    .clickable(
-                        interactionSource = hangupInteraction,
-                        indication = null,
-                        onClickLabel = "End call",
-                        role = Role.Button,
-                        onClick = onHangup,
-                    ),
-                contentAlignment = Alignment.Center,
+                    .expressivePressScale(hangupInteraction, pressedScale = 0.9f),
             ) {
                 Icon(
                     imageVector = SipIcons.CallEnd,
                     contentDescription = "End call",
-                    tint = MaterialTheme.colorScheme.onError,
                     modifier = Modifier.size(18.dp),
                 )
             }

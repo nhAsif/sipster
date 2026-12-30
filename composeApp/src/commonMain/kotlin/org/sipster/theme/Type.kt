@@ -98,12 +98,39 @@ object SipTypeTokens {
         fontFeatureSettings = "tnum",
     )
 
-    val LabelSmall = TextStyle(
+    val DisplaySmall = TextStyle(
+        fontFamily = DisplayFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.25).sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    val BodySmall = TextStyle(
+        fontFamily = BodyFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.4.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    val LabelMedium = TextStyle(
         fontFamily = BodyFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    val LabelSmall = TextStyle(
+        fontFamily = BodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp,
         fontFeatureSettings = "tnum",
     )
 
@@ -129,6 +156,7 @@ object SipTypeTokens {
 val SipTypography = Typography(
     displayLarge = SipTypeTokens.DisplayLarge,
     displayMedium = SipTypeTokens.DisplayLargeMobile,
+    displaySmall = SipTypeTokens.DisplaySmall,
     headlineLarge = SipTypeTokens.HeadlineLarge,
     headlineMedium = SipTypeTokens.HeadlineMedium,
     headlineSmall = SipTypeTokens.TitleLarge,
@@ -137,8 +165,8 @@ val SipTypography = Typography(
     titleSmall = SipTypeTokens.LabelLarge,
     bodyLarge = SipTypeTokens.BodyLarge,
     bodyMedium = SipTypeTokens.BodyMedium,
-    bodySmall = SipTypeTokens.MonoSmall,
+    bodySmall = SipTypeTokens.BodySmall,
     labelLarge = SipTypeTokens.LabelLarge,
-    labelMedium = SipTypeTokens.LabelSmall,
+    labelMedium = SipTypeTokens.LabelMedium,
     labelSmall = SipTypeTokens.LabelSmall,
 )

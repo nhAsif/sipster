@@ -22,8 +22,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -166,10 +169,10 @@ fun RecentsScreen(
                     key = { idx, group -> "${section.title}_${group.number}_${group.lastStartedAt}_$idx" },
                 ) { index, group ->
                     val shape = when {
-                        section.items.size == 1 -> SipShapeTokens.Large
+                        section.items.size == 1 -> SipShapeTokens.Card
                         index == 0 -> SipShapeTokens.GroupTop
                         index == section.items.lastIndex -> SipShapeTokens.GroupBottom
-                        else -> SipShapeTokens.ExtraSmall
+                        else -> SipShapeTokens.GroupMiddle
                     }
                     val rowKey = "${section.title}_${group.number}_${group.lastStartedAt}_$index"
                     RecentCallRow(
@@ -197,61 +200,38 @@ private fun RecentsFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "FilterChipBg",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "FilterChipFg",
-    )
-
-    Row(
-        modifier = modifier
-            .height(36.dp)
-            .expressivePressScale(interactionSource, pressedScale = 0.93f)
-            .clip(SipShapeTokens.Full)
-            .background(bgColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
             )
-            .padding(horizontal = SipSpacing.GutterLg),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
-    ) {
-        AnimatedVisibility(
-            visible = selected,
-            enter = SipMotion.expandHorizontalEnter(),
-            exit = SipMotion.shrinkHorizontalExit(),
-        ) {
-            Icon(
-                imageVector = SipIcons.Check,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Text(
-            text = label,
-            style = SipTypeTokens.LabelLarge,
-            color = contentColor,
-            maxLines = 1,
-        )
-    }
+        },
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = SipIcons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                )
+            }
+        } else {
+            null
+        },
+        shape = SipShapeTokens.Full,
+        border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        modifier = modifier,
+    )
 }
 
 private fun bucketRecentsByDay(
@@ -441,19 +421,12 @@ fun RecentCallRow(
         ) {
             val expandInteraction = remember { MutableInteractionSource() }
             val callInteraction = remember { MutableInteractionSource() }
-            Box(
+            IconButton(
+                onClick = toggleExpand,
+                interactionSource = expandInteraction,
                 modifier = Modifier
                     .size(44.dp)
-                    .expressivePressScale(expandInteraction, pressedScale = 0.88f)
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = expandInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = if (isExpanded) "Collapse call details" else "Expand call details",
-                        onClick = toggleExpand,
-                    ),
-                contentAlignment = Alignment.Center,
+                    .expressivePressScale(expandInteraction, pressedScale = 0.88f),
             ) {
                 Icon(
                     imageVector = SipIcons.ExpandMore,
@@ -464,19 +437,12 @@ fun RecentCallRow(
                         .graphicsLayer { rotationZ = chevronRotation },
                 )
             }
-            Box(
+            IconButton(
+                onClick = onCallClick,
+                interactionSource = callInteraction,
                 modifier = Modifier
                     .size(44.dp)
-                    .expressivePressScale(callInteraction, pressedScale = 0.88f)
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = callInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = "Call ${group.label}",
-                        onClick = onCallClick,
-                    ),
-                contentAlignment = Alignment.Center,
+                    .expressivePressScale(callInteraction, pressedScale = 0.88f),
             ) {
                 Icon(
                     imageVector = SipIcons.Call,

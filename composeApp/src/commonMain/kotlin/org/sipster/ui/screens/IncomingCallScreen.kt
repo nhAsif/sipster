@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -296,31 +300,26 @@ private fun IncomingChipButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .expressivePressScale(interactionSource, pressedScale = 0.93f)
-            .clip(SipShapeTokens.Full)
-            .background(containerColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterSm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+    FilledTonalButton(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = SipShapeTokens.Full,
+        contentPadding = PaddingValues(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterSm),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ),
+        modifier = Modifier.expressivePressScale(interactionSource, pressedScale = 0.93f),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = contentColor,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = label,
-            style = SipTypeTokens.LabelLarge,
-            color = contentColor,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(start = SipSpacing.GutterXs),
         )
     }
 }
@@ -336,64 +335,52 @@ private fun IncomingDecisionButtons(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
     ) {
-        Row(
+        Button(
+            onClick = onDecline,
+            interactionSource = declineInteraction,
+            shape = SipShapeTokens.Full,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
             modifier = Modifier
                 .weight(1f)
                 .height(64.dp)
-                .expressivePressScale(declineInteraction, pressedScale = 0.94f)
-                .clip(SipShapeTokens.Full)
-                .background(MaterialTheme.colorScheme.error)
-                .clickable(
-                    interactionSource = declineInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = "Decline call",
-                    onClick = onDecline,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+                .expressivePressScale(declineInteraction, pressedScale = 0.94f),
         ) {
             Icon(
                 imageVector = SipIcons.CallEnd,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onError,
                 modifier = Modifier.size(22.dp),
             )
             Text(
                 text = "Decline",
-                style = SipTypeTokens.LabelLarge,
-                color = MaterialTheme.colorScheme.onError,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = SipSpacing.GutterSm),
             )
         }
 
-        Row(
+        Button(
+            onClick = onAnswer,
+            interactionSource = answerInteraction,
+            shape = SipShapeTokens.Full,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
             modifier = Modifier
                 .weight(1f)
                 .height(64.dp)
-                .expressivePressScale(answerInteraction, pressedScale = 0.94f)
-                .clip(SipShapeTokens.Full)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(
-                    interactionSource = answerInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = "Answer call",
-                    onClick = onAnswer,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+                .expressivePressScale(answerInteraction, pressedScale = 0.94f),
         ) {
             Icon(
                 imageVector = SipIcons.Call,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(22.dp),
             )
             Text(
                 text = "Answer",
-                style = SipTypeTokens.LabelLarge,
-                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = SipSpacing.GutterSm),
             )
         }

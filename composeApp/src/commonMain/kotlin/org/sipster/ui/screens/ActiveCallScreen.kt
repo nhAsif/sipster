@@ -26,7 +26,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -163,25 +167,20 @@ private fun MobileActiveCallScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             val minimizeInteraction = remember { MutableInteractionSource() }
-            Box(
+            FilledTonalIconButton(
+                onClick = onMinimize,
+                interactionSource = minimizeInteraction,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
                 modifier = Modifier
                     .size(44.dp)
-                    .expressivePressScale(minimizeInteraction, pressedScale = 0.9f)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(
-                        interactionSource = minimizeInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = "Minimize call",
-                        onClick = onMinimize,
-                    ),
-                contentAlignment = Alignment.Center,
+                    .expressivePressScale(minimizeInteraction, pressedScale = 0.9f),
             ) {
                 Icon(
                     imageVector = SipIcons.ExpandMore,
                     contentDescription = "Minimize call",
-                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -584,34 +583,27 @@ private fun EndCallPillButton(
     minWidthDp: Int,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Row(
+    Button(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = SipShapeTokens.Full,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        ),
         modifier = Modifier
             .widthIn(min = minWidthDp.dp)
             .height(64.dp)
-            .expressivePressScale(interactionSource, pressedScale = 0.94f)
-            .clip(SipShapeTokens.Full)
-            .background(MaterialTheme.colorScheme.error)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClickLabel = "End call",
-                onClick = onClick,
-            )
-            .padding(horizontal = SipSpacing.GutterXl),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .expressivePressScale(interactionSource, pressedScale = 0.94f),
     ) {
         Icon(
             imageVector = SipIcons.CallEnd,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onError,
             modifier = Modifier.size(22.dp),
         )
         Text(
             text = "End call",
-            style = SipTypeTokens.LabelLarge,
-            color = MaterialTheme.colorScheme.onError,
+            style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = SipSpacing.GutterSm),
         )
     }

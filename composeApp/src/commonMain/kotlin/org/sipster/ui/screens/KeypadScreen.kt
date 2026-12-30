@@ -30,9 +30,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -154,26 +159,21 @@ fun KeypadScreen(
                         animationSpec = SipMotion.FastEffectsColor,
                         label = "UriToggleFg",
                     )
-                    Box(
+                    FilledTonalIconButton(
+                        onClick = onToggleUriMode,
+                        interactionSource = toggleInteraction,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = toggleBg,
+                            contentColor = toggleFg,
+                        ),
                         modifier = Modifier
-                            .size(44.dp)
-                            .expressivePressScale(toggleInteraction, pressedScale = 0.9f)
-                            .clip(CircleShape)
-                            .background(toggleBg)
-                            .clickable(
-                                interactionSource = toggleInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = "Toggle SIP URI keyboard",
-                                onClick = onToggleUriMode,
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .size(48.dp)
+                            .expressivePressScale(toggleInteraction, pressedScale = 0.9f),
                     ) {
                         Icon(
                             imageVector = SipIcons.Keyboard,
                             contentDescription = "Open SIP URI keyboard",
-                            tint = toggleFg,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -183,26 +183,24 @@ fun KeypadScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     val callFabInteraction = remember { MutableInteractionSource() }
-                    Box(
+                    FloatingActionButton(
+                        onClick = onPlaceCall,
+                        interactionSource = callFabInteraction,
+                        shape = SipShapeTokens.ExtraLarge,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        elevation = FloatingActionButtonDefaults.elevation(
+                            defaultElevation = 3.dp,
+                            pressedElevation = 1.dp,
+                        ),
                         modifier = Modifier
                             .size(width = 80.dp, height = 64.dp)
-                            .expressivePressScale(callFabInteraction, pressedScale = 0.92f)
-                            .clip(SipShapeTokens.ExtraLarge)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable(
-                                interactionSource = callFabInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = "Place SIP call",
-                                onClick = onPlaceCall,
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .expressivePressScale(callFabInteraction, pressedScale = 0.92f),
                     ) {
                         Icon(
                             imageVector = SipIcons.Call,
                             contentDescription = "Place SIP call",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
@@ -409,25 +407,20 @@ fun DialerDisplayCard(
             ) { isEmpty ->
                 val actionInteraction = remember { MutableInteractionSource() }
                 if (isEmpty) {
-                    Box(
+                    FilledTonalIconButton(
+                        onClick = pasteFromClipboard,
+                        interactionSource = actionInteraction,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         modifier = Modifier
                             .size(44.dp)
-                            .expressivePressScale(actionInteraction, pressedScale = 0.9f)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable(
-                                interactionSource = actionInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = "Paste number",
-                                onClick = pasteFromClipboard,
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .expressivePressScale(actionInteraction, pressedScale = 0.9f),
                     ) {
                         Icon(
                             imageVector = SipIcons.ContentPaste,
                             contentDescription = "Paste number",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -440,7 +433,7 @@ fun DialerDisplayCard(
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .combinedClickable(
                                 interactionSource = actionInteraction,
-                                indication = null,
+                                indication = ripple(),
                                 role = Role.Button,
                                 onClickLabel = "Delete last digit",
                                 onClick = onBackspace,

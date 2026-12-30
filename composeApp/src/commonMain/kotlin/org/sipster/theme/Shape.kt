@@ -5,33 +5,49 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * M3E squircle and pill shape scale (`8 / 12 / 16 / 24 / 28 / full dp`).
- * Rationale (R-11, R-31): Distinct radii separate grouped list rows (`8.dp` inner, `24.dp` outer),
- * cards (`24–28.dp`), and primary call pills (`full`) instead of making every surface pill-shaped.
+ * Material 3 shape & spacing scale.
+ *
+ * `SipShapes` maps to standard M3 corner roles (`4 / 8 / 12 / 16 / 28 dp`), while grouped list
+ * tokens (`GroupTop`, `GroupBottom`, `GroupMiddle`) give segmented cards crisp M3 Expressive
+ * `24.dp` outer corners and `4.dp` inner seams.
  */
 object SipShapeTokens {
-    val ExtraSmall = RoundedCornerShape(8.dp)
-    val Small = RoundedCornerShape(12.dp)
-    val Medium = RoundedCornerShape(16.dp)
-    val Large = RoundedCornerShape(24.dp)
+    val ExtraSmall = RoundedCornerShape(4.dp)
+    val Small = RoundedCornerShape(8.dp)
+    val Medium = RoundedCornerShape(12.dp)
+    val Large = RoundedCornerShape(16.dp)
+    val Card = RoundedCornerShape(24.dp)
     val ExtraLarge = RoundedCornerShape(28.dp)
     val Full = RoundedCornerShape(9999.dp)
 
-    /** Top-grouped list/settings item shape (24dp top, 8dp bottom). */
-    val GroupTop = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+    /** Top-grouped list/settings item shape (24dp top, 4dp bottom). */
+    val GroupTop = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
 
-    /** Bottom-grouped list/settings item shape (8dp top, 24dp bottom). */
-    val GroupBottom = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+    /** Middle-grouped list/settings item shape (4dp corners). */
+    val GroupMiddle = RoundedCornerShape(4.dp)
+
+    /** Bottom-grouped list/settings item shape (4dp top, 24dp bottom). */
+    val GroupBottom = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
 }
 
 object SipSpacing {
-    val GutterXs = 4.dp
-    val GutterSm = 8.dp
-    val GutterMd = 12.dp
-    val GutterLg = 16.dp
-    val GutterXl = 24.dp
+    // M3 8dp-based spacing tokens
+    val Space50 = 4.dp
+    val Space100 = 8.dp
+    val Space150 = 12.dp
+    val Space200 = 16.dp
+    val Space300 = 24.dp
+    val Space400 = 32.dp
+    val Space600 = 48.dp
+
+    // Legacy semantic aliases
+    val GutterXs = Space50
+    val GutterSm = Space100
+    val GutterMd = Space150
+    val GutterLg = Space200
+    val GutterXl = Space300
     val Section = 28.dp
-    val PageMargin = 16.dp
+    val PageMargin = Space200
 }
 
 val SipShapes = Shapes(

@@ -17,9 +17,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -303,20 +307,21 @@ private fun AccountsSettingsGroup(
                         }
                     }
 
-                    Box(
+                    FilledTonalButton(
+                        onClick = { onEditAccount(account) },
+                        shape = SipShapeTokens.Full,
+                        contentPadding = PaddingValues(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterSm),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
                         modifier = Modifier
                             .padding(start = SipSpacing.GutterSm)
-                            .heightIn(min = 44.dp)
-                            .clip(SipShapeTokens.Full)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable(role = Role.Button) { onEditAccount(account) }
-                            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterSm),
-                        contentAlignment = Alignment.Center,
+                            .heightIn(min = 40.dp),
                     ) {
                         Text(
                             text = "Edit",
-                            style = SipTypeTokens.LabelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -632,7 +637,7 @@ private fun SettingsActionRow(
                 if (onClick != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
-                        indication = null,
+                        indication = ripple(),
                         onClick = onClick,
                     )
                 } else {
@@ -705,7 +710,7 @@ private fun SettingsToggleRow(
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 role = Role.Switch,
                 onClick = { onCheckedChange(!checked) },
             )

@@ -20,6 +20,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,8 +104,9 @@ fun AccountEditDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
-            shape = SipShapeTokens.Large,
+            shape = SipShapeTokens.ExtraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier
@@ -187,45 +193,25 @@ fun AccountEditDialog(
                     ) {
                         for (opt in listOf("udp", "tcp")) {
                             val selected = transport.equals(opt, ignoreCase = true)
-                            val optInteraction = remember { MutableInteractionSource() }
-                            val optBg by animateColorAsState(
-                                targetValue = if (selected) {
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
+                            FilterChip(
+                                selected = selected,
+                                onClick = { transport = opt },
+                                label = {
+                                    Text(
+                                        text = opt.uppercase(),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
                                 },
-                                animationSpec = SipMotion.FastEffectsColor,
-                                label = "TransportOptBg",
+                                shape = SipShapeTokens.Full,
+                                border = null,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ),
+                                modifier = Modifier.weight(1f),
                             )
-                            val optFg by animateColorAsState(
-                                targetValue = if (selected) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                animationSpec = SipMotion.FastEffectsColor,
-                                label = "TransportOptFg",
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .expressivePressScale(optInteraction, pressedScale = 0.94f)
-                                    .clip(SipShapeTokens.Full)
-                                    .background(optBg)
-                                    .clickable(
-                                        interactionSource = optInteraction,
-                                        indication = null,
-                                        role = Role.RadioButton,
-                                    ) { transport = opt },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = opt.uppercase(),
-                                    style = SipTypeTokens.LabelLarge,
-                                    color = optFg,
-                                )
-                            }
                         }
                     }
                 }
@@ -285,48 +271,45 @@ fun AccountEditDialog(
                             )
                         }
                         val saveInteraction = remember { MutableInteractionSource() }
-                        Box(
+                        Button(
+                            onClick = {
+                                val cleanUser = username.trim()
+                                val cleanServer = server.trim()
+                                if (cleanUser.isEmpty() || (cleanServer.isEmpty() && !cleanUser.contains('@'))) {
+                                    validationError = "Username and server are required"
+                                    return@Button
+                                }
+                                val parsedPort = portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: 5060
+                                onSave(
+                                    SavedAccount(
+                                        id = initialAccount?.id.orEmpty(),
+                                        label = label.trim(),
+                                        username = cleanUser,
+                                        password = password,
+                                        server = cleanServer,
+                                        port = parsedPort,
+                                        transport = transport,
+                                        displayName = displayName.trim(),
+                                        codecPreference = initialAccount?.codecPreference ?: "auto",
+                                        stunServer = stunServer.trim(),
+                                        echoCancellation = initialAccount?.echoCancellation ?: true,
+                                        createdAt = initialAccount?.createdAt ?: 0L,
+                                    ),
+                                )
+                            },
+                            interactionSource = saveInteraction,
+                            shape = SipShapeTokens.Full,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
                             modifier = Modifier
                                 .height(40.dp)
-                                .expressivePressScale(saveInteraction, pressedScale = 0.94f)
-                                .clip(SipShapeTokens.Full)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable(
-                                    interactionSource = saveInteraction,
-                                    indication = null,
-                                    role = Role.Button,
-                                ) {
-                                    val cleanUser = username.trim()
-                                    val cleanServer = server.trim()
-                                    if (cleanUser.isEmpty() || (cleanServer.isEmpty() && !cleanUser.contains('@'))) {
-                                        validationError = "Username and server are required"
-                                        return@clickable
-                                    }
-                                    val parsedPort = portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: 5060
-                                    onSave(
-                                        SavedAccount(
-                                            id = initialAccount?.id.orEmpty(),
-                                            label = label.trim(),
-                                            username = cleanUser,
-                                            password = password,
-                                            server = cleanServer,
-                                            port = parsedPort,
-                                            transport = transport,
-                                            displayName = displayName.trim(),
-                                            codecPreference = initialAccount?.codecPreference ?: "auto",
-                                            stunServer = stunServer.trim(),
-                                            echoCancellation = initialAccount?.echoCancellation ?: true,
-                                            createdAt = initialAccount?.createdAt ?: 0L,
-                                        ),
-                                    )
-                                }
-                                .padding(horizontal = SipSpacing.GutterLg),
-                            contentAlignment = Alignment.Center,
+                                .expressivePressScale(saveInteraction, pressedScale = 0.94f),
                         ) {
                             Text(
                                 text = "Save",
-                                style = SipTypeTokens.LabelLarge,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
@@ -358,8 +341,9 @@ fun AudioPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
-            shape = SipShapeTokens.Large,
+            shape = SipShapeTokens.ExtraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier
@@ -538,7 +522,7 @@ private fun AudioOptionRow(
             .background(rowBg)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 role = Role.RadioButton,
                 onClick = onClick,
             )
@@ -806,7 +790,7 @@ fun BackupDialog(
                                 .background(tabBg)
                                 .clickable(
                                     interactionSource = tabInteraction,
-                                    indication = null,
+                                    indication = ripple(),
                                     role = Role.Tab,
                                 ) {
                                     selectedTab = tabIdx
@@ -1219,7 +1203,7 @@ fun BackupDialog(
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable(
                                     interactionSource = saveInteraction,
-                                    indication = null,
+                                    indication = ripple(),
                                     role = Role.Button,
                                 ) {
                                     clipboard.setText(AnnotatedString(exportedJson))

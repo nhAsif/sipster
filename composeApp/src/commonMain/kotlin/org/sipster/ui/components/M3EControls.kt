@@ -29,8 +29,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -66,15 +71,14 @@ fun SectionOverline(
 ) {
     Text(
         text = text,
-        style = SipTypeTokens.LabelLarge,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(horizontal = SipSpacing.GutterXs),
     )
 }
 
 /**
- * Expressive M3E switch (`52x32dp` pill track, thick `24dp` thumb with check icon when active,
- * `16dp` thumb inside `2dp` outline track when inactive).
+ * Material 3 switch with checked thumb icon and full ripple/focus/accessibility support.
  */
 @Composable
 fun M3ESwitch(
@@ -83,93 +87,33 @@ fun M3ESwitch(
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "SwitchTrackColor",
-    )
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.outline
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "SwitchThumbColor",
-    )
-    val thumbSize by animateDpAsState(
-        targetValue = when {
-            pressed -> 28.dp
-            checked -> 24.dp
-            else -> 16.dp
-        },
-        animationSpec = SipMotion.FastSpatialDp,
-        label = "SwitchThumbSize",
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) {
-            if (pressed) 20.dp else 24.dp
-        } else {
-            if (pressed) 2.dp else 6.dp
-        },
-        animationSpec = SipMotion.FastSpatialDp,
-        label = "SwitchThumbOffset",
-    )
-
-    Box(
-        modifier = modifier
-            .size(width = 52.dp, height = 32.dp)
-            .clip(SipShapeTokens.Full)
-            .background(trackColor)
-            .then(
-                if (!checked) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.outline, SipShapeTokens.Full)
-                } else {
-                    Modifier
-                },
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Switch,
-                onClick = { onCheckedChange(!checked) },
-            )
-            .semantics {
-                if (contentDescription != null) {
-                    this.contentDescription = contentDescription
-                }
-                stateDescription = if (checked) "On" else "Off"
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = Modifier
-                .graphicsLayer { translationX = thumbOffset.toPx() }
-                .size(thumbSize)
-                .clip(CircleShape)
-                .background(thumbColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedVisibility(
-                visible = checked,
-                enter = scaleIn(animationSpec = SipMotion.FastSpatialFloat) + fadeIn(animationSpec = SipMotion.FastEffectsFloat),
-                exit = scaleOut(animationSpec = SipMotion.FastSpatialFloat) + fadeOut(animationSpec = SipMotion.FastEffectsFloat),
-            ) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        thumbContent = {
+            if (checked) {
                 Icon(
                     imageVector = SipIcons.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
                 )
             }
-        }
-    }
+        },
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            checkedTrackColor = MaterialTheme.colorScheme.primary,
+            checkedIconColor = MaterialTheme.colorScheme.primary,
+            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+        ),
+        modifier = modifier.semantics {
+            if (contentDescription != null) {
+                this.contentDescription = contentDescription
+            }
+            stateDescription = if (checked) "On" else "Off"
+        },
+    )
 }
 
 /**
@@ -217,7 +161,7 @@ fun MonogramAvatar(
     ) {
         Text(
             text = initial,
-            style = if (largeText) SipTypeTokens.DisplayLarge else SipTypeTokens.TitleMedium,
+            style = if (largeText) MaterialTheme.typography.displayLarge else MaterialTheme.typography.titleMedium,
             color = fg,
             maxLines = 1,
         )
@@ -333,7 +277,7 @@ private fun DialpadKeyButton(
             .background(bgColor)
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 role = Role.Button,
                 onClickLabel = "Dial ${spec.digit}",
                 onClick = onPress,
@@ -344,14 +288,14 @@ private fun DialpadKeyButton(
     ) {
         Text(
             text = spec.digit,
-            style = SipTypeTokens.HeadlineLarge,
+            style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
         when {
             spec.letters.isNotEmpty() && spec.letters != " " -> {
                 Text(
                     text = spec.letters,
-                    style = SipTypeTokens.LabelSmall.copy(
+                    style = MaterialTheme.typography.labelSmall.copy(
                         letterSpacing = if (spec.letters == "+") 0.sp else 1.2.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -360,7 +304,7 @@ private fun DialpadKeyButton(
             spec.letters == " " && showOneSpacer -> {
                 Text(
                     text = " ",
-                    style = SipTypeTokens.LabelSmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
             }
@@ -412,7 +356,7 @@ fun CallActionTile(
             .background(bgColor)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -431,7 +375,7 @@ fun CallActionTile(
         )
         Text(
             text = label,
-            style = SipTypeTokens.LabelSmall,
+            style = MaterialTheme.typography.labelSmall,
             color = fgColor,
             maxLines = 1,
         )
@@ -449,69 +393,64 @@ fun PillSearchBar(
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .clip(SipShapeTokens.Full)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = SipSpacing.GutterLg),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+            .height(52.dp),
+        shape = SipShapeTokens.Full,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 1.dp,
     ) {
-        Icon(
-            imageVector = SipIcons.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = SipSpacing.GutterLg, end = SipSpacing.GutterXs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
         ) {
-            if (query.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = SipTypeTokens.BodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+            Icon(
+                imageVector = SipIcons.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = SipTypeTokens.BodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        AnimatedVisibility(
-            visible = query.isNotEmpty(),
-            enter = scaleIn(animationSpec = SipMotion.FastSpatialFloat) + fadeIn(animationSpec = SipMotion.FastEffectsFloat),
-            exit = scaleOut(animationSpec = SipMotion.FastSpatialFloat) + fadeOut(animationSpec = SipMotion.FastEffectsFloat),
-        ) {
-            val clearInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .expressivePressScale(clearInteraction, pressedScale = 0.88f)
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = clearInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = "Clear search",
-                        onClick = { onQueryChange("") },
-                    ),
-                contentAlignment = Alignment.Center,
+            AnimatedVisibility(
+                visible = query.isNotEmpty(),
+                enter = scaleIn(animationSpec = SipMotion.FastSpatialFloat) + fadeIn(animationSpec = SipMotion.FastEffectsFloat),
+                exit = scaleOut(animationSpec = SipMotion.FastSpatialFloat) + fadeOut(animationSpec = SipMotion.FastEffectsFloat),
             ) {
-                Icon(
-                    imageVector = SipIcons.Close,
-                    contentDescription = "Clear search",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = SipIcons.Close,
+                        contentDescription = "Clear search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

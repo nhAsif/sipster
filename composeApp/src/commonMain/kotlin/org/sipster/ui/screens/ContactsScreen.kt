@@ -18,7 +18,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,10 +117,10 @@ fun ContactsScreen(
                     key = { _, contact -> contact.id },
                 ) { index, contact ->
                     val shape = when {
-                        filteredContacts.size == 1 -> SipShapeTokens.Large
+                        filteredContacts.size == 1 -> SipShapeTokens.Card
                         index == 0 -> SipShapeTokens.GroupTop
                         index == filteredContacts.lastIndex -> SipShapeTokens.GroupBottom
-                        else -> SipShapeTokens.ExtraSmall
+                        else -> SipShapeTokens.GroupMiddle
                     }
                     ContactRow(
                         contact = contact,
@@ -156,32 +160,26 @@ private fun ContactsHeaderRow(
         }
         if (onImportCsv != null) {
             val importInteraction = remember { MutableInteractionSource() }
-            Row(
-                modifier = Modifier
-                    .expressivePressScale(importInteraction, pressedScale = 0.93f)
-                    .clip(SipShapeTokens.Full)
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .clickable(
-                        interactionSource = importInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = "Import contacts from CSV",
-                        onClick = onImportCsv,
-                    )
-                    .padding(horizontal = SipSpacing.GutterMd, vertical = SipSpacing.GutterXs + 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
+            FilledTonalButton(
+                onClick = onImportCsv,
+                interactionSource = importInteraction,
+                shape = SipShapeTokens.Full,
+                contentPadding = PaddingValues(horizontal = SipSpacing.GutterMd, vertical = SipSpacing.GutterXs),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+                modifier = Modifier.expressivePressScale(importInteraction, pressedScale = 0.93f),
             ) {
                 Icon(
                     imageVector = SipIcons.CloudUpload,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(16.dp),
                 )
+                Spacer(modifier = Modifier.size(SipSpacing.GutterXs))
                 Text(
                     text = "Import CSV",
-                    style = SipTypeTokens.LabelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
@@ -271,26 +269,21 @@ private fun ContactRow(
         }
 
         val callInteraction = remember { MutableInteractionSource() }
-        Box(
+        FilledTonalIconButton(
+            onClick = onCallClick,
+            interactionSource = callInteraction,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
             modifier = Modifier
                 .padding(start = SipSpacing.GutterMd)
                 .size(44.dp)
-                .expressivePressScale(callInteraction, pressedScale = 0.88f)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .clickable(
-                    interactionSource = callInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = "Call $title",
-                    onClick = onCallClick,
-                ),
-            contentAlignment = Alignment.Center,
+                .expressivePressScale(callInteraction, pressedScale = 0.88f),
         ) {
             Icon(
                 imageVector = SipIcons.Call,
                 contentDescription = "Call $title",
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(18.dp),
             )
         }
