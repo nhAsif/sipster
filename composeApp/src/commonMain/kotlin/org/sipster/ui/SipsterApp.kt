@@ -47,11 +47,13 @@ import org.sipster.ui.components.SettingsTopAppBar
 import org.sipster.ui.components.SipTopAppBar
 import org.sipster.ui.components.TransferDialog
 import org.sipster.ui.screens.ActiveCallScreen
+import org.sipster.ui.screens.ActivityLogScreen
 import org.sipster.ui.screens.ContactsScreen
 import org.sipster.ui.screens.DesktopCallingHubScreen
 import org.sipster.ui.screens.IncomingCallScreen
 import org.sipster.ui.screens.KeypadScreen
 import org.sipster.ui.screens.RecentsScreen
+import org.sipster.ui.screens.ServerInspectorScreen
 import org.sipster.ui.screens.SettingsScreen
 import org.sipster.ui.screens.StatsScreen
 import org.sipster.ui.screens.formatActiveCallMetadata
@@ -66,6 +68,12 @@ private sealed interface ActiveDialog {
     data object Transfer : ActiveDialog
     data class Backup(val exportedJson: String) : ActiveDialog
     data object QuickMessage : ActiveDialog
+}
+
+private enum class DiagnosticsScreen {
+    NONE,
+    ACTIVITY_LOG,
+    SERVER_INSPECTOR,
 }
 
 private enum class RootDestination {
@@ -101,12 +109,13 @@ fun SipsterApp(
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var dialog by remember { mutableStateOf<ActiveDialog>(ActiveDialog.None) }
+    var diagnosticsScreen by remember { mutableStateOf(DiagnosticsScreen.NONE) }
 
-    PlatformBackHandler(enabled = dialog != ActiveDialog.None || state.canNavigateBack) {
-        if (dialog != ActiveDialog.None) {
-            dialog = ActiveDialog.None
-        } else {
-            viewModel.navigateBack()
+    PlatformBackHandler(enabled = dialog != ActiveDialog.None || diagnosticsScreen != DiagnosticsScreen.NONE || state.canNavigateBack) {
+        when {
+            dialog != ActiveDialog.None -> dialog = ActiveDialog.None
+            diagnosticsScreen != DiagnosticsScreen.NONE -> diagnosticsScreen = DiagnosticsScreen.NONE
+            else -> viewModel.navigateBack()
         }
     }
 
@@ -144,12 +153,29 @@ fun SipsterApp(
                 }
             }
 
-            if (isDesktop) {
+            if (diagnosticsScreen == DiagnosticsScreen.ACTIVITY_LOG) {
+                ActivityLogScreen(
+                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                    onMessage = { msg -> viewModel.reportError(msg) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (diagnosticsScreen == DiagnosticsScreen.SERVER_INSPECTOR) {
+                ServerInspectorScreen(
+                    accounts = state.accounts,
+                    activeAccount = state.activeAccount,
+                    registration = state.registration,
+                    call = state.call.snapshot,
+                    quality = state.call.quality,
+                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (isDesktop) {
                 DesktopScaffold(
                     state = state,
                     destination = destination,
                     viewModel = viewModel,
                     onOpenDialog = { dialog = it },
+                    onOpenDiagnostics = { diagnosticsScreen = it },
                     onCheckAppUpdate = onCheckAppUpdate,
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
@@ -166,6 +192,7 @@ fun SipsterApp(
                     destination = destination,
                     viewModel = viewModel,
                     onOpenDialog = { dialog = it },
+                    onOpenDiagnostics = { diagnosticsScreen = it },
                     onCheckAppUpdate = onCheckAppUpdate,
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
@@ -221,6 +248,7 @@ private fun MobileScaffold(
     destination: RootDestination,
     viewModel: SipViewModel,
     onOpenDialog: (ActiveDialog) -> Unit,
+    onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
     onCheckAppUpdate: (() -> Unit)?,
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
@@ -335,6 +363,8 @@ private fun MobileScaffold(
                             val json = viewModel.exportBackupJson()
                             onOpenDialog(ActiveDialog.Backup(json))
                         },
+                        onOpenActivityLog = { onOpenDiagnostics(DiagnosticsScreen.ACTIVITY_LOG) },
+                        onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
                         systemCallingAccountEnabled = systemCallingAccountEnabled,
                         onToggleSystemDialerIntegration = { enabled ->
                             onToggleSystemDialerIntegration?.invoke(enabled)
@@ -447,6 +477,7 @@ private fun DesktopScaffold(
     destination: RootDestination,
     viewModel: SipViewModel,
     onOpenDialog: (ActiveDialog) -> Unit,
+    onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
     onCheckAppUpdate: (() -> Unit)?,
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
@@ -599,6 +630,8 @@ private fun DesktopScaffold(
                                 val json = viewModel.exportBackupJson()
                                 onOpenDialog(ActiveDialog.Backup(json))
                             },
+                            onOpenActivityLog = { onOpenDiagnostics(DiagnosticsScreen.ACTIVITY_LOG) },
+                            onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
                             systemCallingAccountEnabled = systemCallingAccountEnabled,
                             onToggleSystemDialerIntegration = { enabled ->
                                 onToggleSystemDialerIntegration?.invoke(enabled)

@@ -29,6 +29,7 @@ import org.sipster.storage.CallDirection
 import org.sipster.storage.SavedAccount
 import org.sipster.storage.SipStorage
 import org.sipster.storage.currentEpochMs
+import org.sipster.util.SipLogger
 import uniffi.sipster_core.AudioDeviceInfo
 import uniffi.sipster_core.CallPhase
 import uniffi.sipster_core.CallQualityStats
@@ -120,6 +121,7 @@ class SipRepository(
     private val listener = object : SipEventListener {
         override fun onRegistrationChanged(state: SipRegistrationState) {
             _registrationState.value = state
+            SipLogger.log("SIP", "Registration: ${state.status} (registered=${state.registered}, account=${state.accountName})")
             if (state.registered) {
                 resetRetryState()
             } else if (isNetworkFailureMessage(state.status)) {
@@ -128,6 +130,7 @@ class SipRepository(
         }
 
         override fun onCallChanged(state: SipCallState) {
+            SipLogger.log("SIP", "Call state: ${state.phase} remote=${state.remoteUri} detail=${state.detail}")
             handleCallStateUpdate(state)
         }
 
@@ -145,6 +148,7 @@ class SipRepository(
         }
 
         override fun onError(message: String) {
+            SipLogger.log("SIP", message, isError = true)
             if (isNetworkFailureMessage(message)) {
                 markNetworkFailureAndScheduleRetry()
             }

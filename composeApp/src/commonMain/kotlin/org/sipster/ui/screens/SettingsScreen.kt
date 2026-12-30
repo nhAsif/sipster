@@ -64,6 +64,8 @@ fun SettingsScreen(
     onCycleThemeMode: () -> Unit,
     onToggleStatusNotifications: (Boolean) -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenActivityLog: () -> Unit = {},
+    onOpenServerInspector: () -> Unit = {},
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
@@ -134,6 +136,10 @@ fun SettingsScreen(
                             onToggle = onToggleStatusNotifications,
                         )
                         BackupRestoreSettingsGroup(onOpenBackup = onOpenBackup)
+                        DiagnosticsSettingsGroup(
+                            onOpenActivityLog = onOpenActivityLog,
+                            onOpenServerInspector = onOpenServerInspector,
+                        )
                     }
                 }
                 DeveloperCreditFooter()
@@ -187,6 +193,10 @@ fun SettingsScreen(
                 onToggle = onToggleStatusNotifications,
             )
             BackupRestoreSettingsGroup(onOpenBackup = onOpenBackup)
+            DiagnosticsSettingsGroup(
+                onOpenActivityLog = onOpenActivityLog,
+                onOpenServerInspector = onOpenServerInspector,
+            )
             DeveloperCreditFooter()
         }
     }
@@ -477,6 +487,32 @@ private fun NotificationsSettingsGroup(
                 leadingIcon = if (enabled) SipIcons.Notifications else SipIcons.NotificationsOff,
                 checked = enabled,
                 onCheckedChange = onToggle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsSettingsGroup(
+    onOpenActivityLog: () -> Unit,
+    onOpenServerInspector: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
+        SectionOverline("Diagnostics")
+        Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
+            SettingsActionRow(
+                title = "SIP Activity Log",
+                leadingIcon = SipIcons.GraphicEq,
+                trailingText = "Live",
+                shape = SipShapeTokens.GroupTop,
+                onClick = onOpenActivityLog,
+            )
+            SettingsActionRow(
+                title = "Server Inspector",
+                leadingIcon = SipIcons.Wifi,
+                trailingText = "Run",
+                shape = SipShapeTokens.GroupBottom,
+                onClick = onOpenServerInspector,
             )
         }
     }
