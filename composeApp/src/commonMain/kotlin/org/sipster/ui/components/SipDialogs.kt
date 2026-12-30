@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import org.sipster.domain.AudioCodecs
 import org.sipster.domain.AudioDeviceSnapshot
 import org.sipster.domain.RecentCallGroup
 import org.sipster.storage.BackupCrypto
@@ -55,21 +56,10 @@ import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
 import org.sipster.ui.icons.SipIcons
 
-private val CODEC_OPTIONS = listOf(
-    "auto" to "Automatic (Opus -> G.711)",
-    "opus_first" to "Opus wideband first",
-    "pcmu_first" to "G.711 PCMU first",
-    "pcma_only" to "G.711 PCMA only",
-    "pcmu_only" to "G.711 PCMU only",
-)
+private val CODEC_OPTIONS = AudioCodecs.dialogOptions
 
-fun codecDisplayLabel(codecPreference: String): String = when (codecPreference.lowercase()) {
-    "opus_first" -> "Opus first"
-    "pcmu_first" -> "PCMU first"
-    "pcma_only" -> "PCMA only"
-    "pcmu_only" -> "PCMU only"
-    else -> "Automatic"
-}
+fun codecDisplayLabel(codecPreference: String): String =
+    AudioCodecs.displayLabel(codecPreference)
 
 @Composable
 private fun dialogTextFieldColors() = OutlinedTextFieldDefaults.colors(

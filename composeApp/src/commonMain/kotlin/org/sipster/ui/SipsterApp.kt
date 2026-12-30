@@ -48,6 +48,7 @@ import org.sipster.ui.components.SipTopAppBar
 import org.sipster.ui.components.TransferDialog
 import org.sipster.ui.screens.ActiveCallScreen
 import org.sipster.ui.screens.ActivityLogScreen
+import org.sipster.ui.screens.AudioCodecScreen
 import org.sipster.ui.screens.ContactsScreen
 import org.sipster.ui.screens.DesktopCallingHubScreen
 import org.sipster.ui.screens.IncomingCallScreen
@@ -74,6 +75,7 @@ private enum class DiagnosticsScreen {
     NONE,
     ACTIVITY_LOG,
     SERVER_INSPECTOR,
+    AUDIO_CODECS,
 }
 
 private enum class RootDestination {
@@ -166,6 +168,13 @@ fun SipsterApp(
                     registration = state.registration,
                     call = state.call.snapshot,
                     quality = state.call.quality,
+                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (diagnosticsScreen == DiagnosticsScreen.AUDIO_CODECS) {
+                AudioCodecScreen(
+                    selectedCodecPreference = state.settings.codecPreference,
+                    onSelectCodecPreference = viewModel::setCodecPreference,
                     onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -365,6 +374,7 @@ private fun MobileScaffold(
                         },
                         onOpenActivityLog = { onOpenDiagnostics(DiagnosticsScreen.ACTIVITY_LOG) },
                         onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
+                        onOpenAudioCodecs = { onOpenDiagnostics(DiagnosticsScreen.AUDIO_CODECS) },
                         systemCallingAccountEnabled = systemCallingAccountEnabled,
                         onToggleSystemDialerIntegration = { enabled ->
                             onToggleSystemDialerIntegration?.invoke(enabled)

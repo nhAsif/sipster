@@ -760,6 +760,8 @@ fun SavedAccount.toUniffiConfig(): SipAccountConfig = SipAccountConfig(
         "pcmu_first" -> CodecPreference.PCMU_FIRST
         "pcma_only" -> CodecPreference.PCMA_ONLY
         "pcmu_only" -> CodecPreference.PCMU_ONLY
+        // G.722, G.729, and GSM preferences are persisted and negotiate via AUTO on the current native engine.
+        "g722_first", "g722_only", "g729_first", "g729_only", "gsm_first", "gsm_only" -> CodecPreference.AUTO
         else -> CodecPreference.AUTO
     },
     stunServer = stunServer,

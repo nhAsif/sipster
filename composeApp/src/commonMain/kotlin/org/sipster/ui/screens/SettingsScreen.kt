@@ -66,6 +66,7 @@ fun SettingsScreen(
     onOpenBackup: () -> Unit,
     onOpenActivityLog: () -> Unit = {},
     onOpenServerInspector: () -> Unit = {},
+    onOpenAudioCodecs: () -> Unit = {},
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
@@ -106,6 +107,7 @@ fun SettingsScreen(
                         CallingAudioSettingsGroup(
                             settings = settings,
                             onOpenAudioPicker = onOpenAudioPicker,
+                            onOpenAudioCodecs = onOpenAudioCodecs,
                             onToggleAudioEffects = onToggleAudioEffects,
                             onToggleAutoRecord = onToggleAutoRecord,
                             onToggleIncomingCalls = onToggleIncomingCalls,
@@ -169,6 +171,7 @@ fun SettingsScreen(
             CallingAudioSettingsGroup(
                 settings = settings,
                 onOpenAudioPicker = onOpenAudioPicker,
+                onOpenAudioCodecs = onOpenAudioCodecs,
                 onToggleAudioEffects = onToggleAudioEffects,
                 onToggleAutoRecord = onToggleAutoRecord,
                 onToggleIncomingCalls = onToggleIncomingCalls,
@@ -338,6 +341,7 @@ private fun AccountsSettingsGroup(
 private fun CallingAudioSettingsGroup(
     settings: AppSettingsSnapshot,
     onOpenAudioPicker: () -> Unit,
+    onOpenAudioCodecs: () -> Unit = {},
     onToggleAudioEffects: (Boolean) -> Unit,
     onToggleAutoRecord: (Boolean) -> Unit,
     onToggleIncomingCalls: (Boolean) -> Unit,
@@ -360,6 +364,13 @@ private fun CallingAudioSettingsGroup(
                 leadingIcon = SipIcons.GraphicEq,
                 trailingText = codecDisplayLabel(settings.codecPreference),
                 onClick = onOpenAudioPicker,
+            )
+            SettingsActionRow(
+                title = "Audio codecs",
+                description = "Opus, G.722, G.711 (PCMA/PCMU), G.729, and GSM",
+                leadingIcon = SipIcons.GraphicEq,
+                trailingText = codecDisplayLabel(settings.codecPreference),
+                onClick = onOpenAudioCodecs,
             )
             SettingsToggleRow(
                 title = "Echo & noise cancellation",
