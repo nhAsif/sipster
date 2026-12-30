@@ -75,6 +75,8 @@ class SipRuntime private constructor(context: Context) {
         popPlaybackPcm = { count -> repository.popPlaybackPcm(count) },
     )
 
+    val wakeLockManager: SipWakeLockManager = SipWakeLockManager(appContext)
+
     val viewModel: SipViewModel = SipViewModel(
         storage = storage,
         sipGateway = repository.asGateway(),
@@ -110,6 +112,7 @@ class SipRuntime private constructor(context: Context) {
 
         audioEngine.setOnRouteChangedListener {
             viewModel.setSpeakerOn(audioEngine.isSpeakerOn())
+            updateWakeLocks(repository.callState.value.phase.toDomainPhase())
         }
 
         storage.settingsFlow
@@ -131,6 +134,7 @@ class SipRuntime private constructor(context: Context) {
                 if (audioEngine.isSpeakerOn() != speakerOn) {
                     audioEngine.setSpeaker(speakerOn)
                 }
+                updateWakeLocks(repository.callState.value.phase.toDomainPhase())
             }
             .launchIn(scope)
 
@@ -344,7 +348,16 @@ class SipRuntime private constructor(context: Context) {
         if (phase == SipCallPhase.ACTIVE) {
             audioEngine.setMuted(state.snapshot.isMuted)
         }
+        updateWakeLocks(phase)
         updateForegroundService(force = phase == SipCallPhase.ACTIVE)
+    }
+
+    private fun updateWakeLocks(phase: SipCallPhase) {
+        wakeLockManager.updateForCall(
+            phase = phase,
+            isSpeakerOn = audioEngine.isSpeakerOn(),
+            isBluetoothOn = audioEngine.isBluetoothOn(),
+        )
     }
 
     private fun updateForegroundService(force: Boolean = false) {
