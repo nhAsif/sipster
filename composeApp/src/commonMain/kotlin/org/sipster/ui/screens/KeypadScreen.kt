@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -277,6 +278,17 @@ fun DialerDisplayCard(
         accountLabel
     }
 
+    // LocalClipboard.getClipEntry requires platform-specific ClipEntry APIs in Compose 1.9.3.
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    val pasteFromClipboard: () -> Unit = {
+        val raw = clipboard.getText()?.text.orEmpty()
+        val sanitized = sanitizeDialerPasteInput(raw, isUriMode = isUriMode)
+        if (sanitized.isNotEmpty()) {
+            onSetInput(sanitized)
+        }
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -288,7 +300,19 @@ fun DialerDisplayCard(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (!isUriMode) {
+                        Modifier.combinedClickable(
+                            onClick = {},
+                            onLongClickLabel = "Paste number",
+                            onLongClick = pasteFromClipboard,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
@@ -346,25 +370,75 @@ fun DialerDisplayCard(
             if (trailingPrefixAction != null) {
                 trailingPrefixAction()
             }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .combinedClickable(
-                        role = Role.Button,
-                        onClickLabel = "Delete last digit",
-                        onClick = onBackspace,
-                        onLongClick = onClearDial,
-                    ),
-                contentAlignment = Alignment.Center,
+            if (dialedInput.isBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "Paste number",
+                            onClick = pasteFromClipboard,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SipIcons.ContentPaste,
+                        contentDescription = "Paste number",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .combinedClickable(
+                            role = Role.Button,
+                            onClickLabel = "Delete last digit",
+                            onClick = onBackspace,
+                            onLongClick = onClearDial,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SipIcons.Backspace,
+                        contentDescription = "Delete last digit",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Normalizes clipboard text before inserting it into the dialer input.
+ * Preserves SIP URIs when in URI mode or when pasting a `sip:`/`sips:`/`user@host` address;
+ * otherwise strips formatting characters (spaces, dashes, parens, `tel:` prefix) down to
+ * dialable DTMF/E.164 characters.
+ */
+fun sanitizeDialerPasteInput(raw: String, isUriMode: Boolean = false): String {
+    val trimmed = raw.trim().replace("\r", "").replace("\n", "")
+    if (trimmed.isEmpty()) return ""
+
+    val lower = trimmed.lowercase()
+    val looksLikeSipUri = lower.startsWith("sip:") || lower.startsWith("sips:") || '@' in trimmed
+    if (isUriMode || looksLikeSipUri) {
+        return trimmed
+    }
+
+    val withoutScheme = if (lower.startsWith("tel:")) trimmed.substring(4) else trimmed
+    return buildString(withoutScheme.length) {
+        for (ch in withoutScheme) {
+            if (ch in '0'..'9' || ch == '+' || ch == '*' || ch == '#' ||
+                ch == ',' || ch == ';' || ch == 'p' || ch == 'P' || ch == 'w' || ch == 'W'
             ) {
-                Icon(
-                    imageVector = SipIcons.Backspace,
-                    contentDescription = "Delete last digit",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
+                append(ch)
             }
         }
     }

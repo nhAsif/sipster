@@ -22,6 +22,7 @@ class SipIconsTest {
             "circle",
             "close",
             "cloud_upload",
+            "content_paste",
             "dialpad",
             "expand_more",
             "graphic_eq",
@@ -43,7 +44,7 @@ class SipIconsTest {
             "volume_up",
             "wifi",
         )
-        assertEquals(35, SipIcons.all.size)
+        assertEquals(36, SipIcons.all.size)
         assertEquals(expectedNames, SipIcons.all.keys)
     }
 }

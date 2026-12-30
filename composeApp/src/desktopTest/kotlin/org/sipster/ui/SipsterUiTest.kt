@@ -2,17 +2,26 @@ package org.sipster.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import org.sipster.ui.screens.sanitizeDialerPasteInput
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.Dispatchers
@@ -255,6 +264,65 @@ class SipsterUiTest {
             onNodeWithText("5 contacts").assertIsDisplayed()
             onNodeWithText("01700-000003").assertIsDisplayed()
             onNodeWithText("01700-000004").assertIsDisplayed()
+        } finally {
+            harness.viewModel.close()
+        }
+    }
+
+    @Test
+    fun sanitizeDialerPasteInputNormalizesNumbersAndPreservesSipUris() {
+        assertEquals("+8801700000001", sanitizeDialerPasteInput("  tel:(+880) 1700-000-001  "))
+        assertEquals("*123#45,6;", sanitizeDialerPasteInput("*123#45,6;"))
+        assertEquals("sip:alice@example.com", sanitizeDialerPasteInput("  sip:alice@example.com\n"))
+        assertEquals("alice@example.com", sanitizeDialerPasteInput("alice@example.com"))
+        assertEquals("user-1@host.org", sanitizeDialerPasteInput(" user-1@host.org ", isUriMode = true))
+        assertEquals("", sanitizeDialerPasteInput("   "))
+    }
+
+    @Test
+    fun mobileSwipeGesturesAndDialerPasteFlow() = runComposeUiTest {
+        val harness = createTestHarness()
+        val fakeClipboard = object : ClipboardManager {
+            private var text: AnnotatedString? = AnnotatedString("tel:+880 1700-000002")
+            override fun setText(annotatedString: AnnotatedString) {
+                text = annotatedString
+            }
+            override fun getText(): AnnotatedString? = text
+        }
+        try {
+            @Suppress("DEPRECATION")
+            setContent {
+                CompositionLocalProvider(LocalClipboardManager provides fakeClipboard) {
+                    Box(modifier = Modifier.size(width = 390.dp, height = 844.dp)) {
+                        SipsterApp(viewModel = harness.viewModel)
+                    }
+                }
+            }
+            waitForIdle()
+
+            // Start on Recents, swipe left to Contacts -> Stats -> Keypad
+            onNodeWithText("Today").assertIsDisplayed()
+            onRoot().performTouchInput { swipeLeft() }
+            waitForIdle()
+            onNodeWithText("1 contact").assertIsDisplayed()
+
+            onRoot().performTouchInput { swipeLeft() }
+            waitForIdle()
+            onNodeWithText("Account balance").assertIsDisplayed()
+
+            onRoot().performTouchInput { swipeLeft() }
+            waitForIdle()
+            onNodeWithText("Enter number").assertIsDisplayed()
+
+            // Paste formatted number using the Paste button
+            onNodeWithContentDescription("Paste number").performClick()
+            waitForIdle()
+            onNodeWithText("+8801700000002").assertIsDisplayed()
+
+            // Swipe right back to Stats
+            onRoot().performTouchInput { swipeRight() }
+            waitForIdle()
+            onNodeWithText("Account balance").assertIsDisplayed()
         } finally {
             harness.viewModel.close()
         }

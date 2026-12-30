@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -28,11 +30,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.russhwolf.settings.Settings
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.sipster.domain.HeaderBalanceResolver
 import org.sipster.domain.ScheduledCall
 import org.sipster.domain.ScheduledCallRepository
@@ -424,6 +429,13 @@ private fun resolveDestination(state: SipUiState): RootDestination = when {
     else -> RootDestination.MAIN
 }
 
+private val MobileMainTabs = listOf(
+    MainTab.RECENTS,
+    MainTab.CONTACTS,
+    MainTab.STATS,
+    MainTab.KEYPAD,
+)
+
 private fun tabOrder(tab: MainTab): Int = when (tab) {
     MainTab.RECENTS -> 0
     MainTab.CONTACTS -> 1
@@ -592,21 +604,36 @@ private fun MobileScaffold(
                                 onHangup = viewModel::hangupCall,
                             )
                         }
-                        AnimatedContent(
-                            targetState = state.selectedTab,
-                            transitionSpec = {
-                                val forward = tabOrder(targetState) >= tabOrder(initialState)
-                                val enterOffset = { fullWidth: Int -> if (forward) fullWidth / 6 else -fullWidth / 6 }
-                                val exitOffset = { fullWidth: Int -> if (forward) -fullWidth / 8 else fullWidth / 8 }
-                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing), enterOffset) +
-                                    scaleIn(initialScale = 0.97f, animationSpec = tween(260)) +
-                                    fadeIn(tween(220))) togetherWith
-                                    (slideOutHorizontally(tween(200), exitOffset) + fadeOut(tween(150)))
-                            },
-                            label = "MobileMainTab",
+                        val pagerState = rememberPagerState(
+                            initialPage = tabOrder(state.selectedTab),
+                            pageCount = { MobileMainTabs.size },
+                        )
+                        val latestSelectedTab by rememberUpdatedState(state.selectedTab)
+
+                        LaunchedEffect(state.selectedTab) {
+                            val targetPage = tabOrder(state.selectedTab)
+                            if (pagerState.currentPage != targetPage) {
+                                pagerState.animateScrollToPage(targetPage)
+                            }
+                        }
+
+                        LaunchedEffect(pagerState) {
+                            snapshotFlow { pagerState.settledPage }
+                                .distinctUntilChanged()
+                                .collect { page ->
+                                    val tab = MobileMainTabs[page]
+                                    if (tab != latestSelectedTab) {
+                                        viewModel.selectTab(tab)
+                                    }
+                                }
+                        }
+
+                        HorizontalPager(
+                            state = pagerState,
+                            beyondViewportPageCount = 1,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
-                        ) { currentTab ->
-                            when (currentTab) {
+                        ) { page ->
+                            when (MobileMainTabs[page]) {
                                 MainTab.RECENTS -> RecentsScreen(
                                     recentGroups = state.recentGroups,
                                     onCallTarget = { number, name -> viewModel.placeCall(number, name) },

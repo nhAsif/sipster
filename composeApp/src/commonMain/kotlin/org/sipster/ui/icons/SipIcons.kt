@@ -331,6 +331,40 @@ object SipIcons {
         }
     }
 
+    val ContentPaste: ImageVector by lazy {
+        icon("content_paste") {
+            moveTo(19f, 2f)
+            horizontalLineTo(14.82f)
+            curveTo(14.4f, 0.84f, 13.3f, 0f, 12f, 0f)
+            curveTo(10.7f, 0f, 9.6f, 0.84f, 9.18f, 2f)
+            horizontalLineTo(5f)
+            curveTo(3.9f, 2f, 3f, 2.9f, 3f, 4f)
+            verticalLineTo(20f)
+            curveTo(3f, 21.1f, 3.9f, 22f, 5f, 22f)
+            horizontalLineTo(19f)
+            curveTo(20.1f, 22f, 21f, 21.1f, 21f, 20f)
+            verticalLineTo(4f)
+            curveTo(21f, 2.9f, 20.1f, 2f, 19f, 2f)
+            close()
+            moveTo(12f, 2f)
+            curveTo(12.55f, 2f, 13f, 2.45f, 13f, 3f)
+            curveTo(13f, 3.55f, 12.55f, 4f, 12f, 4f)
+            curveTo(11.45f, 4f, 11f, 3.55f, 11f, 3f)
+            curveTo(11f, 2.45f, 11.45f, 2f, 12f, 2f)
+            close()
+            moveTo(19f, 20f)
+            horizontalLineTo(5f)
+            verticalLineTo(4f)
+            horizontalLineTo(7f)
+            verticalLineTo(7f)
+            horizontalLineTo(17f)
+            verticalLineTo(4f)
+            horizontalLineTo(19f)
+            verticalLineTo(20f)
+            close()
+        }
+    }
+
     val Dialpad: ImageVector by lazy {
         icon("dialpad") {
             // 3x3 + 1 bottom center dot grid
@@ -965,6 +999,7 @@ object SipIcons {
             "circle" to Circle,
             "close" to Close,
             "cloud_upload" to CloudUpload,
+            "content_paste" to ContentPaste,
             "dialpad" to Dialpad,
             "expand_more" to ExpandMore,
             "graphic_eq" to GraphicEq,
