@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,12 +35,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.sipster.theme.SipShapeTokens
 import org.sipster.ui.icons.SipIcons
 import org.sipster.util.SipLogger
 
@@ -79,6 +82,10 @@ fun ActivityLogScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Activity Log") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(SipIcons.ArrowBack, contentDescription = "Back")
@@ -121,6 +128,7 @@ fun ActivityLogScreen(
                     onValueChange = { query = it },
                     placeholder = { Text("Filter logs…") },
                     singleLine = true,
+                    shape = SipShapeTokens.Full,
                     leadingIcon = { Icon(SipIcons.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -135,13 +143,33 @@ fun ActivityLogScreen(
                     selected = errorsOnly,
                     onClick = { errorsOnly = !errorsOnly },
                     label = { Text("Errors") },
+                    leadingIcon = if (errorsOnly) {
+                        {
+                            Icon(
+                                imageVector = SipIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    shape = if (errorsOnly) SipShapeTokens.Full else SipShapeTokens.Medium,
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                 )
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF1A1C1E)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
             ) {
                 if (filteredLogs.isEmpty()) {
                     Box(
@@ -150,12 +178,17 @@ fun ActivityLogScreen(
                     ) {
                         Text(
                             text = if (logs.isEmpty()) "No SIP activity recorded yet" else "No matching log entries",
-                            color = Color(0xFF9AA0A6),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp,
                         )
                     }
                 } else {
+                    val errorColor = MaterialTheme.colorScheme.error
+                    val warnColor = MaterialTheme.colorScheme.tertiary
+                    val okColor = MaterialTheme.colorScheme.primary
+                    val cdrColor = MaterialTheme.colorScheme.secondary
+                    val defaultColor = MaterialTheme.colorScheme.onSurface
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -163,11 +196,11 @@ fun ActivityLogScreen(
                     ) {
                         items(filteredLogs) { logLine ->
                             val color = when {
-                                logLine.contains("[ERROR]") || logLine.contains("failed", ignoreCase = true) -> Color(0xFFF28B82)
-                                logLine.contains("Unregistered", ignoreCase = true) || logLine.contains("Offline", ignoreCase = true) -> Color(0xFFFDD663)
-                                logLine.contains("Registered", ignoreCase = true) || logLine.contains("ACTIVE", ignoreCase = true) -> Color(0xFF81C995)
-                                logLine.contains("[CDR]") -> Color(0xFF8AB4F8)
-                                else -> Color(0xFFE8EAED)
+                                logLine.contains("[ERROR]") || logLine.contains("failed", ignoreCase = true) -> errorColor
+                                logLine.contains("Unregistered", ignoreCase = true) || logLine.contains("Offline", ignoreCase = true) -> warnColor
+                                logLine.contains("Registered", ignoreCase = true) || logLine.contains("ACTIVE", ignoreCase = true) -> okColor
+                                logLine.contains("[CDR]") -> cdrColor
+                                else -> defaultColor
                             }
                             Text(
                                 text = logLine,

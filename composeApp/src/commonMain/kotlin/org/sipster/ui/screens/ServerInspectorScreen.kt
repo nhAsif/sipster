@@ -2,16 +2,17 @@ package org.sipster.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,11 +21,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import org.sipster.domain.SipCallSnapshot
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.domain.inspectSipServer
 import org.sipster.storage.SavedAccount
+import org.sipster.theme.SipShapeTokens
 import org.sipster.ui.icons.SipIcons
 import org.sipster.util.SipLogger
 
@@ -147,10 +150,15 @@ fun ServerInspectorScreen(
             if (distinctServers.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     distinctServers.forEach { server ->
-                        AssistChip(
+                        // MD3 replaces AssistChip with extra-small outlined button (32dp, 12dp square shape)
+                        OutlinedButton(
                             onClick = { hostInput = server },
-                            label = { Text(server, maxLines = 1) },
-                        )
+                            shape = SipShapeTokens.Medium,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp),
+                        ) {
+                            Text(server, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -256,11 +264,11 @@ private fun InspectorResultCard(
     status: InspectStatus,
     rows: List<Pair<String, String>>,
 ) {
-    val badgeColor = when (status) {
-        InspectStatus.PASS -> Color(0xFF2E7D32)
-        InspectStatus.WARN -> Color(0xFFED6C02)
-        InspectStatus.FAIL -> Color(0xFFC62828)
-        else -> MaterialTheme.colorScheme.outline
+    val (badgeContainer, badgeContent) = when (status) {
+        InspectStatus.PASS -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        InspectStatus.WARN -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        InspectStatus.FAIL -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -277,12 +285,12 @@ private fun InspectorResultCard(
             ) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Surface(
-                    color = badgeColor.copy(alpha = 0.16f),
-                    shape = MaterialTheme.shapes.small,
+                    color = badgeContainer,
+                    shape = SipShapeTokens.Small,
                 ) {
                     Text(
                         text = status.name,
-                        color = badgeColor,
+                        color = badgeContent,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),

@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -30,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
@@ -467,19 +467,18 @@ fun AudioPickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    Box(
+                    val doneInteraction = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = onDismiss,
+                        interactionSource = doneInteraction,
+                        shape = SipShapeTokens.Full,
                         modifier = Modifier
                             .height(40.dp)
-                            .clip(SipShapeTokens.Full)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable(role = Role.Button, onClick = onDismiss)
-                            .padding(horizontal = SipSpacing.GutterLg),
-                        contentAlignment = Alignment.Center,
+                            .expressivePressScale(doneInteraction, pressedScale = 0.94f),
                     ) {
                         Text(
                             text = "Done",
-                            style = SipTypeTokens.LabelLarge,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -586,8 +585,9 @@ fun TransferDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-            shape = SipShapeTokens.Large,
+            shape = SipShapeTokens.ExtraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(SipSpacing.GutterXl),
@@ -666,32 +666,22 @@ fun TransferDialog(
                         )
                     }
                     Spacer(Modifier.size(SipSpacing.GutterSm))
-                    Box(
+                    val transferInteraction = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = {
+                            onTransfer(target.trim())
+                            onDismiss()
+                        },
+                        enabled = target.isNotBlank(),
+                        interactionSource = transferInteraction,
+                        shape = SipShapeTokens.Full,
                         modifier = Modifier
                             .height(40.dp)
-                            .clip(SipShapeTokens.Full)
-                            .background(
-                                if (target.isNotBlank()) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHighest
-                                },
-                            )
-                            .clickable(enabled = target.isNotBlank(), role = Role.Button) {
-                                onTransfer(target.trim())
-                                onDismiss()
-                            }
-                            .padding(horizontal = SipSpacing.GutterLg),
-                        contentAlignment = Alignment.Center,
+                            .expressivePressScale(transferInteraction, pressedScale = 0.94f),
                     ) {
                         Text(
                             text = "Transfer",
-                            style = SipTypeTokens.LabelLarge,
-                            color = if (target.isNotBlank()) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -731,8 +721,9 @@ fun BackupDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp),
-            shape = SipShapeTokens.Large,
+            shape = SipShapeTokens.ExtraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier
@@ -762,48 +753,29 @@ fun BackupDialog(
                 ) {
                     tabs.forEach { (tabIdx, title) ->
                         val active = selectedTab == tabIdx
-                        val tabInteraction = remember { MutableInteractionSource() }
-                        val tabBg by animateColorAsState(
-                            targetValue = if (active) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
+                        FilterChip(
+                            selected = active,
+                            onClick = {
+                                selectedTab = tabIdx
+                                statusNotice = null
                             },
-                            animationSpec = SipMotion.FastEffectsColor,
-                            label = "BackupTabBg",
-                        )
-                        val tabFg by animateColorAsState(
-                            targetValue = if (active) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            label = {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                )
                             },
-                            animationSpec = SipMotion.FastEffectsColor,
-                            label = "BackupTabFg",
+                            shape = if (active) SipShapeTokens.Full else SipShapeTokens.Medium,
+                            border = null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                            modifier = Modifier.weight(1f),
                         )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .expressivePressScale(tabInteraction, pressedScale = 0.94f)
-                                .clip(SipShapeTokens.Full)
-                                .background(tabBg)
-                                .clickable(
-                                    interactionSource = tabInteraction,
-                                    indication = ripple(),
-                                    role = Role.Tab,
-                                ) {
-                                    selectedTab = tabIdx
-                                    statusNotice = null
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = title,
-                                style = SipTypeTokens.LabelLarge,
-                                color = tabFg,
-                            )
-                        }
                     }
                 }
 
@@ -831,23 +803,19 @@ fun BackupDialog(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Switch(
+                        M3ESwitch(
                             checked = backupSettings.autoBackupEnabled,
                             onCheckedChange = { enabled ->
                                 onUpdateBackupSettings(backupSettings.copy(autoBackupEnabled = enabled))
                             },
+                            contentDescription = "Auto local folder backup",
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp)
-                            .clip(SipShapeTokens.Full)
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .clickable(role = Role.Button, onClick = onSelectBackupFolder)
-                            .padding(horizontal = SipSpacing.GutterLg),
-                        contentAlignment = Alignment.Center,
+                    FilledTonalButton(
+                        onClick = onSelectBackupFolder,
+                        shape = SipShapeTokens.Full,
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
                     ) {
                         Text(
                             text = if (backupSettings.folderLabel.isBlank()) {
@@ -855,8 +823,7 @@ fun BackupDialog(
                             } else {
                                 "Change folder (${backupSettings.folderLabel})"
                             },
-                            style = SipTypeTokens.LabelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -873,33 +840,28 @@ fun BackupDialog(
                     ) {
                         BackupFrequency.entries.forEach { freq ->
                             val active = backupSettings.frequency == freq
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(34.dp)
-                                    .clip(SipShapeTokens.Full)
-                                    .background(
-                                        if (active) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainer
-                                        },
+                            FilterChip(
+                                selected = active,
+                                onClick = {
+                                    onUpdateBackupSettings(backupSettings.copy(frequency = freq))
+                                },
+                                label = {
+                                    Text(
+                                        text = freq.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
                                     )
-                                    .clickable(role = Role.RadioButton) {
-                                        onUpdateBackupSettings(backupSettings.copy(frequency = freq))
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = freq.label,
-                                    style = SipTypeTokens.LabelSmall,
-                                    color = if (active) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
+                                },
+                                shape = if (active) SipShapeTokens.Full else SipShapeTokens.Medium,
+                                border = null,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
 
@@ -920,11 +882,12 @@ fun BackupDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(
+                        M3ESwitch(
                             checked = backupSettings.encryptBackups,
                             onCheckedChange = { encrypt ->
                                 onUpdateBackupSettings(backupSettings.copy(encryptBackups = encrypt))
                             },
+                            contentDescription = "Encrypt backup file",
                         )
                     }
 
@@ -956,63 +919,57 @@ fun BackupDialog(
                         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
                     ) {
                         if (onRunFolderBackupNow != null) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .clip(SipShapeTokens.Full)
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .clickable(enabled = backupSettings.folderUri.isNotBlank(), role = Role.Button) {
-                                        onRunFolderBackupNow()
-                                        isErrorNotice = false
-                                        statusNotice = "Backup queued to ${backupSettings.folderLabel.ifBlank { "folder" }}"
-                                    },
-                                contentAlignment = Alignment.Center,
+                            Button(
+                                onClick = {
+                                    onRunFolderBackupNow()
+                                    isErrorNotice = false
+                                    statusNotice = "Backup queued to ${backupSettings.folderLabel.ifBlank { "folder" }}"
+                                },
+                                enabled = backupSettings.folderUri.isNotBlank(),
+                                shape = SipShapeTokens.Full,
+                                modifier = Modifier.weight(1f).height(40.dp),
                             ) {
                                 Text(
                                     text = "Back up now",
-                                    style = SipTypeTokens.LabelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
                                 )
                             }
                         }
                         if (onRestoreFromFolder != null) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .clip(SipShapeTokens.Full)
-                                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                                    .clickable(enabled = backupSettings.folderUri.isNotBlank(), role = Role.Button) {
-                                        onRestoreFromFolder { result ->
-                                            result
-                                                .onSuccess { loaded ->
-                                                    if (BackupCrypto.isEncryptedBackup(loaded) && backupSettings.passphrase.isBlank()) {
-                                                        importInput = loaded
-                                                        selectedTab = 1
-                                                        isErrorNotice = true
-                                                        statusNotice = "Enter password to decrypt folder backup"
-                                                    } else {
-                                                        onImportJson(loaded, backupSettings.passphrase)
-                                                            .onSuccess { onDismiss() }
-                                                            .onFailure { err ->
-                                                                isErrorNotice = true
-                                                                statusNotice = err.message ?: "Restore failed"
-                                                            }
-                                                    }
-                                                }
-                                                .onFailure { err ->
+                            FilledTonalButton(
+                                onClick = {
+                                    onRestoreFromFolder { result ->
+                                        result
+                                            .onSuccess { loaded ->
+                                                if (BackupCrypto.isEncryptedBackup(loaded) && backupSettings.passphrase.isBlank()) {
+                                                    importInput = loaded
+                                                    selectedTab = 1
                                                     isErrorNotice = true
-                                                    statusNotice = err.message ?: "No backup found in folder"
+                                                    statusNotice = "Enter password to decrypt folder backup"
+                                                } else {
+                                                    onImportJson(loaded, backupSettings.passphrase)
+                                                        .onSuccess { onDismiss() }
+                                                        .onFailure { err ->
+                                                            isErrorNotice = true
+                                                            statusNotice = err.message ?: "Restore failed"
+                                                        }
                                                 }
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
+                                            }
+                                            .onFailure { err ->
+                                                isErrorNotice = true
+                                                statusNotice = err.message ?: "No backup found in folder"
+                                            }
+                                    }
+                                },
+                                enabled = backupSettings.folderUri.isNotBlank(),
+                                shape = SipShapeTokens.Full,
+                                modifier = Modifier.weight(1f).height(40.dp),
                             ) {
                                 Text(
                                     text = "Restore",
-                                    style = SipTypeTokens.LabelLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -1027,42 +984,36 @@ fun BackupDialog(
                     }
                 } else if (importMode) {
                     if (onPickJsonFile != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(40.dp)
-                                .clip(SipShapeTokens.Full)
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
-                                .clickable(role = Role.Button) {
-                                    onPickJsonFile { result ->
-                                        result
-                                            .onSuccess { loadedJson ->
-                                                importInput = loadedJson
-                                                if (BackupCrypto.isEncryptedBackup(loadedJson) && importPassphrase.isBlank()) {
-                                                    isErrorNotice = false
-                                                    statusNotice = "Encrypted backup loaded — enter password below"
-                                                } else {
-                                                    onImportJson(loadedJson, importPassphrase)
-                                                        .onSuccess { onDismiss() }
-                                                        .onFailure { err ->
-                                                            isErrorNotice = true
-                                                            statusNotice = err.message ?: "Loaded file is not a valid SIP config backup"
-                                                        }
-                                                }
+                        FilledTonalButton(
+                            onClick = {
+                                onPickJsonFile { result ->
+                                    result
+                                        .onSuccess { loadedJson ->
+                                            importInput = loadedJson
+                                            if (BackupCrypto.isEncryptedBackup(loadedJson) && importPassphrase.isBlank()) {
+                                                isErrorNotice = false
+                                                statusNotice = "Encrypted backup loaded — enter password below"
+                                            } else {
+                                                onImportJson(loadedJson, importPassphrase)
+                                                    .onSuccess { onDismiss() }
+                                                    .onFailure { err ->
+                                                        isErrorNotice = true
+                                                        statusNotice = err.message ?: "Loaded file is not a valid SIP config backup"
+                                                    }
                                             }
-                                            .onFailure { err ->
-                                                isErrorNotice = true
-                                                statusNotice = err.message ?: "Failed to read JSON file"
-                                            }
-                                    }
+                                        }
+                                        .onFailure { err ->
+                                            isErrorNotice = true
+                                            statusNotice = err.message ?: "Failed to read JSON file"
+                                        }
                                 }
-                                .padding(horizontal = SipSpacing.GutterLg),
-                            contentAlignment = Alignment.Center,
+                            },
+                            shape = SipShapeTokens.Full,
+                            modifier = Modifier.fillMaxWidth().height(40.dp),
                         ) {
                             Text(
                                 text = "Import from JSON file",
-                                style = SipTypeTokens.LabelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
@@ -1126,30 +1077,24 @@ fun BackupDialog(
                         )
                     }
                     if (onSaveJsonFile != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(40.dp)
-                                .clip(SipShapeTokens.Full)
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
-                                .clickable(role = Role.Button) {
-                                    onSaveJsonFile(exportedJson)
-                                        .onSuccess { savedLocation ->
-                                            isErrorNotice = false
-                                            statusNotice = "Saved to $savedLocation"
-                                        }
-                                        .onFailure { err ->
-                                            isErrorNotice = true
-                                            statusNotice = err.message ?: "Failed to save JSON file"
-                                        }
-                                }
-                                .padding(horizontal = SipSpacing.GutterLg),
-                            contentAlignment = Alignment.Center,
+                        FilledTonalButton(
+                            onClick = {
+                                onSaveJsonFile(exportedJson)
+                                    .onSuccess { savedLocation ->
+                                        isErrorNotice = false
+                                        statusNotice = "Saved to $savedLocation"
+                                    }
+                                    .onFailure { err ->
+                                        isErrorNotice = true
+                                        statusNotice = err.message ?: "Failed to save JSON file"
+                                    }
+                            },
+                            shape = SipShapeTokens.Full,
+                            modifier = Modifier.fillMaxWidth().height(40.dp),
                         ) {
                             Text(
                                 text = "Save to Downloads",
-                                style = SipTypeTokens.LabelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
@@ -1171,52 +1116,41 @@ fun BackupDialog(
                     if (scheduleMode) {
                         // Actions are rendered inside the Schedule pane.
                     } else if (importMode) {
-                        Box(
-                            modifier = Modifier
-                                .height(40.dp)
-                                .clip(SipShapeTokens.Full)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable(enabled = importInput.isNotBlank(), role = Role.Button) {
-                                    onImportJson(importInput, importPassphrase)
-                                        .onSuccess { onDismiss() }
-                                        .onFailure { err ->
-                                            isErrorNotice = true
-                                            statusNotice = err.message ?: "Failed to import backup"
-                                        }
-                                }
-                                .padding(horizontal = SipSpacing.GutterLg),
-                            contentAlignment = Alignment.Center,
+                        Button(
+                            onClick = {
+                                onImportJson(importInput, importPassphrase)
+                                    .onSuccess { onDismiss() }
+                                    .onFailure { err ->
+                                        isErrorNotice = true
+                                        statusNotice = err.message ?: "Failed to import backup"
+                                    }
+                            },
+                            enabled = importInput.isNotBlank(),
+                            shape = SipShapeTokens.Full,
+                            modifier = Modifier.height(40.dp),
                         ) {
                             Text(
                                 text = "Import",
-                                style = SipTypeTokens.LabelLarge,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     } else {
                         val saveInteraction = remember { MutableInteractionSource() }
-                        Box(
+                        Button(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(exportedJson))
+                                isErrorNotice = false
+                                statusNotice = "Copied JSON to clipboard"
+                            },
+                            interactionSource = saveInteraction,
+                            shape = SipShapeTokens.Full,
                             modifier = Modifier
                                 .height(40.dp)
-                                .expressivePressScale(saveInteraction, pressedScale = 0.94f)
-                                .clip(SipShapeTokens.Full)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable(
-                                    interactionSource = saveInteraction,
-                                    indication = ripple(),
-                                    role = Role.Button,
-                                ) {
-                                    clipboard.setText(AnnotatedString(exportedJson))
-                                    isErrorNotice = false
-                                    statusNotice = "Copied JSON to clipboard"
-                                }
-                                .padding(horizontal = SipSpacing.GutterLg),
-                            contentAlignment = Alignment.Center,
+                                .expressivePressScale(saveInteraction, pressedScale = 0.94f),
                         ) {
                             Text(
                                 text = "Copy JSON",
-                                style = SipTypeTokens.LabelLarge,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
@@ -1247,8 +1181,9 @@ fun QuickMessageDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-            shape = SipShapeTokens.Large,
+            shape = SipShapeTokens.ExtraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(SipSpacing.GutterXl),

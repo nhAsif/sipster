@@ -33,9 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import org.sipster.ui.components.M3ESwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -818,7 +818,7 @@ fun CarrierPortalEditorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text("Enabled", style = SipTypeTokens.BodyMedium)
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    M3ESwitch(checked = enabled, onCheckedChange = { enabled = it }, contentDescription = "Enabled")
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -826,7 +826,11 @@ fun CarrierPortalEditorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text("Requires re-authentication", style = SipTypeTokens.BodyMedium)
-                    Switch(checked = requiresReauth, onCheckedChange = { requiresReauth = it })
+                    M3ESwitch(
+                        checked = requiresReauth,
+                        onCheckedChange = { requiresReauth = it },
+                        contentDescription = "Requires re-authentication",
+                    )
                 }
             }
         },
@@ -1085,7 +1089,11 @@ private fun CarrierPortalDetailDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text("Enabled in grid", style = SipTypeTokens.BodyMedium)
-                    Switch(checked = portal.enabled, onCheckedChange = onToggleEnabled)
+                    M3ESwitch(
+                        checked = portal.enabled,
+                        onCheckedChange = onToggleEnabled,
+                        contentDescription = "Enabled in grid",
+                    )
                 }
 
                 if (onOpenPortal != null) {
