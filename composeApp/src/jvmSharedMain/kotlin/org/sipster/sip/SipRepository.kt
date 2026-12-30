@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import org.sipster.domain.AudioDeviceSnapshot
 import org.sipster.domain.CallQualitySnapshot
 import org.sipster.domain.CallRecordingStatus
+import org.sipster.domain.RecordingFileNames
 import org.sipster.domain.SipCallPhase
 import org.sipster.domain.SipCallSnapshot
 import org.sipster.domain.SipGateway
@@ -689,29 +690,20 @@ class SipRepository(
         }
         val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
             .format(ZonedDateTime.now())
-        val dirTag = if (direction == CallDirection.INCOMING) "in" else "out"
-        val number = rawNumber
-            .replace(Regex("[^A-Za-z0-9_+-]"), "")
-            .ifBlank { "call" }
+        val activeAccount = storage.getActiveAccount()
+        val lineName = activeAccount?.label?.ifBlank { activeAccount.username }.orEmpty()
         val resolvedName = if (rawName.isBlank() || rawName == rawNumber) {
             storage.resolveContactName(rawNumber)
         } else {
             rawName
         }
-        val safeName = resolvedName
-            .trim()
-            .replace(Regex("[^A-Za-z0-9_.-]+"), "_")
-            .trim('_')
-            .takeIf { it.isNotBlank() && it != number }
-        val filename = buildString {
-            append(timestamp)
-            append('_').append(dirTag)
-            append('_').append(number)
-            if (safeName != null) {
-                append('_').append(safeName)
-            }
-            append(".wav")
-        }
+        val filename = RecordingFileNames.buildFileName(
+            timestamp = timestamp,
+            isIncoming = direction == CallDirection.INCOMING,
+            lineName = lineName,
+            phoneNumber = rawNumber,
+            contactName = resolvedName,
+        )
         return File(dir, filename).absolutePath
     }
 

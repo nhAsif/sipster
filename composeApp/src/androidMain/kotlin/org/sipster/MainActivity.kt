@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var overlayPermissionEnabled by mutableStateOf(false)
     private var openedForTelecomCall = false
     private var pendingJsonImportCallback: ((Result<String>) -> Unit)? = null
+    private var recordingPlayer: MediaPlayer? = null
 
     private val openJsonDocumentLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -143,6 +146,8 @@ class MainActivity : ComponentActivity() {
                 onOpenOverlayPermissionSettings = ::openOverlayPermissionSettings,
                 onOpenRecording = ::openRecording,
                 onShareRecording = ::shareRecording,
+                onPlayPauseRecording = ::playRecordingInline,
+                onStopRecordingPlayback = ::stopRecordingPlayback,
                 onExportBackupFile = ::saveBackupJsonToDownloads,
                 onImportBackupFile = ::pickBackupJsonFile,
                 onSelectBackupFolder = { openBackupFolderLauncher.launch(null) },
@@ -251,6 +256,51 @@ class MainActivity : ComponentActivity() {
         }.onFailure {
             Toast.makeText(this, "Unable to share recording", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun playRecordingInline(path: String, onComplete: () -> Unit): Boolean {
+        val file = File(path)
+        if (!file.exists()) {
+            Toast.makeText(this, "Recording file not found", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        stopRecordingPlayback()
+        return runCatching {
+            val player = MediaPlayer()
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            file.inputStream().use { fis -> player.setDataSource(fis.fd) }
+            player.setOnCompletionListener {
+                stopRecordingPlayback()
+                onComplete()
+            }
+            player.prepare()
+            player.start()
+            recordingPlayer = player
+            true
+        }.onFailure {
+            stopRecordingPlayback()
+            Toast.makeText(this, "Playback failed", Toast.LENGTH_SHORT).show()
+        }.getOrDefault(false)
+    }
+
+    private fun stopRecordingPlayback() {
+        val player = recordingPlayer ?: return
+        recordingPlayer = null
+        runCatching {
+            if (player.isPlaying) player.stop()
+            player.reset()
+            player.release()
+        }
+    }
+
+    override fun onDestroy() {
+        stopRecordingPlayback()
+        super.onDestroy()
     }
 
     private fun saveBackupJsonToDownloads(json: String): Result<String> = runCatching {

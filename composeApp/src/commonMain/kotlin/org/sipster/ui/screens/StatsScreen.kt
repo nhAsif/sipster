@@ -53,6 +53,7 @@ fun StatsScreen(
     onDeleteRecording: (Long) -> Unit,
     onOpenRecording: ((String) -> Unit)? = null,
     onShareRecording: ((String) -> Unit)? = null,
+    onManageRecordings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (isDesktop) {
@@ -62,6 +63,7 @@ fun StatsScreen(
             onDeleteRecording = onDeleteRecording,
             onOpenRecording = onOpenRecording,
             onShareRecording = onShareRecording,
+            onManageRecordings = onManageRecordings,
             modifier = modifier,
         )
     } else {
@@ -71,6 +73,7 @@ fun StatsScreen(
             onDeleteRecording = onDeleteRecording,
             onOpenRecording = onOpenRecording,
             onShareRecording = onShareRecording,
+            onManageRecordings = onManageRecordings,
             modifier = modifier,
         )
     }
@@ -83,6 +86,7 @@ private fun MobileStatsContent(
     onDeleteRecording: (Long) -> Unit,
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
+    onManageRecordings: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -113,6 +117,7 @@ private fun MobileStatsContent(
                 onDeleteRecording = onDeleteRecording,
                 onOpenRecording = onOpenRecording,
                 onShareRecording = onShareRecording,
+                onManageRecordings = onManageRecordings,
             )
         }
         if (stats.providerStats != null) {
@@ -130,6 +135,7 @@ private fun DesktopStatsContent(
     onDeleteRecording: (Long) -> Unit,
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
+    onManageRecordings: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -170,6 +176,7 @@ private fun DesktopStatsContent(
                         onDeleteRecording = onDeleteRecording,
                         onOpenRecording = onOpenRecording,
                         onShareRecording = onShareRecording,
+                        onManageRecordings = onManageRecordings,
                     )
                 }
 
@@ -337,9 +344,25 @@ private fun RecordingsSection(
     onDeleteRecording: (Long) -> Unit,
     onOpenRecording: ((String) -> Unit)?,
     onShareRecording: ((String) -> Unit)?,
+    onManageRecordings: (() -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
-        SectionOverline("Recordings")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionOverline("Recordings")
+            if (onManageRecordings != null) {
+                TextButton(onClick = onManageRecordings) {
+                    Text(
+                        text = "Manage",
+                        style = SipTypeTokens.LabelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
         if (recordings.isEmpty()) {
             Row(
                 modifier = Modifier

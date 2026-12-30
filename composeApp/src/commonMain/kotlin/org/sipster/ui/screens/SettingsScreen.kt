@@ -67,6 +67,7 @@ fun SettingsScreen(
     onOpenActivityLog: () -> Unit = {},
     onOpenServerInspector: () -> Unit = {},
     onOpenAudioCodecs: () -> Unit = {},
+    onOpenRecordings: () -> Unit = {},
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
@@ -108,6 +109,7 @@ fun SettingsScreen(
                             settings = settings,
                             onOpenAudioPicker = onOpenAudioPicker,
                             onOpenAudioCodecs = onOpenAudioCodecs,
+                            onOpenRecordings = onOpenRecordings,
                             onToggleAudioEffects = onToggleAudioEffects,
                             onToggleAutoRecord = onToggleAutoRecord,
                             onToggleIncomingCalls = onToggleIncomingCalls,
@@ -172,6 +174,7 @@ fun SettingsScreen(
                 settings = settings,
                 onOpenAudioPicker = onOpenAudioPicker,
                 onOpenAudioCodecs = onOpenAudioCodecs,
+                onOpenRecordings = onOpenRecordings,
                 onToggleAudioEffects = onToggleAudioEffects,
                 onToggleAutoRecord = onToggleAutoRecord,
                 onToggleIncomingCalls = onToggleIncomingCalls,
@@ -342,6 +345,7 @@ private fun CallingAudioSettingsGroup(
     settings: AppSettingsSnapshot,
     onOpenAudioPicker: () -> Unit,
     onOpenAudioCodecs: () -> Unit = {},
+    onOpenRecordings: () -> Unit = {},
     onToggleAudioEffects: (Boolean) -> Unit,
     onToggleAutoRecord: (Boolean) -> Unit,
     onToggleIncomingCalls: (Boolean) -> Unit,
@@ -383,6 +387,13 @@ private fun CallingAudioSettingsGroup(
                 leadingIcon = SipIcons.RadioButtonChecked,
                 checked = settings.autoRecordEnabled,
                 onCheckedChange = onToggleAutoRecord,
+            )
+            SettingsActionRow(
+                title = "Recordings",
+                description = "Browse, play, share, and delete saved WAV calls",
+                leadingIcon = SipIcons.GraphicEq,
+                trailingText = "Manage",
+                onClick = onOpenRecordings,
             )
             SettingsToggleRow(
                 title = "Receive incoming calls",

@@ -54,6 +54,7 @@ import org.sipster.ui.screens.DesktopCallingHubScreen
 import org.sipster.ui.screens.IncomingCallScreen
 import org.sipster.ui.screens.KeypadScreen
 import org.sipster.ui.screens.RecentsScreen
+import org.sipster.ui.screens.RecordingsScreen
 import org.sipster.ui.screens.ServerInspectorScreen
 import org.sipster.ui.screens.SettingsScreen
 import org.sipster.ui.screens.StatsScreen
@@ -76,6 +77,7 @@ private enum class DiagnosticsScreen {
     ACTIVITY_LOG,
     SERVER_INSPECTOR,
     AUDIO_CODECS,
+    RECORDINGS,
 }
 
 private enum class RootDestination {
@@ -99,6 +101,8 @@ fun SipsterApp(
     onOpenOverlayPermissionSettings: (() -> Unit)? = null,
     onOpenRecording: ((String) -> Unit)? = null,
     onShareRecording: ((String) -> Unit)? = null,
+    onPlayPauseRecording: ((path: String, onComplete: () -> Unit) -> Boolean)? = null,
+    onStopRecordingPlayback: (() -> Unit)? = null,
     onExportBackupFile: ((String) -> Result<String>)? = null,
     onImportBackupFile: (((Result<String>) -> Unit) -> Unit)? = null,
     onSelectBackupFolder: (() -> Unit)? = null,
@@ -176,6 +180,17 @@ fun SipsterApp(
                     selectedCodecPreference = state.settings.codecPreference,
                     onSelectCodecPreference = viewModel::setCodecPreference,
                     onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (diagnosticsScreen == DiagnosticsScreen.RECORDINGS) {
+                RecordingsScreen(
+                    recordings = state.stats.recordings,
+                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                    onDeleteRecording = viewModel::deleteRecording,
+                    onOpenRecording = onOpenRecording,
+                    onShareRecording = onShareRecording,
+                    onPlayPauseRecording = onPlayPauseRecording,
+                    onStopPlayback = onStopRecordingPlayback,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else if (isDesktop) {
@@ -375,6 +390,7 @@ private fun MobileScaffold(
                         onOpenActivityLog = { onOpenDiagnostics(DiagnosticsScreen.ACTIVITY_LOG) },
                         onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
                         onOpenAudioCodecs = { onOpenDiagnostics(DiagnosticsScreen.AUDIO_CODECS) },
+                        onOpenRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
                         systemCallingAccountEnabled = systemCallingAccountEnabled,
                         onToggleSystemDialerIntegration = { enabled ->
                             onToggleSystemDialerIntegration?.invoke(enabled)
@@ -465,6 +481,7 @@ private fun MobileScaffold(
                                     onDeleteRecording = viewModel::deleteRecording,
                                     onOpenRecording = onOpenRecording,
                                     onShareRecording = onShareRecording,
+                                    onManageRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
                                 )
                             }
                         }
@@ -693,6 +710,7 @@ private fun DesktopScaffold(
                                         onDeleteRecording = viewModel::deleteRecording,
                                         onOpenRecording = onOpenRecording,
                                         onShareRecording = onShareRecording,
+                                        onManageRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
                                     )
                                 }
 
