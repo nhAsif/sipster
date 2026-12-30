@@ -68,6 +68,7 @@ fun SettingsScreen(
     onOpenServerInspector: () -> Unit = {},
     onOpenAudioCodecs: () -> Unit = {},
     onOpenRecordings: () -> Unit = {},
+    onOpenBalances: () -> Unit = {},
     systemCallingAccountEnabled: Boolean = false,
     onToggleSystemDialerIntegration: (Boolean) -> Unit = {},
     onOpenSystemCallingAccounts: (() -> Unit)? = null,
@@ -143,6 +144,7 @@ fun SettingsScreen(
                         DiagnosticsSettingsGroup(
                             onOpenActivityLog = onOpenActivityLog,
                             onOpenServerInspector = onOpenServerInspector,
+                            onOpenBalances = onOpenBalances,
                         )
                     }
                 }
@@ -202,6 +204,7 @@ fun SettingsScreen(
             DiagnosticsSettingsGroup(
                 onOpenActivityLog = onOpenActivityLog,
                 onOpenServerInspector = onOpenServerInspector,
+                onOpenBalances = onOpenBalances,
             )
             DeveloperCreditFooter()
         }
@@ -346,6 +349,7 @@ private fun CallingAudioSettingsGroup(
     onOpenAudioPicker: () -> Unit,
     onOpenAudioCodecs: () -> Unit = {},
     onOpenRecordings: () -> Unit = {},
+    onOpenBalances: () -> Unit = {},
     onToggleAudioEffects: (Boolean) -> Unit,
     onToggleAutoRecord: (Boolean) -> Unit,
     onToggleIncomingCalls: (Boolean) -> Unit,
@@ -518,15 +522,23 @@ private fun NotificationsSettingsGroup(
 private fun DiagnosticsSettingsGroup(
     onOpenActivityLog: () -> Unit,
     onOpenServerInspector: () -> Unit,
+    onOpenBalances: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
-        SectionOverline("Diagnostics")
+        SectionOverline("Diagnostics & tools")
         Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
+            SettingsActionRow(
+                title = "Balances & Carrier Portals",
+                leadingIcon = SipIcons.BarChart,
+                trailingText = "Open",
+                shape = SipShapeTokens.GroupTop,
+                onClick = onOpenBalances,
+            )
             SettingsActionRow(
                 title = "SIP Activity Log",
                 leadingIcon = SipIcons.GraphicEq,
                 trailingText = "Live",
-                shape = SipShapeTokens.GroupTop,
+                shape = SipShapeTokens.ExtraSmall,
                 onClick = onOpenActivityLog,
             )
             SettingsActionRow(

@@ -158,6 +158,14 @@ class MainActivity : ComponentActivity() {
                     BackupScheduler.runImmediateBackup(applicationContext)
                 },
                 onRestoreFromFolder = ::restoreLatestBackupFromFolder,
+                balancePortalStore = runtime.balancePortalStore,
+                onOpenPortalUrl = { url ->
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }.onFailure {
+                        Toast.makeText(this, "Unable to open portal URL", Toast.LENGTH_SHORT).show()
+                    }
+                },
             )
         }
     }

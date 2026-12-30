@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.sipster.domain.HeaderBalanceResolver
+import org.sipster.storage.BalancePortalStore
 import org.sipster.storage.SavedAccount
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipsterTheme
@@ -49,6 +51,7 @@ import org.sipster.ui.components.TransferDialog
 import org.sipster.ui.screens.ActiveCallScreen
 import org.sipster.ui.screens.ActivityLogScreen
 import org.sipster.ui.screens.AudioCodecScreen
+import org.sipster.ui.screens.BalanceScreen
 import org.sipster.ui.screens.ContactsScreen
 import org.sipster.ui.screens.DesktopCallingHubScreen
 import org.sipster.ui.screens.IncomingCallScreen
@@ -78,6 +81,7 @@ private enum class DiagnosticsScreen {
     SERVER_INSPECTOR,
     AUDIO_CODECS,
     RECORDINGS,
+    BALANCES,
 }
 
 private enum class RootDestination {
@@ -110,12 +114,38 @@ fun SipsterApp(
     onRunFolderBackupNow: (() -> Unit)? = null,
     onRestoreFromFolder: (((Result<String>) -> Unit) -> Unit)? = null,
     onImportContactsCsvFile: (((Result<String>) -> Unit) -> Unit)? = null,
+    balancePortalStore: BalancePortalStore? = null,
+    onOpenPortalUrl: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var dialog by remember { mutableStateOf<ActiveDialog>(ActiveDialog.None) }
     var diagnosticsScreen by remember { mutableStateOf(DiagnosticsScreen.NONE) }
+    val resolvedBalanceStore = balancePortalStore ?: remember { BalancePortalStore() }
+    val sipBalances by resolvedBalanceStore.sipBalances.collectAsState()
+    val carrierPortals by resolvedBalanceStore.carrierPortals.collectAsState()
+    val cardOrder by resolvedBalanceStore.cardOrder.collectAsState()
+    val headerSelections by resolvedBalanceStore.headerSelections.collectAsState()
+    val headerCustomized by resolvedBalanceStore.headerCustomized.collectAsState()
+    val balanceGroups = remember(state.accounts, sipBalances, carrierPortals) {
+        HeaderBalanceResolver.buildSourceGroups(
+            accounts = state.accounts,
+            sipBalances = sipBalances,
+            carrierPortals = carrierPortals,
+        )
+    }
+    val selectedHeaderItems = remember(balanceGroups, headerSelections, headerCustomized, state.activeAccount?.id) {
+        HeaderBalanceResolver.resolveHeaderItems(
+            groups = balanceGroups,
+            selectedKeys = headerSelections,
+            isCustomized = headerCustomized,
+            activeAccountId = state.activeAccount?.id,
+        )
+    }
+    val hasExpiredBalanceSession = remember(selectedHeaderItems) {
+        HeaderBalanceResolver.hasExpiredSelectedSession(selectedHeaderItems)
+    }
 
     PlatformBackHandler(enabled = dialog != ActiveDialog.None || diagnosticsScreen != DiagnosticsScreen.NONE || state.canNavigateBack) {
         when {
@@ -193,6 +223,28 @@ fun SipsterApp(
                     onStopPlayback = onStopRecordingPlayback,
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (diagnosticsScreen == DiagnosticsScreen.BALANCES) {
+                BalanceScreen(
+                    accounts = state.accounts,
+                    registration = state.registration,
+                    activeAccountId = state.activeAccount?.id,
+                    sipBalances = sipBalances,
+                    carrierPortals = carrierPortals,
+                    cardOrder = cardOrder,
+                    headerSelections = headerSelections,
+                    headerCustomized = headerCustomized,
+                    onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
+                    onRefreshAll = { viewModel.refreshProviderStats() },
+                    onRefreshAccount = { viewModel.refreshProviderStats() },
+                    onOpenPortalUrl = onOpenPortalUrl,
+                    onSaveCarrierPortal = resolvedBalanceStore::upsertCarrierPortal,
+                    onDeleteCarrierPortal = resolvedBalanceStore::removeCarrierPortal,
+                    onToggleCarrierEnabled = resolvedBalanceStore::toggleCarrierPortalEnabled,
+                    onSaveCardOrder = resolvedBalanceStore::saveCardOrder,
+                    onSaveHeaderSelections = resolvedBalanceStore::saveHeaderSelections,
+                    onResetHeaderSelections = resolvedBalanceStore::resetHeaderSelections,
+                    modifier = Modifier.fillMaxSize(),
+                )
             } else if (isDesktop) {
                 DesktopScaffold(
                     state = state,
@@ -200,6 +252,7 @@ fun SipsterApp(
                     viewModel = viewModel,
                     onOpenDialog = { dialog = it },
                     onOpenDiagnostics = { diagnosticsScreen = it },
+                    hasExpiredBalanceSession = hasExpiredBalanceSession,
                     onCheckAppUpdate = onCheckAppUpdate,
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
@@ -217,6 +270,7 @@ fun SipsterApp(
                     viewModel = viewModel,
                     onOpenDialog = { dialog = it },
                     onOpenDiagnostics = { diagnosticsScreen = it },
+                    hasExpiredBalanceSession = hasExpiredBalanceSession,
                     onCheckAppUpdate = onCheckAppUpdate,
                     systemCallingAccountEnabled = systemCallingAccountEnabled,
                     onToggleSystemDialerIntegration = onToggleSystemDialerIntegration,
@@ -273,6 +327,7 @@ private fun MobileScaffold(
     viewModel: SipViewModel,
     onOpenDialog: (ActiveDialog) -> Unit,
     onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
+    hasExpiredBalanceSession: Boolean,
     onCheckAppUpdate: (() -> Unit)?,
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
@@ -391,6 +446,7 @@ private fun MobileScaffold(
                         onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
                         onOpenAudioCodecs = { onOpenDiagnostics(DiagnosticsScreen.AUDIO_CODECS) },
                         onOpenRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
+                        onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                         systemCallingAccountEnabled = systemCallingAccountEnabled,
                         onToggleSystemDialerIntegration = { enabled ->
                             onToggleSystemDialerIntegration?.invoke(enabled)
@@ -410,6 +466,8 @@ private fun MobileScaffold(
                         SipTopAppBar(
                             registration = state.registration,
                             balanceCompactText = state.balanceCompactText,
+                            hasExpiredBalanceSession = hasExpiredBalanceSession,
+                            onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                             onOpenSettings = viewModel::openSettings,
                             selectedTab = state.selectedTab,
                             onSyncServer = { viewModel.refreshProviderStats() },
@@ -505,6 +563,7 @@ private fun DesktopScaffold(
     viewModel: SipViewModel,
     onOpenDialog: (ActiveDialog) -> Unit,
     onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
+    hasExpiredBalanceSession: Boolean,
     onCheckAppUpdate: (() -> Unit)?,
     systemCallingAccountEnabled: Boolean,
     onToggleSystemDialerIntegration: ((Boolean) -> Unit)?,
@@ -561,6 +620,8 @@ private fun DesktopScaffold(
                 registration = state.registration,
                 accountSummary = accountSummary,
                 balanceCompactText = state.balanceCompactText,
+                hasExpiredBalanceSession = hasExpiredBalanceSession,
+                onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                 trailingLockCodec = if (destination == RootDestination.ACTIVE_CALL) {
                     formatActiveCallMetadata(state.call, state.activeAccount, state.registration)
                 } else {
@@ -659,6 +720,7 @@ private fun DesktopScaffold(
                             },
                             onOpenActivityLog = { onOpenDiagnostics(DiagnosticsScreen.ACTIVITY_LOG) },
                             onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
+                            onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                             systemCallingAccountEnabled = systemCallingAccountEnabled,
                             onToggleSystemDialerIntegration = { enabled ->
                                 onToggleSystemDialerIntegration?.invoke(enabled)

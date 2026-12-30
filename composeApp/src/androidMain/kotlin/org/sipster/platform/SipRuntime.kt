@@ -26,6 +26,7 @@ import org.sipster.domain.SipServiceNotificationPolicy
 import org.sipster.util.SipLogger
 import org.sipster.sip.SipRepository
 import org.sipster.storage.AndroidKeystoreCredentialCipher
+import org.sipster.storage.BalancePortalStore
 import org.sipster.storage.CredentialCipher
 import org.sipster.storage.SipStorage
 import org.sipster.viewmodel.SipViewModel
@@ -43,6 +44,10 @@ class SipRuntime private constructor(context: Context) {
 
     val settings: Settings = Settings()
     private val credentialCipher: CredentialCipher = AndroidKeystoreCredentialCipher()
+    val balancePortalStore: BalancePortalStore = BalancePortalStore(
+        settings = settings,
+        cipher = credentialCipher,
+    )
     private val database: SipsterDatabase = SipsterDatabase(DatabaseDriverFactory(appContext).createDriver())
     val storage: SipStorage = SipStorage(
         database = database,

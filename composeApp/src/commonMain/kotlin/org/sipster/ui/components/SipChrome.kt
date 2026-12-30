@@ -67,6 +67,8 @@ import org.sipster.viewmodel.MainTab
 fun SipTopAppBar(
     registration: SipRegistrationSnapshot,
     balanceCompactText: String,
+    hasExpiredBalanceSession: Boolean = false,
+    onOpenBalances: (() -> Unit)? = null,
     onOpenSettings: () -> Unit,
     selectedTab: MainTab = MainTab.RECENTS,
     onSyncServer: (() -> Unit)? = null,
@@ -121,13 +123,41 @@ fun SipTopAppBar(
                     tint = statusColor,
                     modifier = Modifier.size(8.dp),
                 )
-                if (balanceCompactText.isNotBlank()) {
-                    Text(
-                        text = "· $balanceCompactText",
-                        style = SipTypeTokens.LabelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
+                if (balanceCompactText.isNotBlank() || hasExpiredBalanceSession || onOpenBalances != null) {
+                    val balanceModifier = if (onOpenBalances != null) {
+                        Modifier
+                            .clip(SipShapeTokens.Full)
+                            .clickable(role = Role.Button, onClickLabel = "Open balances", onClick = onOpenBalances)
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    } else {
+                        Modifier
+                    }
+                    Row(
+                        modifier = balanceModifier,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (balanceCompactText.isNotBlank()) {
+                            Text(
+                                text = "· $balanceCompactText",
+                                style = SipTypeTokens.LabelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        if (hasExpiredBalanceSession) {
+                            Text(
+                                text = "Expired",
+                                style = SipTypeTokens.LabelSmall,
+                                color = MaterialTheme.colorScheme.onError,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .clip(SipShapeTokens.Full)
+                                    .background(MaterialTheme.colorScheme.error)
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -256,6 +286,8 @@ fun DesktopTopAppBar(
     registration: SipRegistrationSnapshot,
     accountSummary: String,
     balanceCompactText: String,
+    hasExpiredBalanceSession: Boolean = false,
+    onOpenBalances: (() -> Unit)? = null,
     trailingLockCodec: String? = null,
     onSyncServer: (() -> Unit)? = null,
     isSyncing: Boolean = false,
@@ -329,12 +361,39 @@ fun DesktopTopAppBar(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (balanceCompactText.isNotBlank()) {
-                        Text(
-                            text = balanceCompactText,
-                            style = SipTypeTokens.TitleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    if (balanceCompactText.isNotBlank() || hasExpiredBalanceSession) {
+                        val balanceModifier = if (onOpenBalances != null) {
+                            Modifier
+                                .clip(SipShapeTokens.Full)
+                                .clickable(role = Role.Button, onClickLabel = "Open balances", onClick = onOpenBalances)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        } else {
+                            Modifier
+                        }
+                        Row(
+                            modifier = balanceModifier,
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (balanceCompactText.isNotBlank()) {
+                                Text(
+                                    text = balanceCompactText,
+                                    style = SipTypeTokens.TitleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (hasExpiredBalanceSession) {
+                                Text(
+                                    text = "Expired",
+                                    style = SipTypeTokens.LabelSmall,
+                                    color = MaterialTheme.colorScheme.onError,
+                                    modifier = Modifier
+                                        .clip(SipShapeTokens.Full)
+                                        .background(MaterialTheme.colorScheme.error)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
                     }
                     if (onSyncServer != null) {
                         Box(
