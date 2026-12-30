@@ -132,6 +132,8 @@ fun SipsterApp(
     onCancelAlarm: ((String) -> Unit)? = null,
     onDismissScheduledAlert: ((ScheduledCall) -> Unit)? = null,
     onSnoozeScheduledAlert: ((ScheduledCall) -> Unit)? = null,
+    requestedRoute: String? = null,
+    onRequestedRouteHandled: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -186,6 +188,39 @@ fun SipsterApp(
         if (!message.isNullOrBlank()) {
             snackbarHostState.showSnackbar(message)
             viewModel.clearStatusMessage()
+        }
+    }
+
+    LaunchedEffect(requestedRoute) {
+        when (requestedRoute) {
+            "balances" -> {
+                viewModel.closeSettings()
+                diagnosticsScreen = DiagnosticsScreen.BALANCES
+                onRequestedRouteHandled?.invoke()
+            }
+            "call_scheduler" -> {
+                viewModel.closeSettings()
+                diagnosticsScreen = DiagnosticsScreen.CALL_SCHEDULER
+                onRequestedRouteHandled?.invoke()
+            }
+            "contacts" -> {
+                diagnosticsScreen = DiagnosticsScreen.NONE
+                viewModel.closeSettings()
+                viewModel.selectTab(MainTab.CONTACTS)
+                onRequestedRouteHandled?.invoke()
+            }
+            "keypad" -> {
+                diagnosticsScreen = DiagnosticsScreen.NONE
+                viewModel.closeSettings()
+                viewModel.selectTab(MainTab.KEYPAD)
+                onRequestedRouteHandled?.invoke()
+            }
+            "recents" -> {
+                diagnosticsScreen = DiagnosticsScreen.NONE
+                viewModel.closeSettings()
+                viewModel.selectTab(MainTab.RECENTS)
+                onRequestedRouteHandled?.invoke()
+            }
         }
     }
 

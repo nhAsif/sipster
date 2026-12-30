@@ -41,6 +41,8 @@ import org.sipster.scheduler.ScheduledCallAlertService
 import org.sipster.scheduler.ScheduledCallAlertState
 import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.MainTab
+import org.sipster.widget.AppWidgetUpdater
+import org.sipster.widget.WidgetContract
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var systemCallingAccountEnabled by mutableStateOf(false)
     private var overlayPermissionEnabled by mutableStateOf(false)
     private var canScheduleExactAlarms by mutableStateOf(true)
+    private var requestedRoute by mutableStateOf<String?>(null)
     private var openedForTelecomCall = false
     private var pendingJsonImportCallback: ((Result<String>) -> Unit)? = null
     private var recordingPlayer: MediaPlayer? = null
@@ -192,6 +195,8 @@ class MainActivity : ComponentActivity() {
                     )
                     CallSchedulerManager.schedule(applicationContext, snoozed)
                 },
+                requestedRoute = requestedRoute,
+                onRequestedRouteHandled = { requestedRoute = null },
             )
         }
     }
@@ -211,6 +216,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshSystemCallingAccountState()
+        AppWidgetUpdater.refreshAllWidgets(applicationContext)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -479,6 +485,28 @@ class MainActivity : ComponentActivity() {
         if (intent.action == CallSchedulerManager.ACTION_SCHEDULED_CALL_ALERT) {
             CallSchedulerManager.readScheduledCallFromIntent(intent)?.let { call ->
                 ScheduledCallAlertState.trigger(call)
+            }
+            return
+        }
+        if (intent.action != null && WidgetContract.isWidgetAction(intent.action)) {
+            when (intent.action) {
+                WidgetContract.ACTION_WIDGET_CALL -> {
+                    val number = intent.getStringExtra(WidgetContract.EXTRA_WIDGET_CALL_NUMBER).orEmpty().trim()
+                    val name = intent.getStringExtra(WidgetContract.EXTRA_WIDGET_CALL_NAME).orEmpty().trim()
+                    val lineId = intent.getStringExtra(WidgetContract.EXTRA_WIDGET_CALL_LINE_ID).orEmpty().trim()
+                    if (lineId.isNotBlank()) {
+                        runtime.viewModel.selectAccount(lineId)
+                    }
+                    if (number.isNotBlank()) {
+                        runtime.viewModel.setDialedInput(number)
+                        runtime.viewModel.placeCall(number, name)
+                    }
+                }
+                WidgetContract.ACTION_WIDGET_OPEN_BALANCE -> requestedRoute = "balances"
+                WidgetContract.ACTION_WIDGET_OPEN_SCHEDULER -> requestedRoute = "call_scheduler"
+                WidgetContract.ACTION_WIDGET_OPEN_CONTACTS -> requestedRoute = "contacts"
+                WidgetContract.ACTION_WIDGET_OPEN_DIALPAD -> requestedRoute = "keypad"
+                WidgetContract.ACTION_WIDGET_OPEN_HOME -> requestedRoute = "recents"
             }
             return
         }

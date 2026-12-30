@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_balance_name">Balances</string>
+    <string name="widget_balance_desc">View SIP account and linked carrier balances at a glance.</string>
+
+    <string name="widget_favorites_name">Contacts</string>
+    <string name="widget_favorites_desc">Quick-call your top SIPster contacts right from the home screen.</string>
+
+    <string name="widget_custom_contact_name">Quick Call Contact</string>
+    <string name="widget_custom_contact_desc">Pin a single contact shortcut for one-tap SIP calling.</string>
+
+    <string name="widget_quick_actions_name">Quick Dial &amp; Schedule</string>
+    <string name="widget_quick_actions_desc">Jump to Keypad, Redial, Schedule, or Balances in one tap.</string>
+</resources>
