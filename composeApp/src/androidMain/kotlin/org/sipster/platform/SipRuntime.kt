@@ -21,6 +21,8 @@ import org.sipster.domain.AmarIpClient
 import org.sipster.domain.OfflineMissedCallSyncManager
 import org.sipster.domain.SipCallPhase
 import org.sipster.domain.SipKeepAlivePolicy
+import org.sipster.domain.SipRegistrationSnapshot
+import org.sipster.domain.SipServiceNotificationPolicy
 import org.sipster.util.SipLogger
 import org.sipster.sip.SipRepository
 import org.sipster.storage.AndroidKeystoreCredentialCipher
@@ -95,7 +97,10 @@ class SipRuntime private constructor(context: Context) {
 
     private sealed interface ServiceMode {
         data object Stopped : ServiceMode
-        data class Status(val text: String) : ServiceMode
+        data class Status(
+            val text: String,
+            val expandedLines: List<String> = emptyList(),
+        ) : ServiceMode
         data class Call(
             val caller: String,
             val incoming: Boolean,
@@ -384,8 +389,20 @@ class SipRuntime private constructor(context: Context) {
                 silenced = viewModel.uiState.value.call.isIncomingSilenced,
             )
             reg.registered && settingsSnapshot.statusNotificationsEnabled -> {
-                val label = reg.accountName.ifBlank { "Registered" }
-                ServiceMode.Status("Connected · $label")
+                val accounts = storage.listAccounts()
+                val activeId = storage.getActiveAccountId() ?: accounts.firstOrNull()?.id
+                val summary = SipServiceNotificationPolicy.buildSummary(
+                    accounts = accounts,
+                    activeAccountId = activeId,
+                    registration = SipRegistrationSnapshot(
+                        registered = reg.registered,
+                        status = reg.status,
+                        accountName = reg.accountName,
+                        transport = reg.transport,
+                    ),
+                    isConnected = SipNetworkMonitor.hasValidatedInternet(),
+                )
+                ServiceMode.Status(summary.collapsedText, summary.expandedLines)
             }
             else -> ServiceMode.Stopped
         }
@@ -402,7 +419,11 @@ class SipRuntime private constructor(context: Context) {
                 fromTelecom = nextMode.fromTelecom,
                 silenced = nextMode.silenced,
             )
-            is ServiceMode.Status -> SipCallService.startStatus(appContext, nextMode.text)
+            is ServiceMode.Status -> SipCallService.startStatus(
+                appContext,
+                nextMode.text,
+                nextMode.expandedLines,
+            )
             ServiceMode.Stopped -> SipCallService.stop(appContext)
         }
     }

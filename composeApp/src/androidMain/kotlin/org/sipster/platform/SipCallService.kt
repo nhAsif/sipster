@@ -41,6 +41,7 @@ class SipCallService : Service() {
         private const val ACTION_HANGUP = "org.sipster.action.HANGUP"
 
         private const val EXTRA_STATUS_TEXT = "status_text"
+        private const val EXTRA_STATUS_LINES = "status_lines"
         private const val EXTRA_CALLER = "caller"
         private const val EXTRA_INCOMING = "incoming"
         private const val EXTRA_ON_HOLD = "on_hold"
@@ -50,10 +51,15 @@ class SipCallService : Service() {
         private const val NOTIFICATION_CALL = 2
         private const val TAG = "SipCallService"
 
-        fun startStatus(context: Context, statusText: String = "Registered") {
+        fun startStatus(
+            context: Context,
+            statusText: String = "Registered",
+            expandedLines: List<String> = emptyList(),
+        ) {
             val intent = Intent(context, SipCallService::class.java)
                 .setAction(ACTION_STATUS)
                 .putExtra(EXTRA_STATUS_TEXT, statusText)
+                .putStringArrayListExtra(EXTRA_STATUS_LINES, ArrayList(expandedLines))
             startCompat(context, intent)
         }
 
@@ -109,7 +115,8 @@ class SipCallService : Service() {
             ACTION_STATUS -> {
                 manager?.cancel(NOTIFICATION_CALL)
                 val statusText = intent.getStringExtra(EXTRA_STATUS_TEXT).orEmpty().ifBlank { "Registered" }
-                startForegroundCompat(NOTIFICATION_STATUS, statusNotification(statusText))
+                val expandedLines = intent.getStringArrayListExtra(EXTRA_STATUS_LINES).orEmpty()
+                startForegroundCompat(NOTIFICATION_STATUS, statusNotification(statusText, expandedLines))
             }
 
             ACTION_CALL -> {
@@ -254,8 +261,11 @@ class SipCallService : Service() {
         manager.createNotificationChannel(ongoing)
     }
 
-    private fun statusNotification(statusText: String): Notification =
-        Notification.Builder(this, CHANNEL_STATUS)
+    private fun statusNotification(
+        statusText: String,
+        expandedLines: List<String> = emptyList(),
+    ): Notification {
+        val builder = Notification.Builder(this, CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_stat_sipster)
             .setContentTitle("SIPster")
             .setContentText(statusText)
@@ -263,7 +273,12 @@ class SipCallService : Service() {
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setContentIntent(openMainActivity(incoming = false))
-            .build()
+        if (expandedLines.isNotEmpty()) {
+            builder.style = Notification.BigTextStyle()
+                .bigText(expandedLines.joinToString("\n"))
+        }
+        return builder.build()
+    }
 
     private fun callNotification(
         caller: String,
