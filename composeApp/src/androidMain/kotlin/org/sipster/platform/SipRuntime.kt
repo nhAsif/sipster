@@ -14,10 +14,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import org.sipster.db.DatabaseDriverFactory
 import org.sipster.db.SipsterDatabase
 import org.sipster.domain.AmarIpClient
+import org.sipster.domain.OfflineMissedCallSyncManager
 import org.sipster.domain.SipCallPhase
+import org.sipster.domain.SipKeepAlivePolicy
+import org.sipster.util.SipLogger
 import org.sipster.sip.SipRepository
 import org.sipster.storage.AndroidKeystoreCredentialCipher
 import org.sipster.storage.CredentialCipher
@@ -47,6 +51,16 @@ class SipRuntime private constructor(context: Context) {
         settings = settings,
         credentialCipher = credentialCipher,
     )
+
+    val missedCallSyncManager: OfflineMissedCallSyncManager = OfflineMissedCallSyncManager(
+        storage = storage,
+        settings = settings,
+        credentialCipher = credentialCipher,
+        onLog = { message, isError -> SipLogger.log("CDR", message, isError) },
+    )
+
+    @Volatile
+    private var lastRegisteredState: Boolean = false
 
     val repository: SipRepository = SipRepository(
         storage = storage,
@@ -126,8 +140,21 @@ class SipRuntime private constructor(context: Context) {
 
         repository.registrationState
             .onEach { reg ->
+                val wasRegistered = lastRegisteredState
+                lastRegisteredState = reg.registered
+                if (reg.registered && !wasRegistered) {
+                    scope.launch { missedCallSyncManager.sync(isReconnect = true) }
+                }
                 val activeAccount = storage.getActiveAccount()
-                if (reg.registered || (activeAccount != null && storage.getSettings().incomingCallsEnabled)) {
+                val incomingEnabled = storage.getSettings().incomingCallsEnabled
+                val keepAliveEnabled = SipKeepAlivePolicy.shouldScheduleBackgroundKeepAlive(
+                    hasEnabledAccounts = activeAccount != null,
+                    incomingCallsEnabled = incomingEnabled,
+                    isExplicitStop = SipKeepAliveScheduler.isExplicitlyStopped(appContext),
+                )
+                if (reg.registered || (activeAccount != null && incomingEnabled)) {
+                    SipKeepAliveScheduler.setExplicitlyStopped(appContext, false)
+                    SipKeepAliveScheduler.sync(appContext, enabled = keepAliveEnabled)
                     SipNetworkMonitor.start(
                         context = appContext,
                         isRegistered = { repository.registrationState.value.registered },
@@ -141,8 +168,9 @@ class SipRuntime private constructor(context: Context) {
                     )
                 } else if (
                     activeAccount == null ||
-                    (!storage.getSettings().incomingCallsEnabled && repository.callState.value.phase == CallPhase.IDLE)
+                    (!incomingEnabled && repository.callState.value.phase == CallPhase.IDLE)
                 ) {
+                    SipKeepAliveScheduler.sync(appContext, enabled = false)
                     SipNetworkMonitor.stop()
                 }
                 updateForegroundService()
@@ -184,6 +212,7 @@ class SipRuntime private constructor(context: Context) {
             updateForegroundService(force = true)
         }
         AndroidContactsSync.syncAsync(appContext, storage, settings)
+        scope.launch { missedCallSyncManager.sync(isReconnect = false) }
     }
 
     fun onAppBackground() {
