@@ -101,6 +101,7 @@ class SipRuntime private constructor(context: Context) {
             val incoming: Boolean,
             val onHold: Boolean,
             val fromTelecom: Boolean = false,
+            val silenced: Boolean = false,
         ) : ServiceMode
     }
 
@@ -229,6 +230,14 @@ class SipRuntime private constructor(context: Context) {
 
     fun answerCall() {
         viewModel.answerCall()
+    }
+
+    fun silenceIncomingCall() {
+        val callState = viewModel.uiState.value.call
+        if (!callState.isIncoming || callState.isIncomingSilenced) return
+        viewModel.toggleSilenceIncoming()
+        SipCallService.silenceRinger(appContext)
+        updateForegroundService(force = true)
     }
 
     fun hangupCall() {
@@ -372,6 +381,7 @@ class SipRuntime private constructor(context: Context) {
                 incoming = callState.phase == CallPhase.INCOMING,
                 onHold = callState.phase == CallPhase.HOLD,
                 fromTelecom = telecomInitiatedCall,
+                silenced = viewModel.uiState.value.call.isIncomingSilenced,
             )
             reg.registered && settingsSnapshot.statusNotificationsEnabled -> {
                 val label = reg.accountName.ifBlank { "Registered" }
@@ -390,6 +400,7 @@ class SipRuntime private constructor(context: Context) {
                 incoming = nextMode.incoming,
                 onHold = nextMode.onHold,
                 fromTelecom = nextMode.fromTelecom,
+                silenced = nextMode.silenced,
             )
             is ServiceMode.Status -> SipCallService.startStatus(appContext, nextMode.text)
             ServiceMode.Stopped -> SipCallService.stop(appContext)

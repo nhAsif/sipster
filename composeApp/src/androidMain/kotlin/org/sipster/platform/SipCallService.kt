@@ -28,10 +28,12 @@ class SipCallService : Service() {
     companion object {
         const val CHANNEL_STATUS = "sip_status"
         const val CHANNEL_INCOMING = "sip_incoming_call"
+        const val CHANNEL_INCOMING_SILENT = "sip_incoming_call_silent"
         const val CHANNEL_OUTGOING = "sip_outgoing_call"
         const val CHANNEL_ONGOING = "sip_ongoing_call"
 
         const val ACTION_INCOMING_CALL = "org.sipster.action.INCOMING_CALL"
+        const val ACTION_SILENCE_RINGER = "org.sipster.action.SILENCE_RINGER"
         const val EXTRA_FROM_TELECOM = "org.sipster.extra.FROM_TELECOM"
         private const val ACTION_STATUS = "org.sipster.action.STATUS"
         private const val ACTION_CALL = "org.sipster.action.CALL"
@@ -42,6 +44,7 @@ class SipCallService : Service() {
         private const val EXTRA_CALLER = "caller"
         private const val EXTRA_INCOMING = "incoming"
         private const val EXTRA_ON_HOLD = "on_hold"
+        private const val EXTRA_SILENCED = "silenced"
 
         private const val NOTIFICATION_STATUS = 1
         private const val NOTIFICATION_CALL = 2
@@ -60,6 +63,7 @@ class SipCallService : Service() {
             incoming: Boolean,
             onHold: Boolean = false,
             fromTelecom: Boolean = false,
+            silenced: Boolean = false,
         ) {
             val intent = Intent(context, SipCallService::class.java)
                 .setAction(ACTION_CALL)
@@ -67,6 +71,13 @@ class SipCallService : Service() {
                 .putExtra(EXTRA_INCOMING, incoming)
                 .putExtra(EXTRA_ON_HOLD, onHold)
                 .putExtra(EXTRA_FROM_TELECOM, fromTelecom)
+                .putExtra(EXTRA_SILENCED, silenced)
+            startCompat(context, intent)
+        }
+
+        fun silenceRinger(context: Context) {
+            val intent = Intent(context, SipCallService::class.java)
+                .setAction(ACTION_SILENCE_RINGER)
             startCompat(context, intent)
         }
 
@@ -107,11 +118,21 @@ class SipCallService : Service() {
                 val incoming = intent.getBooleanExtra(EXTRA_INCOMING, false)
                 val onHold = intent.getBooleanExtra(EXTRA_ON_HOLD, false)
                 val fromTelecom = intent.getBooleanExtra(EXTRA_FROM_TELECOM, false)
+                val silenced = intent.getBooleanExtra(EXTRA_SILENCED, false)
                 val includeMic = !incoming && !onHold
                 startForegroundCompat(
                     NOTIFICATION_CALL,
-                    callNotification(caller, incoming, onHold, fromTelecom),
+                    callNotification(caller, incoming, onHold, fromTelecom, silenced),
                     includeMic = includeMic,
+                )
+            }
+
+            ACTION_SILENCE_RINGER -> {
+                val caller = SipRuntime.getOrInit(applicationContext).viewModel.uiState.value.call.callerTitle
+                startForegroundCompat(
+                    NOTIFICATION_CALL,
+                    callNotification(caller, incoming = true, onHold = false, fromTelecom = false, silenced = true),
+                    includeMic = false,
                 )
             }
 
@@ -215,8 +236,20 @@ class SipCallService : Service() {
             setSound(null, null)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
+        val incomingSilent = NotificationChannel(
+            CHANNEL_INCOMING_SILENT,
+            "Incoming calls (silent)",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Silent incoming call alerts after pressing a volume button"
+            setShowBadge(true)
+            enableVibration(false)
+            setSound(null, null)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
         manager.createNotificationChannel(status)
         manager.createNotificationChannel(incoming)
+        manager.createNotificationChannel(incomingSilent)
         manager.createNotificationChannel(outgoing)
         manager.createNotificationChannel(ongoing)
     }
@@ -237,14 +270,17 @@ class SipCallService : Service() {
         incoming: Boolean,
         onHold: Boolean,
         fromTelecom: Boolean = false,
+        silenced: Boolean = false,
     ): Notification {
         val title = when {
+            incoming && silenced -> "Incoming call (silenced)"
             incoming -> "Incoming call"
             onHold -> "Call on hold"
             else -> "Call in progress"
         }
         val isTelecomOutgoing = fromTelecom && !incoming && !onHold
         val channelId = when {
+            incoming && silenced -> CHANNEL_INCOMING_SILENT
             incoming -> CHANNEL_INCOMING
             isTelecomOutgoing -> CHANNEL_OUTGOING
             else -> CHANNEL_ONGOING
@@ -255,7 +291,7 @@ class SipCallService : Service() {
             .setContentTitle(title)
             .setContentText(caller.ifBlank { "SIPster" })
             .setOngoing(true)
-            .setOnlyAlertOnce(!incoming && !isTelecomOutgoing)
+            .setOnlyAlertOnce(silenced || (!incoming && !isTelecomOutgoing))
             .setCategory(Notification.CATEGORY_CALL)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(contentIntent)

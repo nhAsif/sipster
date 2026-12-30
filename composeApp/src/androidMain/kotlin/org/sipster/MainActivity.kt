@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import org.sipster.backup.BackupManager
 import org.sipster.backup.BackupScheduler
+import org.sipster.domain.CallVolumePolicy
 import org.sipster.platform.AndroidContactsSync
 import org.sipster.platform.SipCallService
 import org.sipster.platform.SipConnectionService
@@ -170,6 +172,24 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshSystemCallingAccountState()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (CallVolumePolicy.isVolumeKey(event.keyCode)) {
+            val callState = runtime.viewModel.uiState.value.call
+            if (CallVolumePolicy.shouldSilenceRingerOnVolumeKey(
+                    phase = callState.snapshot.phase,
+                    isIncomingSilenced = callState.isIncomingSilenced,
+                )
+            ) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    runtime.silenceIncomingCall()
+                }
+                // Consume volume key so system ringtone volume is not altered.
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun refreshSystemCallingAccountState() {
