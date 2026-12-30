@@ -206,17 +206,25 @@ private fun IncomingCallerIdentity(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        MonogramAvatar(
-            label = call.callerTitle,
-            size = avatarSize,
-            ringWidth = 8.dp,
-            ringColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            largeText = true,
-            modifier = Modifier.graphicsLayer {
-                scaleX = pulseScale
-                scaleY = pulseScale
-            },
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pulseScale
+                    scaleY = pulseScale
+                }
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f))
+                .padding(12.dp),
+        ) {
+            MonogramAvatar(
+                label = call.callerTitle,
+                size = avatarSize,
+                ringWidth = 6.dp,
+                ringColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                largeText = true,
+            )
+        }
 
         Spacer(Modifier.height(SipSpacing.GutterLg))
 

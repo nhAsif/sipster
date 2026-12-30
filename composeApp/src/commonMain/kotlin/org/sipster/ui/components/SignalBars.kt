@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.CallQualitySnapshot
 import org.sipster.domain.CallRates
+import org.sipster.theme.LocalSipSemanticColors
 import org.sipster.theme.SipMotion
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
@@ -32,12 +33,16 @@ import org.sipster.theme.SipTypeTokens
 
 private const val BAR_COUNT = 4
 
-private fun signalColor(level: Int): Color = when (level.coerceIn(0, 4)) {
-    4 -> Color(0xFF4CAF50)
-    3 -> Color(0xFF8BC34A)
-    2 -> Color(0xFFFFA726)
-    1 -> Color(0xFFEF5350)
-    else -> Color(0xFF9E9E9E)
+@Composable
+private fun signalColor(level: Int): Color {
+    val semantics = LocalSipSemanticColors.current
+    return when (level.coerceIn(0, 4)) {
+        4 -> semantics.signalExcellent
+        3 -> semantics.signalGood
+        2 -> semantics.signalFair
+        1 -> semantics.signalPoor
+        else -> semantics.signalIdle
+    }
 }
 
 fun signalQualityLabel(level: Int): String = when (level.coerceIn(0, 4)) {

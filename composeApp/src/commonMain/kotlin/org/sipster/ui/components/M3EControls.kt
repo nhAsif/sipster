@@ -71,10 +71,86 @@ fun SectionOverline(
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = SipTypeTokens.LabelLargeEmphasized,
+        color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(horizontal = SipSpacing.GutterXs),
     )
+}
+
+/**
+ * Compact M3E tonal pill badge for status, transport, codec, or count indicators.
+ */
+@Composable
+fun SipBadgePill(
+    text: String,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    mono: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(SipShapeTokens.Full)
+            .background(containerColor)
+            .padding(horizontal = SipSpacing.GutterSm, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = if (mono) SipTypeTokens.MonoSmall else SipTypeTokens.LabelSmallEmphasized,
+            color = contentColor,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Expressive centered empty-state card with tinted icon squircle and supporting message.
+ */
+@Composable
+fun SipEmptyState(
+    icon: ImageVector,
+    message: String,
+    title: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(SipShapeTokens.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = SipSpacing.GutterXl, vertical = SipSpacing.Space400),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(SipShapeTokens.LargeIncreased)
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        if (!title.isNullOrBlank()) {
+            Text(
+                text = title,
+                style = SipTypeTokens.TitleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Text(
+            text = message,
+            style = SipTypeTokens.BodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
 }
 
 /**
@@ -161,7 +237,7 @@ fun MonogramAvatar(
     ) {
         Text(
             text = initial,
-            style = if (largeText) MaterialTheme.typography.displayLarge else MaterialTheme.typography.titleMedium,
+            style = if (largeText) MaterialTheme.typography.displayLarge else SipTypeTokens.TitleMediumEmphasized,
             color = fg,
             maxLines = 1,
         )
@@ -257,7 +333,7 @@ private fun DialpadKeyButton(
     )
     val bgColor by animateColorAsState(
         targetValue = if (pressed) {
-            MaterialTheme.colorScheme.surfaceContainerHighest
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
@@ -268,7 +344,7 @@ private fun DialpadKeyButton(
 
     Column(
         modifier = modifier
-            .height(64.dp)
+            .height(66.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -375,7 +451,7 @@ fun CallActionTile(
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = if (active) SipTypeTokens.LabelSmallEmphasized else MaterialTheme.typography.labelSmall,
             color = fgColor,
             maxLines = 1,
         )
@@ -396,7 +472,7 @@ fun PillSearchBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(54.dp),
         shape = SipShapeTokens.Full,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 1.dp,

@@ -46,6 +46,7 @@ import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.MonogramAvatar
 import org.sipster.ui.components.PillSearchBar
 import org.sipster.ui.components.SectionOverline
+import org.sipster.ui.components.SipEmptyState
 import org.sipster.ui.icons.SipIcons
 
 /**
@@ -116,12 +117,7 @@ fun ContactsScreen(
                     items = filteredContacts,
                     key = { _, contact -> contact.id },
                 ) { index, contact ->
-                    val shape = when {
-                        filteredContacts.size == 1 -> SipShapeTokens.Card
-                        index == 0 -> SipShapeTokens.GroupTop
-                        index == filteredContacts.lastIndex -> SipShapeTokens.GroupBottom
-                        else -> SipShapeTokens.GroupMiddle
-                    }
+                    val shape = SipShapeTokens.groupedListShape(index, filteredContacts.size)
                     ContactRow(
                         contact = contact,
                         shape = shape,
@@ -192,31 +188,15 @@ private fun EmptyContactsCard(
     canImportCsv: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(SipShapeTokens.Large)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterXl),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
-    ) {
-        Icon(
-            imageVector = SipIcons.Person,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = when {
-                hasQuery -> "No matching contacts. Try a different name or number."
-                canImportCsv -> "No contacts yet. Import a Google Contacts CSV file to get started."
-                else -> "No contacts synced yet. Sync device contacts or place a call to get started."
-            },
-            style = SipTypeTokens.BodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    SipEmptyState(
+        icon = SipIcons.Person,
+        message = when {
+            hasQuery -> "No matching contacts. Try a different name or number."
+            canImportCsv -> "No contacts yet. Import a Google Contacts CSV file to get started."
+            else -> "No contacts synced yet. Sync device contacts or place a call to get started."
+        },
+        modifier = modifier,
+    )
 }
 
 @Composable

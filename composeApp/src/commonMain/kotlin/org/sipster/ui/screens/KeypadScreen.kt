@@ -317,9 +317,9 @@ fun DialerDisplayCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 80.dp)
-            .clip(SipShapeTokens.Large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .heightIn(min = 84.dp)
+            .clip(SipShapeTokens.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

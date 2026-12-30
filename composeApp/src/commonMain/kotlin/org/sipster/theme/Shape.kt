@@ -2,10 +2,11 @@ package org.sipster.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3 shape & spacing scale.
+ * Material 3 Expressive shape & spacing scale.
  *
  * `SipShapes` maps to standard M3 corner roles (`4 / 8 / 12 / 16 / 28 dp`), while grouped list
  * tokens (`GroupTop`, `GroupBottom`, `GroupMiddle`) give segmented cards crisp M3 Expressive
@@ -16,8 +17,10 @@ object SipShapeTokens {
     val Small = RoundedCornerShape(8.dp)
     val Medium = RoundedCornerShape(12.dp)
     val Large = RoundedCornerShape(16.dp)
+    val LargeIncreased = RoundedCornerShape(20.dp)
     val Card = RoundedCornerShape(24.dp)
     val ExtraLarge = RoundedCornerShape(28.dp)
+    val ExtraLargeIncreased = RoundedCornerShape(32.dp)
     val Full = RoundedCornerShape(9999.dp)
 
     /** Top-grouped list/settings item shape (24dp top, 4dp bottom). */
@@ -28,6 +31,14 @@ object SipShapeTokens {
 
     /** Bottom-grouped list/settings item shape (4dp top, 24dp bottom). */
     val GroupBottom = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+
+    /** Returns the canonical M3 Expressive segmented card shape for [index] within [totalCount] items. */
+    fun groupedListShape(index: Int, totalCount: Int): Shape = when {
+        totalCount <= 1 -> Card
+        index == 0 -> GroupTop
+        index == totalCount - 1 -> GroupBottom
+        else -> GroupMiddle
+    }
 }
 
 object SipSpacing {

@@ -151,6 +151,13 @@ object SipTypeTokens {
         letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
     )
+
+    // M3 Expressive emphasized variants for headers, balances, and high-priority controls
+    val HeadlineMediumEmphasized = HeadlineMedium.copy(fontWeight = FontWeight.Bold)
+    val TitleLargeEmphasized = TitleLarge.copy(fontWeight = FontWeight.Bold)
+    val TitleMediumEmphasized = TitleMedium.copy(fontWeight = FontWeight.SemiBold)
+    val LabelLargeEmphasized = LabelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val LabelSmallEmphasized = LabelSmall.copy(fontWeight = FontWeight.SemiBold)
 }
 
 val SipTypography = Typography(

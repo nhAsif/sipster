@@ -90,13 +90,23 @@ data class SipSemanticColors(
     val isDark: Boolean,
     val statusOnline: Color,
     val statusOffline: Color,
+    val signalExcellent: Color,
+    val signalGood: Color,
+    val signalFair: Color,
+    val signalPoor: Color,
+    val signalIdle: Color,
 )
 
 val LocalSipSemanticColors = staticCompositionLocalOf {
     SipSemanticColors(
         isDark = true,
-        statusOnline = SipColors.DarkPrimary,
+        statusOnline = SipColors.DarkStatusOnline,
         statusOffline = SipColors.DarkOutline,
+        signalExcellent = SipColors.DarkStatusOnline,
+        signalGood = SipColors.DarkSignalGood,
+        signalFair = SipColors.DarkSignalFair,
+        signalPoor = SipColors.DarkSignalPoor,
+        signalIdle = SipColors.DarkOutline,
     )
 }
 
@@ -112,11 +122,29 @@ fun SipsterTheme(
     }
     val colorScheme = platformColorScheme(isDark)
         ?: if (isDark) SipDarkColorScheme else SipLightColorScheme
-    val semanticColors = SipSemanticColors(
-        isDark = isDark,
-        statusOnline = colorScheme.primary,
-        statusOffline = colorScheme.outline,
-    )
+    val semanticColors = if (isDark) {
+        SipSemanticColors(
+            isDark = true,
+            statusOnline = SipColors.DarkStatusOnline,
+            statusOffline = colorScheme.outline,
+            signalExcellent = SipColors.DarkStatusOnline,
+            signalGood = SipColors.DarkSignalGood,
+            signalFair = SipColors.DarkSignalFair,
+            signalPoor = SipColors.DarkSignalPoor,
+            signalIdle = colorScheme.outline,
+        )
+    } else {
+        SipSemanticColors(
+            isDark = false,
+            statusOnline = SipColors.LightStatusOnline,
+            statusOffline = colorScheme.outline,
+            signalExcellent = SipColors.LightStatusOnline,
+            signalGood = SipColors.LightSignalGood,
+            signalFair = SipColors.LightSignalFair,
+            signalPoor = SipColors.LightSignalPoor,
+            signalIdle = colorScheme.outline,
+        )
+    }
 
     CompositionLocalProvider(LocalSipSemanticColors provides semanticColors) {
         MaterialTheme(

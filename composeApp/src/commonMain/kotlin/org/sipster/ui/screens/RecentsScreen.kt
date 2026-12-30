@@ -57,6 +57,7 @@ import org.sipster.theme.expressivePressScale
 import org.sipster.ui.components.MonogramAvatar
 import org.sipster.ui.components.PillSearchBar
 import org.sipster.ui.components.SectionOverline
+import org.sipster.ui.components.SipEmptyState
 import org.sipster.ui.icons.SipIcons
 
 private enum class RecentsFilter {
@@ -154,7 +155,7 @@ fun RecentsScreen(
                 item(key = "header_${section.title}") {
                     Text(
                         text = section.title,
-                        style = SipTypeTokens.TitleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = SipTypeTokens.TitleMediumEmphasized,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(
                             start = SipSpacing.GutterXs,
@@ -168,12 +169,7 @@ fun RecentsScreen(
                     items = section.items,
                     key = { idx, group -> "${section.title}_${group.number}_${group.lastStartedAt}_$idx" },
                 ) { index, group ->
-                    val shape = when {
-                        section.items.size == 1 -> SipShapeTokens.Card
-                        index == 0 -> SipShapeTokens.GroupTop
-                        index == section.items.lastIndex -> SipShapeTokens.GroupBottom
-                        else -> SipShapeTokens.GroupMiddle
-                    }
+                    val shape = SipShapeTokens.groupedListShape(index, section.items.size)
                     val rowKey = "${section.title}_${group.number}_${group.lastStartedAt}_$index"
                     RecentCallRow(
                         group = group,
@@ -286,27 +282,11 @@ fun EmptyRecentsCard(
     message: String = "No recent calls yet",
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(SipShapeTokens.Large)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterXl),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
-    ) {
-        Icon(
-            imageVector = SipIcons.Schedule,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = message,
-            style = SipTypeTokens.BodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    SipEmptyState(
+        icon = SipIcons.Schedule,
+        message = message,
+        modifier = modifier,
+    )
 }
 
 @Composable

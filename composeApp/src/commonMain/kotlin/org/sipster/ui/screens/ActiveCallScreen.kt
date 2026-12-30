@@ -526,13 +526,21 @@ private fun CallerHeroIdentity(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        MonogramAvatar(
-            label = call.callerTitle,
-            size = 112.dp,
-            ringWidth = 4.dp,
-            ringColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            largeText = true,
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(8.dp),
+        ) {
+            MonogramAvatar(
+                label = call.callerTitle,
+                size = 112.dp,
+                ringWidth = 4.dp,
+                ringColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                largeText = true,
+            )
+        }
 
         Spacer(Modifier.height(SipSpacing.GutterLg))
 

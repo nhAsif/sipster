@@ -37,10 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.sipster.theme.SipShapeTokens
+import org.sipster.theme.SipTypeTokens
 import org.sipster.ui.icons.SipIcons
 import org.sipster.util.SipLogger
 
@@ -178,9 +177,8 @@ fun ActivityLogScreen(
                     ) {
                         Text(
                             text = if (logs.isEmpty()) "No SIP activity recorded yet" else "No matching log entries",
+                            style = SipTypeTokens.MonoMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
                         )
                     }
                 } else {
@@ -204,10 +202,8 @@ fun ActivityLogScreen(
                             }
                             Text(
                                 text = logLine,
+                                style = SipTypeTokens.MonoSmall,
                                 color = color,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 6.dp, vertical = 2.dp),

@@ -102,14 +102,13 @@ fun DesktopCallingHubScreen(
                 } else {
                     item(key = "desktop_recents_list") {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(SipShapeTokens.Large),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
                         ) {
-                            for (group in recentGroups) {
+                            recentGroups.forEachIndexed { index, group ->
                                 RecentCallRow(
                                     group = group,
+                                    shape = SipShapeTokens.groupedListShape(index, recentGroups.size),
                                     onRowClick = { onSelectRecent(group) },
                                     onCallClick = { onCallTarget(group.number, group.displayName) },
                                 )

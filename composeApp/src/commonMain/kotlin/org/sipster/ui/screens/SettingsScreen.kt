@@ -235,10 +235,7 @@ private fun AccountsSettingsGroup(
         Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs)) {
             accounts.forEachIndexed { index, account ->
                 val isActive = account.id == activeAccount?.id
-                val shape = when {
-                    index == 0 -> SipShapeTokens.GroupTop
-                    else -> SipShapeTokens.ExtraSmall
-                }
+                val shape = SipShapeTokens.groupedListShape(index, accounts.size + 1)
                 val statusText = when {
                     isActive && registration.registered -> "Connected"
                     isActive -> registration.status.ifBlank { "Connecting…" }
@@ -376,7 +373,7 @@ private fun CallingAudioSettingsGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(SipShapeTokens.Large),
+                .clip(SipShapeTokens.Card),
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
         ) {
             SettingsActionRow(
@@ -472,7 +469,7 @@ private fun NetworkSystemSettingsGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(SipShapeTokens.Large),
+                .clip(SipShapeTokens.Card),
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
         ) {
             SettingsActionRow(
@@ -518,7 +515,7 @@ private fun NotificationsSettingsGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(SipShapeTokens.Large),
+                .clip(SipShapeTokens.Card),
         ) {
             SettingsToggleRow(
                 title = "Show status notification",
@@ -581,7 +578,7 @@ private fun BackupRestoreSettingsGroup(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(SipShapeTokens.Large)
+                .clip(SipShapeTokens.Card)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .clickable(role = Role.Button, onClick = onOpenBackup)
                 .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),

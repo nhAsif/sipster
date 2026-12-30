@@ -268,7 +268,7 @@ fun SettingsTopAppBar(
         }
         Text(
             text = "Settings",
-            style = MaterialTheme.typography.headlineMedium,
+            style = SipTypeTokens.HeadlineMediumEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -464,7 +464,7 @@ fun MobileBottomNavBar(
             shape = SipShapeTokens.Full,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
-            shadowElevation = 3.dp,
+            shadowElevation = 2.dp,
         ) {
             Row(
                 modifier = Modifier
@@ -494,10 +494,11 @@ fun MobileBottomNavBar(
             }
         }
 
+        val keypadCorner = if (isKeypadSelected) SipShapeTokens.ExtraLarge else SipShapeTokens.LargeIncreased
         FloatingActionButton(
             onClick = { onSelectTab(MainTab.KEYPAD) },
             interactionSource = keypadInteraction,
-            shape = SipShapeTokens.Large,
+            shape = keypadCorner,
             containerColor = keypadBg,
             contentColor = keypadTint,
             elevation = FloatingActionButtonDefaults.elevation(
@@ -581,7 +582,7 @@ private fun MobileNavItem(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = SipTypeTokens.LabelLargeEmphasized,
                     color = contentTint,
                     maxLines = 1,
                 )

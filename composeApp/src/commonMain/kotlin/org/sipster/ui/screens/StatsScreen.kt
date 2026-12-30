@@ -229,7 +229,7 @@ private fun OutgoingByNumberSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(SipShapeTokens.Large)
+                .clip(SipShapeTokens.Card)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(SipSpacing.GutterLg),
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
@@ -472,14 +472,14 @@ private fun AmarIpAccountSection(
     modifier: Modifier = Modifier,
 ) {
     val content: @Composable () -> Unit = {
-        Column(
-            modifier = (if (isDesktop) modifier else Modifier)
-                .fillMaxWidth()
-                .clip(SipShapeTokens.Large)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(SipSpacing.GutterXl),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
+            Column(
+                modifier = (if (isDesktop) modifier else Modifier)
+                    .fillMaxWidth()
+                    .clip(SipShapeTokens.Card)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(SipSpacing.GutterXl),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
             if (providerStats == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
                     Text(
