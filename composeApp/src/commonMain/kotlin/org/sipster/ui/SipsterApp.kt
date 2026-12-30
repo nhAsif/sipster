@@ -569,6 +569,7 @@ private fun MobileScaffold(
                         onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
                         onOpenAudioCodecs = { onOpenDiagnostics(DiagnosticsScreen.AUDIO_CODECS) },
                         onOpenRecordings = { onOpenDiagnostics(DiagnosticsScreen.RECORDINGS) },
+                        onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                         onOpenCallScheduler = { onOpenDiagnostics(DiagnosticsScreen.CALL_SCHEDULER) },
                         systemCallingAccountEnabled = systemCallingAccountEnabled,
                         onToggleSystemDialerIntegration = { enabled ->
@@ -858,7 +859,8 @@ private fun DesktopScaffold(
                             },
                             onOpenActivityLog = { onOpenDiagnostics(DiagnosticsScreen.ACTIVITY_LOG) },
                             onOpenServerInspector = { onOpenDiagnostics(DiagnosticsScreen.SERVER_INSPECTOR) },
-                        onOpenCallScheduler = { onOpenDiagnostics(DiagnosticsScreen.CALL_SCHEDULER) },
+                            onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
+                            onOpenCallScheduler = { onOpenDiagnostics(DiagnosticsScreen.CALL_SCHEDULER) },
                             systemCallingAccountEnabled = systemCallingAccountEnabled,
                             onToggleSystemDialerIntegration = { enabled ->
                                 onToggleSystemDialerIntegration?.invoke(enabled)

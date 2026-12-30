@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +64,7 @@ import org.sipster.theme.LocalSipSemanticColors
 import org.sipster.theme.SipShapeTokens
 import org.sipster.theme.SipSpacing
 import org.sipster.theme.SipTypeTokens
+import org.sipster.ui.components.SectionOverline
 import org.sipster.ui.icons.SipIcons
 
 private const val CARD_PREFIX_SIP = "sip:"
@@ -175,13 +177,15 @@ fun BalanceScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = SipSpacing.PageMargin, vertical = SipSpacing.GutterMd),
-        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
+            .background(MaterialTheme.colorScheme.surface)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
     ) {
-        // Header bar
+        // Top Bar matching AudioCodecScreen / RecordingsScreen
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SipSpacing.GutterSm, vertical = SipSpacing.GutterSm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
         ) {
@@ -190,202 +194,181 @@ fun BalanceScreen(
                     Icon(
                         imageVector = SipIcons.ArrowBack,
                         contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
+            } else {
+                Spacer(modifier = Modifier.width(SipSpacing.GutterSm))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Balance",
+                    text = "Balances",
                     style = SipTypeTokens.HeadlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                val portalCount = carrierPortals.count { it.enabled }
+                val subtitle = buildString {
+                    append("${accounts.size} SIP")
+                    if (portalCount > 0) append(" · $portalCount carrier")
+                    if (hasExpiredHeaderSession) append(" · Session expired")
+                }
                 Text(
-                    text = "${accounts.size} SIP · ${carrierPortals.count { it.enabled }} SIM portals",
-                    style = SipTypeTokens.LabelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = subtitle,
+                    style = SipTypeTokens.BodyMedium,
+                    color = if (hasExpiredHeaderSession) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
-            FilledTonalIconButton(onClick = onRefreshAll) {
+            IconButton(onClick = onRefreshAll) {
                 Icon(
                     imageVector = SipIcons.Refresh,
                     contentDescription = "Refresh all balances",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            FilledTonalIconButton(onClick = { showAddPortalDialog = true }) {
+            IconButton(onClick = { showAddPortalDialog = true }) {
                 Icon(
                     imageVector = SipIcons.Add,
                     contentDescription = "Add carrier portal",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        // Action pills: Customize Header (with expired dot), Reorder toggle
-        Row(
+        Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
-            verticalAlignment = Alignment.CenterVertically,
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = SipSpacing.PageMargin,
+                    end = SipSpacing.PageMargin,
+                    top = SipSpacing.GutterXs,
+                    bottom = SipSpacing.GutterXl,
+                ),
+            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterLg),
         ) {
-            Surface(
-                shape = SipShapeTokens.Full,
-                color = if (hasExpiredHeaderSession) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
-                onClick = { showHeaderPicker = true },
-            ) {
+            // Header strip section
+            Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    SectionOverline("Top bar summary")
                     if (hasExpiredHeaderSession) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.error),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = SipIcons.Settings,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                    Text(
-                        text = if (hasExpiredHeaderSession) "Header · Expired" else "Customize Header",
-                        style = SipTypeTokens.LabelLarge,
-                        color = if (hasExpiredHeaderSession) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                    )
-                }
-            }
-
-            Surface(
-                shape = SipShapeTokens.Full,
-                color = if (reorderMode) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                onClick = { reorderMode = !reorderMode },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (reorderMode) {
-                        Icon(
-                            imageVector = SipIcons.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                    Text(
-                        text = if (reorderMode) "Done Reordering" else "Reorder Cards",
-                        style = SipTypeTokens.LabelLarge,
-                        color = if (reorderMode) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-            }
-        }
-
-        // Active Header Preview strip
-        HeaderPreviewStrip(
-            items = headerItems,
-            onClick = { showHeaderPicker = true },
-        )
-
-        // Empty state or 2-column reorderable grid
-        if (orderedCardKeys.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = SipShapeTokens.Large,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(SipSpacing.GutterXl),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
-                ) {
-                    Text(
-                        text = "No balance cards yet",
-                        style = SipTypeTokens.TitleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Add a SIP account in Settings or opt in to a Bangladeshi carrier portal below.",
-                        style = SipTypeTokens.BodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    FilledTonalButton(onClick = { showAddPortalDialog = true }) {
-                        Icon(SipIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add Carrier Portal")
+                        ExpiredSessionHeaderBadge()
                     }
                 }
-            }
-        } else {
-            if (reorderMode) {
-                Text(
-                    text = "Long-press and drag any card to rearrange the grid.",
-                    style = SipTypeTokens.LabelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                HeaderPreviewStrip(
+                    items = headerItems,
+                    onClick = { showHeaderPicker = true },
                 )
             }
 
-            BalanceTwoColumnDragGrid(
-                keys = orderedCardKeys,
-                onReorder = onSaveCardOrder,
-                reorderMode = reorderMode,
-            ) { key, isDragging ->
-                when {
-                    key.startsWith(CARD_PREFIX_SIP) -> {
-                        val accountId = key.removePrefix(CARD_PREFIX_SIP)
-                        val account = accountsById[accountId]
-                        if (account != null) {
-                            SipBalanceCard(
-                                account = account,
-                                cache = sipBalances[account.id],
-                                isRegistered = registration.registered &&
-                                    (account.id == activeAccountId || registration.accountName == account.username),
-                                isDragging = isDragging,
-                                onClick = { detailAccount = account },
+            // Accounts & Portals section
+            Column(verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    SectionOverline("Accounts & portals")
+                    if (orderedCardKeys.size > 1) {
+                        TextButton(
+                            onClick = { reorderMode = !reorderMode },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = if (reorderMode) "Done" else "Reorder",
+                                style = SipTypeTokens.LabelLarge,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
-                    key.startsWith(CARD_PREFIX_SIM) -> {
-                        val portalId = key.removePrefix(CARD_PREFIX_SIM)
-                        val portal = portalsById[portalId]
-                        if (portal != null) {
-                            CarrierPortalCard(
-                                portal = portal,
-                                isDragging = isDragging,
-                                onClick = { detailPortal = portal },
-                            )
+                }
+
+                if (orderedCardKeys.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(SipShapeTokens.Large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(horizontal = SipSpacing.GutterXl, vertical = 36.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+                    ) {
+                        Icon(
+                            imageVector = SipIcons.BarChart,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                            modifier = Modifier.size(40.dp),
+                        )
+                        Text(
+                            text = "No balances yet",
+                            style = SipTypeTokens.TitleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Add a SIP account or link a carrier portal to track balances here.",
+                            style = SipTypeTokens.BodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        FilledTonalButton(onClick = { showAddPortalDialog = true }) {
+                            Icon(SipIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Add carrier portal")
+                        }
+                    }
+                } else {
+                    if (reorderMode) {
+                        Text(
+                            text = "Long-press and drag any card to rearrange.",
+                            style = SipTypeTokens.LabelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+
+                    BalanceTwoColumnDragGrid(
+                        keys = orderedCardKeys,
+                        onReorder = onSaveCardOrder,
+                        reorderMode = reorderMode,
+                    ) { key, isDragging ->
+                        when {
+                            key.startsWith(CARD_PREFIX_SIP) -> {
+                                val accountId = key.removePrefix(CARD_PREFIX_SIP)
+                                val account = accountsById[accountId]
+                                if (account != null) {
+                                    SipBalanceCard(
+                                        account = account,
+                                        cache = sipBalances[account.id],
+                                        isRegistered = registration.registered &&
+                                            (account.id == activeAccountId || registration.accountName == account.username),
+                                        isDragging = isDragging,
+                                        onClick = { detailAccount = account },
+                                    )
+                                }
+                            }
+                            key.startsWith(CARD_PREFIX_SIM) -> {
+                                val portalId = key.removePrefix(CARD_PREFIX_SIM)
+                                val portal = portalsById[portalId]
+                                if (portal != null) {
+                                    CarrierPortalCard(
+                                        portal = portal,
+                                        isDragging = isDragging,
+                                        onClick = { detailPortal = portal },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(SipSpacing.GutterXl))
     }
 
     if (showAddPortalDialog || editingPortal != null) {
@@ -471,87 +454,73 @@ private fun HeaderPreviewStrip(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = SipShapeTokens.Large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = SipSpacing.GutterMd, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SipSpacing.GutterMd, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "HEADER PREVIEW",
-                    style = SipTypeTokens.LabelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Icon(
-                    imageVector = SipIcons.ChevronRight,
-                    contentDescription = "Customize header",
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (items.isEmpty()) {
                 Text(
-                    text = "No metrics pinned to header · Tap to select",
+                    text = "Tap to choose balances shown in the top bar",
                     style = SipTypeTokens.BodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
             } else {
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     items.forEach { item ->
-                        Surface(
-                            shape = SipShapeTokens.Full,
-                            color = if (item.isExpired) {
-                                MaterialTheme.colorScheme.errorContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            },
+                        Row(
+                            modifier = Modifier
+                                .clip(SipShapeTokens.Full)
+                                .background(
+                                    if (item.isExpired) {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    },
+                                )
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
+                            if (item.isExpired) {
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            if (item.isExpired) MaterialTheme.colorScheme.error
-                                            else Color(item.accentColorHex),
-                                        ),
+                                        .background(MaterialTheme.colorScheme.error),
                                 )
-                                Text(
-                                    text = "${item.shortTag} ${item.metric.label}: ${item.condensedText}",
-                                    style = SipTypeTokens.MonoSmall,
-                                    color = if (item.isExpired) {
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    maxLines = 1,
-                                )
-                                if (item.isExpired) {
-                                    Text(
-                                        text = "Expired",
-                                        style = SipTypeTokens.LabelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                }
                             }
+                            Text(
+                                text = "${item.shortTag} ${item.condensedText}",
+                                style = SipTypeTokens.MonoSmall,
+                                color = if (item.isExpired) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
             }
+            Icon(
+                imageVector = SipIcons.ChevronRight,
+                contentDescription = "Customize header",
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -569,13 +538,8 @@ private fun SipBalanceCard(
     val toneColor = when (parsed?.tone) {
         MizuBalanceTone.CRITICAL -> MaterialTheme.colorScheme.error
         MizuBalanceTone.LOW -> MaterialTheme.colorScheme.tertiary
-        MizuBalanceTone.NORMAL -> semantic.statusOnline
+        MizuBalanceTone.NORMAL -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val borderColor = if (isDragging) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
     }
 
     Surface(
@@ -583,32 +547,30 @@ private fun SipBalanceCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = SipShapeTokens.Large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(if (isDragging) 2.dp else 1.dp, borderColor),
+        color = if (isDragging) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        border = if (isDragging) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
             modifier = Modifier.padding(SipSpacing.GutterMd),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Surface(
-                    shape = SipShapeTokens.Full,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Text(
-                        text = "SIP",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = SipTypeTokens.LabelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+                Text(
+                    text = "SIP",
+                    style = SipTypeTokens.LabelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Box(
                     modifier = Modifier
-                        .size(9.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(if (isRegistered) semantic.statusOnline else semantic.statusOffline),
                 )
@@ -624,7 +586,7 @@ private fun SipBalanceCard(
 
             Text(
                 text = parsed?.compactText ?: "--",
-                style = SipTypeTokens.HeadlineMedium.copy(fontWeight = FontWeight.Bold),
+                style = SipTypeTokens.TitleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = toneColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -632,9 +594,9 @@ private fun SipBalanceCard(
 
             Text(
                 text = if (parsed != null) {
-                    "${parsed.source.label} · ${formatRelativeTime(parsed.timestampMs)}"
+                    formatRelativeTime(parsed.timestampMs)
                 } else {
-                    if (isRegistered) "Online · awaiting balance" else "Offline"
+                    if (isRegistered) "Awaiting balance" else "Offline"
                 },
                 style = SipTypeTokens.LabelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -651,11 +613,10 @@ private fun CarrierPortalCard(
     isDragging: Boolean,
     onClick: () -> Unit,
 ) {
-    val accent = Color(portal.type.accentColorHex)
     val borderColor = when {
         isDragging -> MaterialTheme.colorScheme.primary
-        portal.requiresReauth -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.outlineVariant
+        portal.requiresReauth -> MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+        else -> null
     }
 
     Surface(
@@ -663,35 +624,38 @@ private fun CarrierPortalCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = SipShapeTokens.Large,
-        color = if (!portal.enabled) {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
+        color = when {
+            isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
+            !portal.enabled -> MaterialTheme.colorScheme.surfaceContainerLow
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
-        border = BorderStroke(if (isDragging || portal.requiresReauth) 1.5.dp else 1.dp, borderColor),
+        border = borderColor?.let { BorderStroke(1.dp, it) },
     ) {
         Column(
             modifier = Modifier.padding(SipSpacing.GutterMd),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Surface(
-                    shape = SipShapeTokens.Full,
-                    color = accent.copy(alpha = 0.18f),
-                ) {
-                    Text(
-                        text = portal.type.shortTag,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = SipTypeTokens.LabelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accent,
-                    )
-                }
+                Text(
+                    text = portal.type.shortTag,
+                    style = SipTypeTokens.LabelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = if (portal.requiresReauth) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
                 if (portal.requiresReauth) {
-                    ExpiredSessionHeaderBadge()
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error),
+                    )
                 } else if (!portal.enabled) {
                     Text(
                         text = "Paused",
@@ -711,7 +675,7 @@ private fun CarrierPortalCard(
 
             Text(
                 text = portal.mainBalanceText.ifBlank { "--" },
-                style = SipTypeTokens.HeadlineMedium.copy(fontWeight = FontWeight.Bold),
+                style = SipTypeTokens.TitleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = if (portal.requiresReauth) {
                     MaterialTheme.colorScheme.error
                 } else {
@@ -723,10 +687,10 @@ private fun CarrierPortalCard(
 
             if (portal.requiresReauth) {
                 Text(
-                    text = "Session expired · Tap to re-auth",
-                    style = SipTypeTokens.LabelSmall.copy(fontWeight = FontWeight.Medium),
+                    text = "Session expired",
+                    style = SipTypeTokens.LabelSmall,
                     color = MaterialTheme.colorScheme.error,
-                    maxLines = 2,
+                    maxLines = 1,
                 )
             } else {
                 val extras = listOfNotNull(
