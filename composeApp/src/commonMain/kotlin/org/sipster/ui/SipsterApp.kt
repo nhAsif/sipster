@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.sipster.domain.HeaderBalanceResolver
+import org.sipster.domain.MizuBalanceSource
+import org.sipster.domain.MizuParsedBalance
 import org.sipster.domain.ScheduledCall
 import org.sipster.domain.ScheduledCallRepository
 import org.sipster.domain.ScheduledCallStatus
@@ -188,6 +190,29 @@ fun SipsterApp(
         }
     }
 
+    LaunchedEffect(state.activeAccount?.id, state.balanceInfo) {
+        val accountId = state.activeAccount?.id ?: return@LaunchedEffect
+        val info = state.balanceInfo ?: return@LaunchedEffect
+        if (info.balance.isNaN() || info.balance.isInfinite()) return@LaunchedEffect
+        val existing = resolvedBalanceStore.getSipBalance(accountId)
+        val sameValue = existing != null &&
+            existing.amount == info.balance &&
+            existing.currency.equals(info.currency, ignoreCase = true) &&
+            existing.sourceName == MizuBalanceSource.BILLING_API.name
+        if (!sameValue) {
+            resolvedBalanceStore.saveSipBalance(
+                accountId = accountId,
+                parsed = MizuParsedBalance(
+                    amount = info.balance,
+                    currency = info.currency,
+                    rawText = state.balanceFullText.ifBlank { "${info.currency} ${info.balance}" },
+                    source = MizuBalanceSource.BILLING_API,
+                    timestampMs = currentEpochMs(),
+                ),
+            )
+        }
+    }
+
     LaunchedEffect(state.statusMessage) {
         val message = state.statusMessage
         if (!message.isNullOrBlank()) {
@@ -293,7 +318,9 @@ fun SipsterApp(
                     headerCustomized = headerCustomized,
                     onBack = { diagnosticsScreen = DiagnosticsScreen.NONE },
                     onRefreshAll = { viewModel.refreshProviderStats() },
-                    onRefreshAccount = { viewModel.refreshProviderStats() },
+                    onRefreshAccount = { accountId ->
+                        viewModel.refreshProviderStats(state.accounts.firstOrNull { it.id == accountId })
+                    },
                     onOpenPortalUrl = onOpenPortalUrl,
                     onSaveCarrierPortal = resolvedBalanceStore::upsertCarrierPortal,
                     onDeleteCarrierPortal = resolvedBalanceStore::removeCarrierPortal,
