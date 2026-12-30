@@ -18,13 +18,16 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -447,6 +450,22 @@ fun MobileBottomNavBar(
         label = "KeypadFabScale",
     )
 
+    val recentsWeight by animateFloatAsState(
+        targetValue = if (selectedTab == MainTab.RECENTS) 1.8f else 1f,
+        animationSpec = SipMotion.DefaultSpatialFloat,
+        label = "RecentsNavWeight",
+    )
+    val contactsWeight by animateFloatAsState(
+        targetValue = if (selectedTab == MainTab.CONTACTS) 1.8f else 1f,
+        animationSpec = SipMotion.DefaultSpatialFloat,
+        label = "ContactsNavWeight",
+    )
+    val statsWeight by animateFloatAsState(
+        targetValue = if (selectedTab == MainTab.STATS) 1.8f else 1f,
+        animationSpec = SipMotion.DefaultSpatialFloat,
+        label = "StatsNavWeight",
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -469,8 +488,7 @@ fun MobileBottomNavBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .height(56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MobileNavItem(
@@ -478,18 +496,24 @@ fun MobileBottomNavBar(
                     icon = SipIcons.Schedule,
                     selected = selectedTab == MainTab.RECENTS,
                     onClick = { onSelectTab(MainTab.RECENTS) },
+                    contentPadding = PaddingValues(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 3.dp),
+                    modifier = Modifier.weight(recentsWeight.coerceAtLeast(0.5f)),
                 )
                 MobileNavItem(
                     label = "Contacts",
                     icon = SipIcons.Person,
                     selected = selectedTab == MainTab.CONTACTS,
                     onClick = { onSelectTab(MainTab.CONTACTS) },
+                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(contactsWeight.coerceAtLeast(0.5f)),
                 )
                 MobileNavItem(
                     label = "Stats",
                     icon = SipIcons.BarChart,
                     selected = selectedTab == MainTab.STATS,
                     onClick = { onSelectTab(MainTab.STATS) },
+                    contentPadding = PaddingValues(start = 3.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
+                    modifier = Modifier.weight(statsWeight.coerceAtLeast(0.5f)),
                 )
             }
         }
@@ -529,6 +553,7 @@ private fun MobileNavItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
+    contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -551,41 +576,51 @@ private fun MobileNavItem(
         label = "MobileNavTint",
     )
 
-    Row(
+    Box(
         modifier = modifier
-            .height(44.dp)
-            .expressivePressScale(interactionSource, pressedScale = 0.93f)
-            .clip(SipShapeTokens.Full)
-            .background(indicatorColor)
+            .fillMaxHeight()
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(),
+                indication = null,
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(horizontal = if (selected) 18.dp else 16.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(contentPadding),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = contentTint,
-            modifier = Modifier.size(20.dp),
-        )
-        AnimatedVisibility(
-            visible = selected,
-            enter = SipMotion.expandHorizontalEnter(),
-            exit = SipMotion.shrinkHorizontalExit(),
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .expressivePressScale(interactionSource, pressedScale = 0.93f)
+                .clip(SipShapeTokens.Full)
+                .background(indicatorColor)
+                .indication(interactionSource, ripple())
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = label,
-                    style = SipTypeTokens.LabelLargeEmphasized,
-                    color = contentTint,
-                    maxLines = 1,
-                )
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentTint,
+                modifier = Modifier.size(20.dp),
+            )
+            AnimatedVisibility(
+                visible = selected,
+                enter = SipMotion.expandHorizontalEnter(),
+                exit = SipMotion.shrinkHorizontalExit(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = label,
+                        style = SipTypeTokens.LabelLargeEmphasized,
+                        color = contentTint,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                    )
+                }
             }
         }
     }
