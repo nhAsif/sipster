@@ -36,6 +36,8 @@ import org.sipster.domain.SipCallSnapshot
 import org.sipster.domain.SipGateway
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.storage.AppSettingsSnapshot
+import org.sipster.storage.BackupCrypto
+import org.sipster.storage.BackupSettings
 import org.sipster.storage.CallDirection
 import org.sipster.storage.CallHistoryEntry
 import org.sipster.storage.ContactEntry
@@ -697,14 +699,35 @@ class SipViewModel(
         sipGateway.refreshAudioDevices()
     }
 
-    fun exportBackupJson(): String {
+    val backupSettings: StateFlow<BackupSettings> = storage.backupSettingsFlow
+
+    fun updateBackupSettings(transform: (BackupSettings) -> BackupSettings): BackupSettings =
+        storage.updateBackupSettings(transform)
+
+    fun exportBackupJson(encrypt: Boolean = false, passphrase: String = ""): String {
         val json = storage.exportBackupJson()
-        statusMessage.value = "SIP configuration exported"
-        return json
+        val payload = if (encrypt && passphrase.isNotBlank()) {
+            BackupCrypto.encrypt(json, passphrase)
+        } else {
+            json
+        }
+        statusMessage.value = if (encrypt && passphrase.isNotBlank()) {
+            "Encrypted SIP configuration exported"
+        } else {
+            "SIP configuration exported"
+        }
+        return payload
     }
 
-    fun importBackupJson(rawJson: String): Result<ImportResult> {
-        val result = runCatching { storage.importBackupJson(rawJson) }
+    fun importBackupJson(rawJson: String, passphrase: String = ""): Result<ImportResult> {
+        val result = runCatching {
+            val decrypted = if (BackupCrypto.isEncryptedBackup(rawJson)) {
+                BackupCrypto.decrypt(rawJson, passphrase)
+            } else {
+                rawJson
+            }
+            storage.importBackupJson(decrypted)
+        }
         result.onSuccess { imported ->
             statusMessage.value = "Imported ${imported.importedAccounts} account(s)"
             if (imported.activeAccountId != null && storage.getSettings().incomingCallsEnabled) {

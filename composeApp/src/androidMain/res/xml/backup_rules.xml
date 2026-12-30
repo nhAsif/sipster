@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude SQLite database (contains encrypted SIP credentials & call history) -->
+    <exclude domain="database" path="sipster.db" />
+    <exclude domain="database" path="sipster.db-wal" />
+    <exclude domain="database" path="sipster.db-shm" />
+    <exclude domain="database" path="sipster.db-journal" />
+    <!-- Exclude SharedPreferences (contains encrypted AmarIP credentials & JWT tokens) -->
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

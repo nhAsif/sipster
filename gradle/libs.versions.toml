@@ -9,6 +9,8 @@ kotlinxSerialization = "1.8.1"
 jna = "5.15.0"
 androidxActivity = "1.10.1"
 androidxCore = "1.16.0"
+androidxWork = "2.10.0"
+androidxDocumentFile = "1.0.1"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -30,6 +32,8 @@ jna-aar = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
+androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "androidxDocumentFile" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

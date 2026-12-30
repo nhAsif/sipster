@@ -21,6 +21,7 @@ import org.sipster.domain.SipCallPhase
 import org.sipster.platform.DesktopTray
 import org.sipster.platform.NativeLibraryLoader
 import org.sipster.sip.SipRepository
+import org.sipster.storage.DesktopKeyringCredentialCipher
 import org.sipster.storage.SipStorage
 import org.sipster.ui.SipsterApp
 import org.sipster.viewmodel.SipViewModel
@@ -40,8 +41,16 @@ fun main() {
     val driver = DatabaseDriverFactory().createDriver()
     val database = SipsterDatabase(driver)
     val settings = Settings()
-    val storage = SipStorage(database = database, settings = settings)
-    val amarIpClient = AmarIpClient(settings = settings)
+    val credentialCipher = DesktopKeyringCredentialCipher()
+    val storage = SipStorage(
+        database = database,
+        settings = settings,
+        credentialCipher = credentialCipher,
+    )
+    val amarIpClient = AmarIpClient(
+        settings = settings,
+        credentialCipher = credentialCipher,
+    )
     val sipRepository = SipRepository(
         storage = storage,
         recordingsDirProvider = { desktopRecordingsDir() },

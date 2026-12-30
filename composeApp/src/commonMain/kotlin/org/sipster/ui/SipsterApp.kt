@@ -91,6 +91,10 @@ fun SipsterApp(
     onShareRecording: ((String) -> Unit)? = null,
     onExportBackupFile: ((String) -> Result<String>)? = null,
     onImportBackupFile: (((Result<String>) -> Unit) -> Unit)? = null,
+    onSelectBackupFolder: (() -> Unit)? = null,
+    onSyncBackupSchedule: (() -> Unit)? = null,
+    onRunFolderBackupNow: (() -> Unit)? = null,
+    onRestoreFromFolder: (((Result<String>) -> Unit) -> Unit)? = null,
     onImportContactsCsvFile: (((Result<String>) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -187,6 +191,10 @@ fun SipsterApp(
                 viewModel = viewModel,
                 onExportBackupFile = onExportBackupFile,
                 onImportBackupFile = onImportBackupFile,
+                onSelectBackupFolder = onSelectBackupFolder,
+                onSyncBackupSchedule = onSyncBackupSchedule,
+                onRunFolderBackupNow = onRunFolderBackupNow,
+                onRestoreFromFolder = onRestoreFromFolder,
                 onDismiss = { dialog = ActiveDialog.None },
             )
         }
@@ -683,6 +691,10 @@ private fun DialogHost(
     viewModel: SipViewModel,
     onExportBackupFile: ((String) -> Result<String>)?,
     onImportBackupFile: (((Result<String>) -> Unit) -> Unit)?,
+    onSelectBackupFolder: (() -> Unit)?,
+    onSyncBackupSchedule: (() -> Unit)?,
+    onRunFolderBackupNow: (() -> Unit)?,
+    onRestoreFromFolder: (((Result<String>) -> Unit) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     when (dialog) {
@@ -730,13 +742,22 @@ private fun DialogHost(
         }
 
         is ActiveDialog.Backup -> {
+            val backupSettings by viewModel.backupSettings.collectAsState()
             BackupDialog(
                 exportedJson = dialog.exportedJson,
-                onImportJson = { raw ->
-                    viewModel.importBackupJson(raw).isSuccess
+                onImportJson = { raw, passphrase ->
+                    viewModel.importBackupJson(raw, passphrase).map { }
                 },
                 onSaveJsonFile = onExportBackupFile,
                 onPickJsonFile = onImportBackupFile,
+                backupSettings = backupSettings,
+                onUpdateBackupSettings = { updated ->
+                    viewModel.updateBackupSettings { updated }
+                    onSyncBackupSchedule?.invoke()
+                },
+                onSelectBackupFolder = onSelectBackupFolder,
+                onRunFolderBackupNow = onRunFolderBackupNow,
+                onRestoreFromFolder = onRestoreFromFolder,
                 onDismiss = onDismiss,
             )
         }

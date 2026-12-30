@@ -66,6 +66,8 @@ kotlin {
             dependencies {
                 implementation(libs.androidx.core.ktx)
                 implementation(libs.androidx.activity.compose)
+                implementation(libs.androidx.work.runtime.ktx)
+                implementation(libs.androidx.documentfile)
                 implementation(libs.kotlinx.coroutines.android)
                 implementation(libs.sqldelight.android.driver)
                 implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")

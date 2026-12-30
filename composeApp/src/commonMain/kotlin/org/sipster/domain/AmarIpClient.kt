@@ -11,6 +11,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import org.sipster.storage.CredentialCipher
+import org.sipster.storage.NoOpCredentialCipher
 import org.sipster.storage.SavedAccount
 
 data class BalanceInfo(
@@ -75,6 +77,7 @@ interface AmarIpGateway {
 
 expect class AmarIpClient(
     settings: Settings = Settings(),
+    credentialCipher: CredentialCipher = NoOpCredentialCipher,
 ) : AmarIpGateway
 
 object AmarIpJsonParser {

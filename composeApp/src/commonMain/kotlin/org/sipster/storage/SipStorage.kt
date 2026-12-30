@@ -136,8 +136,13 @@ class SipStorage(
     private val database: SipsterDatabase,
     private val settings: Settings = Settings(),
     private val queryContext: CoroutineContext = Dispatchers.Default,
+    private val credentialCipher: CredentialCipher = NoOpCredentialCipher,
 ) {
     private val queries = database.sipsterQueries
+
+    init {
+        migratePlaintextCredentials()
+    }
 
     private val _activeAccountId = MutableStateFlow(
         settings.getStringOrNull(KEY_ACTIVE_ACCOUNT_ID),
@@ -147,11 +152,14 @@ class SipStorage(
     private val _settingsFlow = MutableStateFlow(readSettingsSnapshot())
     val settingsFlow: StateFlow<AppSettingsSnapshot> = _settingsFlow.asStateFlow()
 
+    private val _backupSettingsFlow = MutableStateFlow(readBackupSettings())
+    val backupSettingsFlow: StateFlow<BackupSettings> = _backupSettingsFlow.asStateFlow()
+
     val accountsFlow: Flow<List<SavedAccount>> =
         queries.selectAllAccounts()
             .asFlow()
             .mapToList(queryContext)
-            .map { rows -> rows.map { it.toModel() } }
+            .map { rows -> rows.map { it.toModel(credentialCipher) } }
 
     val activeAccountFlow: Flow<SavedAccount?> =
         combine(accountsFlow, activeAccountIdFlow) { accounts, activeId ->
@@ -179,7 +187,7 @@ class SipStorage(
     // --- Accounts ---
 
     fun listAccounts(): List<SavedAccount> =
-        queries.selectAllAccounts().executeAsList().map { it.toModel() }
+        queries.selectAllAccounts().executeAsList().map { it.toModel(credentialCipher) }
 
     fun getActiveAccountId(): String? = _activeAccountId.value
 
@@ -204,7 +212,7 @@ class SipStorage(
             id = normalized.id,
             label = normalized.label,
             username = normalized.username,
-            password = normalized.password,
+            password = credentialCipher.encrypt(normalized.password),
             server = normalized.server,
             port = normalized.port.toLong(),
             transport = normalized.transport,
@@ -221,7 +229,7 @@ class SipStorage(
     }
 
     fun selectAccount(accountId: String): SavedAccount? {
-        val chosen = queries.selectAccountById(accountId).executeAsOneOrNull()?.toModel() ?: return null
+        val chosen = queries.selectAccountById(accountId).executeAsOneOrNull()?.toModel(credentialCipher) ?: return null
         setActiveAccountId(chosen.id)
         return chosen
     }
@@ -422,6 +430,29 @@ class SipStorage(
         it.copy(systemDialerIntegrationEnabled = enabled)
     }
 
+    // --- Scheduled Local Folder Backups ---
+
+    fun getBackupSettings(): BackupSettings = _backupSettingsFlow.value
+
+    fun updateBackupSettings(transform: (BackupSettings) -> BackupSettings): BackupSettings {
+        val updated = transform(_backupSettingsFlow.value)
+        writeBackupSettings(updated)
+        _backupSettingsFlow.value = updated
+        return updated
+    }
+
+    fun recordBackupStatus(
+        timestampMs: Long,
+        status: String,
+        contentHash: String? = null,
+    ): BackupSettings = updateBackupSettings { current ->
+        current.copy(
+            lastBackupAtMs = timestampMs,
+            lastBackupStatus = status,
+            lastBackupHash = contentHash ?: current.lastBackupHash,
+        )
+    }
+
     // --- JSON Config Export / Import ---
 
     fun exportBackupJson(nowEpochMs: Long = currentEpochMs()): String {
@@ -481,7 +512,7 @@ class SipStorage(
                     id = finalAccount.id,
                     label = finalAccount.label,
                     username = finalAccount.username,
-                    password = finalAccount.password,
+                    password = credentialCipher.encrypt(finalAccount.password),
                     server = finalAccount.server,
                     port = finalAccount.port.toLong(),
                     transport = finalAccount.transport,
@@ -509,6 +540,72 @@ class SipStorage(
 
     // --- Helpers ---
 
+    private fun migratePlaintextCredentials() {
+        val rows = queries.selectAllAccounts().executeAsList()
+        val plaintextRows = rows.filter { credentialCipher.needsEncryption(it.password) }
+        if (plaintextRows.isNotEmpty()) {
+            database.transaction {
+                for (row in plaintextRows) {
+                    val encrypted = credentialCipher.encrypt(row.password)
+                    if (encrypted != row.password) {
+                        queries.upsertAccount(
+                            id = row.id,
+                            label = row.label,
+                            username = row.username,
+                            password = encrypted,
+                            server = row.server,
+                            port = row.port,
+                            transport = row.transport,
+                            display_name = row.display_name,
+                            codec_preference = row.codec_preference,
+                            stun_server = row.stun_server,
+                            echo_cancellation = row.echo_cancellation,
+                            created_at = row.created_at,
+                        )
+                    }
+                }
+            }
+        }
+        val storedAmarIpPassword = settings.getString(KEY_AMARIP_PASSWORD, "")
+        if (credentialCipher.needsEncryption(storedAmarIpPassword)) {
+            val encrypted = credentialCipher.encrypt(storedAmarIpPassword)
+            if (encrypted != storedAmarIpPassword) {
+                settings[KEY_AMARIP_PASSWORD] = encrypted
+            }
+        }
+        val storedBackupPassphrase = settings.getString(KEY_BACKUP_PASSPHRASE, "")
+        if (credentialCipher.needsEncryption(storedBackupPassphrase)) {
+            val encrypted = credentialCipher.encrypt(storedBackupPassphrase)
+            if (encrypted != storedBackupPassphrase) {
+                settings[KEY_BACKUP_PASSPHRASE] = encrypted
+            }
+        }
+    }
+
+    private fun readBackupSettings(): BackupSettings = BackupSettings(
+        autoBackupEnabled = settings.getBoolean(KEY_BACKUP_AUTO_ENABLED, false),
+        frequency = BackupFrequency.fromNameOrDefault(settings.getString(KEY_BACKUP_FREQUENCY, "DAILY")),
+        encryptBackups = settings.getBoolean(KEY_BACKUP_ENCRYPT, false),
+        passphrase = credentialCipher.decrypt(settings.getString(KEY_BACKUP_PASSPHRASE, "")),
+        folderUri = settings.getString(KEY_BACKUP_FOLDER_URI, ""),
+        folderLabel = settings.getString(KEY_BACKUP_FOLDER_LABEL, ""),
+        lastBackupAtMs = settings.getLong(KEY_BACKUP_LAST_AT_MS, 0L),
+        lastBackupStatus = settings.getString(KEY_BACKUP_LAST_STATUS, ""),
+        lastBackupHash = settings.getString(KEY_BACKUP_LAST_HASH, ""),
+    )
+
+    private fun writeBackupSettings(backup: BackupSettings) {
+        settings[KEY_BACKUP_AUTO_ENABLED] = backup.autoBackupEnabled
+        settings[KEY_BACKUP_FREQUENCY] = backup.frequency.name
+        settings[KEY_BACKUP_ENCRYPT] = backup.encryptBackups
+        settings[KEY_BACKUP_PASSPHRASE] = credentialCipher.encrypt(backup.passphrase)
+        settings[KEY_BACKUP_FOLDER_URI] = backup.folderUri
+        settings[KEY_BACKUP_FOLDER_LABEL] = backup.folderLabel
+        settings[KEY_BACKUP_LAST_AT_MS] = backup.lastBackupAtMs
+        settings[KEY_BACKUP_LAST_STATUS] = backup.lastBackupStatus
+        settings[KEY_BACKUP_LAST_HASH] = backup.lastBackupHash
+    }
+
     private fun readSettingsSnapshot(): AppSettingsSnapshot = AppSettingsSnapshot(
         codecPreference = normalizeCodec(settings.getString(KEY_CODEC, "auto")),
         audioEffectsEnabled = settings.getBoolean(KEY_AUDIO_EFFECTS, true),
@@ -521,7 +618,7 @@ class SipStorage(
         amarIpEnabled = settings.getBoolean(KEY_AMARIP_ENABLED, true),
         amarIpServerUrl = settings.getString(KEY_AMARIP_SERVER_URL, ""),
         amarIpUsername = settings.getString(KEY_AMARIP_USERNAME, ""),
-        amarIpPassword = settings.getString(KEY_AMARIP_PASSWORD, ""),
+        amarIpPassword = credentialCipher.decrypt(settings.getString(KEY_AMARIP_PASSWORD, "")),
         darkThemeMode = settings.getString(KEY_DARK_THEME_MODE, "system"),
         systemDialerIntegrationEnabled = settings.getBoolean(KEY_SYSTEM_DIALER_INTEGRATION, false),
     )
@@ -546,7 +643,7 @@ class SipStorage(
         settings[KEY_AMARIP_ENABLED] = snapshot.amarIpEnabled
         settings[KEY_AMARIP_SERVER_URL] = snapshot.amarIpServerUrl
         settings[KEY_AMARIP_USERNAME] = snapshot.amarIpUsername
-        settings[KEY_AMARIP_PASSWORD] = snapshot.amarIpPassword
+        settings[KEY_AMARIP_PASSWORD] = credentialCipher.encrypt(snapshot.amarIpPassword)
         settings[KEY_DARK_THEME_MODE] = snapshot.darkThemeMode
         settings[KEY_SYSTEM_DIALER_INTEGRATION] = snapshot.systemDialerIntegrationEnabled
     }
@@ -567,6 +664,15 @@ class SipStorage(
         private const val KEY_AMARIP_PASSWORD = "amarip_password"
         private const val KEY_DARK_THEME_MODE = "dark_theme_mode"
         private const val KEY_SYSTEM_DIALER_INTEGRATION = "system_dialer_integration"
+        private const val KEY_BACKUP_AUTO_ENABLED = "backup_auto_enabled"
+        private const val KEY_BACKUP_FREQUENCY = "backup_frequency"
+        private const val KEY_BACKUP_ENCRYPT = "backup_encrypt"
+        private const val KEY_BACKUP_PASSPHRASE = "backup_passphrase"
+        private const val KEY_BACKUP_FOLDER_URI = "backup_folder_uri"
+        private const val KEY_BACKUP_FOLDER_LABEL = "backup_folder_label"
+        private const val KEY_BACKUP_LAST_AT_MS = "backup_last_at_ms"
+        private const val KEY_BACKUP_LAST_STATUS = "backup_last_status"
+        private const val KEY_BACKUP_LAST_HASH = "backup_last_hash"
 
         private val jsonCodec = Json {
             ignoreUnknownKeys = true
@@ -660,11 +766,11 @@ class SipStorage(
     }
 }
 
-private fun SipAccount.toModel(): SavedAccount = SavedAccount(
+private fun SipAccount.toModel(credentialCipher: CredentialCipher): SavedAccount = SavedAccount(
     id = id,
     label = label,
     username = username,
-    password = password,
+    password = credentialCipher.decrypt(password),
     server = server,
     port = port.toInt(),
     transport = transport,

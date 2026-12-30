@@ -19,6 +19,8 @@ import org.sipster.db.SipsterDatabase
 import org.sipster.domain.AmarIpClient
 import org.sipster.domain.SipCallPhase
 import org.sipster.sip.SipRepository
+import org.sipster.storage.AndroidKeystoreCredentialCipher
+import org.sipster.storage.CredentialCipher
 import org.sipster.storage.SipStorage
 import org.sipster.viewmodel.SipViewModel
 import uniffi.sipster_core.CallPhase
@@ -34,9 +36,17 @@ class SipRuntime private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settings: Settings = Settings()
+    private val credentialCipher: CredentialCipher = AndroidKeystoreCredentialCipher()
     private val database: SipsterDatabase = SipsterDatabase(DatabaseDriverFactory(appContext).createDriver())
-    val storage: SipStorage = SipStorage(database = database, settings = settings)
-    private val amarIpClient: AmarIpClient = AmarIpClient(settings = settings)
+    val storage: SipStorage = SipStorage(
+        database = database,
+        settings = settings,
+        credentialCipher = credentialCipher,
+    )
+    private val amarIpClient: AmarIpClient = AmarIpClient(
+        settings = settings,
+        credentialCipher = credentialCipher,
+    )
 
     val repository: SipRepository = SipRepository(
         storage = storage,

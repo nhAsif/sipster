@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.sipster.domain.AudioDeviceSnapshot
 import org.sipster.domain.RecentCallGroup
+import org.sipster.storage.BackupCrypto
+import org.sipster.storage.BackupFrequency
+import org.sipster.storage.BackupSettings
 import org.sipster.storage.ContactEntry
 import org.sipster.storage.SavedAccount
 import org.sipster.theme.SipShapeTokens
@@ -689,16 +693,25 @@ fun TransferDialog(
 @Composable
 fun BackupDialog(
     exportedJson: String,
-    onImportJson: (String) -> Boolean,
+    onImportJson: (raw: String, passphrase: String) -> Result<Unit>,
     onSaveJsonFile: ((String) -> Result<String>)? = null,
     onPickJsonFile: (((Result<String>) -> Unit) -> Unit)? = null,
+    backupSettings: BackupSettings? = null,
+    onUpdateBackupSettings: ((BackupSettings) -> Unit)? = null,
+    onSelectBackupFolder: (() -> Unit)? = null,
+    onRunFolderBackupNow: (() -> Unit)? = null,
+    onRestoreFromFolder: (((Result<String>) -> Unit) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     // LocalClipboard.setClipEntry requires platform-specific ClipEntry constructors in Compose 1.9.3.
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
-    var importMode by remember { mutableStateOf(false) }
+    val hasFolderBackup = backupSettings != null && onUpdateBackupSettings != null && onSelectBackupFolder != null
+    var selectedTab by remember { mutableStateOf(0) } // 0=Export, 1=Import, 2=Schedule
+    val importMode = selectedTab == 1
+    val scheduleMode = selectedTab == 2
     var importInput by remember { mutableStateOf("") }
+    var importPassphrase by remember { mutableStateOf("") }
     var statusNotice by remember { mutableStateOf<String?>(null) }
     var isErrorNotice by remember { mutableStateOf(false) }
 
@@ -716,17 +729,26 @@ fun BackupDialog(
                 verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
             ) {
                 Text(
-                    text = if (importMode) "Import SIP configuration" else "Export SIP configuration",
+                    text = when (selectedTab) {
+                        1 -> "Import SIP configuration"
+                        2 -> "Scheduled folder backup"
+                        else -> "Export SIP configuration"
+                    },
                     style = SipTypeTokens.HeadlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
 
+                val tabs = buildList {
+                    add(0 to "Export")
+                    add(1 to "Import")
+                    if (hasFolderBackup) add(2 to "Schedule")
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
                 ) {
-                    listOf(false to "Export JSON", true to "Import JSON").forEach { (isImport, title) ->
-                        val active = importMode == isImport
+                    tabs.forEach { (tabIdx, title) ->
+                        val active = selectedTab == tabIdx
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -739,7 +761,10 @@ fun BackupDialog(
                                         MaterialTheme.colorScheme.surfaceContainer
                                     },
                                 )
-                                .clickable(role = Role.Tab) { importMode = isImport },
+                                .clickable(role = Role.Tab) {
+                                    selectedTab = tabIdx
+                                    statusNotice = null
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -755,7 +780,225 @@ fun BackupDialog(
                     }
                 }
 
-                if (importMode) {
+                if (scheduleMode && backupSettings != null && onUpdateBackupSettings != null && onSelectBackupFolder != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Auto local folder backup",
+                                style = SipTypeTokens.TitleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = if (backupSettings.folderLabel.isNotBlank()) {
+                                    "Folder: ${backupSettings.folderLabel}"
+                                } else {
+                                    "No folder selected yet"
+                                },
+                                style = SipTypeTokens.LabelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Switch(
+                            checked = backupSettings.autoBackupEnabled,
+                            onCheckedChange = { enabled ->
+                                onUpdateBackupSettings(backupSettings.copy(autoBackupEnabled = enabled))
+                            },
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .clip(SipShapeTokens.Full)
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .clickable(role = Role.Button, onClick = onSelectBackupFolder)
+                            .padding(horizontal = SipSpacing.GutterLg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (backupSettings.folderLabel.isBlank()) {
+                                "Choose backup folder"
+                            } else {
+                                "Change folder (${backupSettings.folderLabel})"
+                            },
+                            style = SipTypeTokens.LabelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Text(
+                        text = "Frequency",
+                        style = SipTypeTokens.LabelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+                    ) {
+                        BackupFrequency.entries.forEach { freq ->
+                            val active = backupSettings.frequency == freq
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .clip(SipShapeTokens.Full)
+                                    .background(
+                                        if (active) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                    )
+                                    .clickable(role = Role.RadioButton) {
+                                        onUpdateBackupSettings(backupSettings.copy(frequency = freq))
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = freq.label,
+                                    style = SipTypeTokens.LabelSmall,
+                                    color = if (active) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Encrypt backup file",
+                                style = SipTypeTokens.TitleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "AES-256-GCM with password",
+                                style = SipTypeTokens.LabelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = backupSettings.encryptBackups,
+                            onCheckedChange = { encrypt ->
+                                onUpdateBackupSettings(backupSettings.copy(encryptBackups = encrypt))
+                            },
+                        )
+                    }
+
+                    if (backupSettings.encryptBackups) {
+                        OutlinedTextField(
+                            value = backupSettings.passphrase,
+                            onValueChange = { pw ->
+                                onUpdateBackupSettings(backupSettings.copy(passphrase = pw))
+                            },
+                            label = { Text("Backup encryption password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            colors = dialogTextFieldColors(),
+                            shape = SipShapeTokens.Small,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    if (backupSettings.lastBackupStatus.isNotBlank()) {
+                        Text(
+                            text = "Last: ${backupSettings.lastBackupStatus}",
+                            style = SipTypeTokens.LabelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
+                    ) {
+                        if (onRunFolderBackupNow != null) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(SipShapeTokens.Full)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .clickable(enabled = backupSettings.folderUri.isNotBlank(), role = Role.Button) {
+                                        onRunFolderBackupNow()
+                                        isErrorNotice = false
+                                        statusNotice = "Backup queued to ${backupSettings.folderLabel.ifBlank { "folder" }}"
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Back up now",
+                                    style = SipTypeTokens.LabelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+                        if (onRestoreFromFolder != null) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(SipShapeTokens.Full)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable(enabled = backupSettings.folderUri.isNotBlank(), role = Role.Button) {
+                                        onRestoreFromFolder { result ->
+                                            result
+                                                .onSuccess { loaded ->
+                                                    if (BackupCrypto.isEncryptedBackup(loaded) && backupSettings.passphrase.isBlank()) {
+                                                        importInput = loaded
+                                                        selectedTab = 1
+                                                        isErrorNotice = true
+                                                        statusNotice = "Enter password to decrypt folder backup"
+                                                    } else {
+                                                        onImportJson(loaded, backupSettings.passphrase)
+                                                            .onSuccess { onDismiss() }
+                                                            .onFailure { err ->
+                                                                isErrorNotice = true
+                                                                statusNotice = err.message ?: "Restore failed"
+                                                            }
+                                                    }
+                                                }
+                                                .onFailure { err ->
+                                                    isErrorNotice = true
+                                                    statusNotice = err.message ?: "No backup found in folder"
+                                                }
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Restore",
+                                    style = SipTypeTokens.LabelLarge,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+
+                    statusNotice?.let { notice ->
+                        Text(
+                            text = notice,
+                            style = SipTypeTokens.LabelSmall,
+                            color = if (isErrorNotice) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else if (importMode) {
                     if (onPickJsonFile != null) {
                         Box(
                             modifier = Modifier
@@ -768,11 +1011,16 @@ fun BackupDialog(
                                         result
                                             .onSuccess { loadedJson ->
                                                 importInput = loadedJson
-                                                if (onImportJson(loadedJson)) {
-                                                    onDismiss()
+                                                if (BackupCrypto.isEncryptedBackup(loadedJson) && importPassphrase.isBlank()) {
+                                                    isErrorNotice = false
+                                                    statusNotice = "Encrypted backup loaded — enter password below"
                                                 } else {
-                                                    isErrorNotice = true
-                                                    statusNotice = "Loaded file is not a valid SIP config backup"
+                                                    onImportJson(loadedJson, importPassphrase)
+                                                        .onSuccess { onDismiss() }
+                                                        .onFailure { err ->
+                                                            isErrorNotice = true
+                                                            statusNotice = err.message ?: "Loaded file is not a valid SIP config backup"
+                                                        }
                                                 }
                                             }
                                             .onFailure { err ->
@@ -801,6 +1049,18 @@ fun BackupDialog(
                         shape = SipShapeTokens.Small,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (BackupCrypto.isEncryptedBackup(importInput)) {
+                        OutlinedTextField(
+                            value = importPassphrase,
+                            onValueChange = { importPassphrase = it },
+                            label = { Text("Backup decryption password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            colors = dialogTextFieldColors(),
+                            shape = SipShapeTokens.Small,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     statusNotice?.let { notice ->
                         Text(
                             text = notice,
@@ -881,16 +1141,21 @@ fun BackupDialog(
                         )
                     }
                     Spacer(Modifier.size(SipSpacing.GutterSm))
-                    if (importMode) {
+                    if (scheduleMode) {
+                        // Actions are rendered inside the Schedule pane.
+                    } else if (importMode) {
                         Box(
                             modifier = Modifier
                                 .height(40.dp)
                                 .clip(SipShapeTokens.Full)
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable(enabled = importInput.isNotBlank(), role = Role.Button) {
-                                    if (onImportJson(importInput)) {
-                                        onDismiss()
-                                    }
+                                    onImportJson(importInput, importPassphrase)
+                                        .onSuccess { onDismiss() }
+                                        .onFailure { err ->
+                                            isErrorNotice = true
+                                            statusNotice = err.message ?: "Failed to import backup"
+                                        }
                                 }
                                 .padding(horizontal = SipSpacing.GutterLg),
                             contentAlignment = Alignment.Center,

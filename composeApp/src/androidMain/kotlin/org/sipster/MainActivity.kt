@@ -25,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import org.sipster.backup.BackupManager
+import org.sipster.backup.BackupScheduler
 import org.sipster.platform.AndroidContactsSync
 import org.sipster.platform.SipCallService
 import org.sipster.platform.SipConnectionService
@@ -59,6 +61,23 @@ class MainActivity : ComponentActivity() {
                 ?: error("Unable to read selected file")
         }
         callback(result)
+    }
+
+    private val openBackupFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { treeUri ->
+        if (treeUri == null) return@registerForActivityResult
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { contentResolver.takePersistableUriPermission(treeUri, flags) }
+        val label = BackupManager.resolveFolderLabel(applicationContext, treeUri)
+        val updated = runtime.viewModel.updateBackupSettings { current ->
+            current.copy(
+                folderUri = treeUri.toString(),
+                folderLabel = label,
+            )
+        }
+        BackupScheduler.syncSchedule(applicationContext, updated)
+        Toast.makeText(this, "Backup folder set to $label", Toast.LENGTH_SHORT).show()
     }
 
     private val permissionLauncher = registerForActivityResult(
@@ -124,6 +143,14 @@ class MainActivity : ComponentActivity() {
                 onShareRecording = ::shareRecording,
                 onExportBackupFile = ::saveBackupJsonToDownloads,
                 onImportBackupFile = ::pickBackupJsonFile,
+                onSelectBackupFolder = { openBackupFolderLauncher.launch(null) },
+                onSyncBackupSchedule = {
+                    BackupScheduler.syncSchedule(applicationContext, runtime.storage.getBackupSettings())
+                },
+                onRunFolderBackupNow = {
+                    BackupScheduler.runImmediateBackup(applicationContext)
+                },
+                onRestoreFromFolder = ::restoreLatestBackupFromFolder,
             )
         }
     }
@@ -247,6 +274,20 @@ class MainActivity : ComponentActivity() {
     private fun pickBackupJsonFile(onLoaded: (Result<String>) -> Unit) {
         pendingJsonImportCallback = onLoaded
         openJsonDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+    }
+
+    private fun restoreLatestBackupFromFolder(onLoaded: (Result<String>) -> Unit) {
+        val uriString = runtime.storage.getBackupSettings().folderUri
+        if (uriString.isBlank()) {
+            onLoaded(Result.failure(IllegalStateException("No backup folder selected")))
+            return
+        }
+        val treeUri = runCatching { Uri.parse(uriString) }.getOrNull()
+        if (treeUri == null) {
+            onLoaded(Result.failure(IllegalStateException("Invalid backup folder URI")))
+            return
+        }
+        onLoaded(BackupManager.readLatestBackupFromTreeUri(applicationContext, treeUri))
     }
 
     private fun maybeRequestOverlayPermission() {

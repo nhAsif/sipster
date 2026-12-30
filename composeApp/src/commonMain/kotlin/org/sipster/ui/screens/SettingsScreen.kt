@@ -510,7 +510,7 @@ private fun BackupRestoreSettingsGroup(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = "Export SIP configuration",
+                    text = "Backup & scheduled folder sync",
                     style = SipTypeTokens.TitleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

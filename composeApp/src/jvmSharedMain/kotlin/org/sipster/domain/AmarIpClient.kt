@@ -11,6 +11,8 @@ import kotlinx.serialization.json.put
 import org.sipster.domain.AmarIpJsonParser.arrOrNull
 import org.sipster.domain.AmarIpJsonParser.dblOrNull
 import org.sipster.domain.AmarIpJsonParser.str
+import org.sipster.storage.CredentialCipher
+import org.sipster.storage.NoOpCredentialCipher
 import org.sipster.storage.SavedAccount
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -82,12 +84,17 @@ actual class AmarIpClient internal constructor(
     private val settings: Settings,
     private val transport: AmarIpHttpTransport,
     private val ioDispatcher: CoroutineDispatcher,
+    private val credentialCipher: CredentialCipher = NoOpCredentialCipher,
 ) : AmarIpGateway {
 
-    actual constructor(settings: Settings) : this(
+    actual constructor(
+        settings: Settings,
+        credentialCipher: CredentialCipher,
+    ) : this(
         settings = settings,
         transport = DefaultAmarIpHttpTransport,
         ioDispatcher = Dispatchers.IO,
+        credentialCipher = credentialCipher,
     )
 
     @Volatile
@@ -218,7 +225,15 @@ actual class AmarIpClient internal constructor(
         path: String,
     ): Pair<String, Pair<String, JsonObject>>? {
         var token = if (settings.getStringOrNull(KEY_TOKEN_USER) == username) {
-            settings.getStringOrNull(KEY_TOKEN)
+            settings.getStringOrNull(KEY_TOKEN)?.let { stored ->
+                if (credentialCipher.needsEncryption(stored)) {
+                    val encrypted = credentialCipher.encrypt(stored)
+                    if (encrypted != stored) settings[KEY_TOKEN] = encrypted
+                    stored
+                } else {
+                    credentialCipher.decrypt(stored)
+                }
+            }
         } else {
             null
         }
@@ -240,7 +255,7 @@ actual class AmarIpClient internal constructor(
 
     private fun saveToken(username: String, token: String) {
         settings[KEY_TOKEN_USER] = username
-        settings[KEY_TOKEN] = token
+        settings[KEY_TOKEN] = credentialCipher.encrypt(token)
     }
 
     /**
