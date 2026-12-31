@@ -44,8 +44,12 @@ object AppWidgetUpdater {
         val mgr = AppWidgetManager.getInstance(appCtx) ?: return
         scope.launch {
             runCatching {
-                BalanceAppWidgetProvider.updateWidget(appCtx, mgr, appWidgetId)
-                mgr.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_balance_list)
+                val info = mgr.getAppWidgetInfo(appWidgetId)
+                if (info?.provider?.className == CompactBalanceAppWidgetProvider::class.java.name) {
+                    CompactBalanceAppWidgetProvider.updateWidget(appCtx, mgr, appWidgetId)
+                } else {
+                    BalanceAppWidgetProvider.updateWidget(appCtx, mgr, appWidgetId)
+                }
             }.onFailure { t -> Log.w(TAG, "Failed refreshing balance widget $appWidgetId: ${t.message}") }
         }
     }
@@ -80,11 +84,17 @@ object AppWidgetUpdater {
 
     private fun refreshBalanceWidgetsInternal(context: Context, mgr: AppWidgetManager) {
         val ids = mgr.getAppWidgetIds(ComponentName(context, BalanceAppWidgetProvider::class.java))
-        if (ids.isEmpty()) return
-        ids.forEach { id ->
-            BalanceAppWidgetProvider.updateWidget(context, mgr, id)
+        if (ids.isNotEmpty()) {
+            ids.forEach { id ->
+                BalanceAppWidgetProvider.updateWidget(context, mgr, id)
+            }
         }
-        mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_balance_list)
+        val compactIds = mgr.getAppWidgetIds(ComponentName(context, CompactBalanceAppWidgetProvider::class.java))
+        if (compactIds.isNotEmpty()) {
+            compactIds.forEach { id ->
+                CompactBalanceAppWidgetProvider.updateWidget(context, mgr, id)
+            }
+        }
     }
 
     private fun refreshFavoritesWidgetsInternal(context: Context, mgr: AppWidgetManager) {

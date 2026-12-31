@@ -157,6 +157,19 @@
         </receiver>
 
         <receiver
+            android:name=".widget.CompactBalanceAppWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_balance_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="org.sipster.widget.ACTION_REFRESH_BALANCES" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/balance_compact_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.FavoritesAppWidgetProvider"
             android:exported="true"
             android:label="@string/widget_favorites_name">

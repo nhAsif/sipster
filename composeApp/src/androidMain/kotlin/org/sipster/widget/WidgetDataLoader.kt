@@ -88,9 +88,25 @@ object WidgetDataLoader {
         val parsedSipItems = parseSipBalanceCaches(sipCachesRaw, accounts)
         allItems += parsedSipItems
 
-        // 2. AmarIP cached balance fallback
+        // 2. AmarIP cached balance fallback (only when not already represented in SIP balance caches)
         val amarIpItem = loadAmarIpCachedItem(prefs)
-        if (amarIpItem != null && allItems.none { it.key == amarIpItem.key }) {
+        val amarIpUser = prefs.getStringOrNull(KEY_AMARIP_CACHED_USER).orEmpty().trim()
+        val hasAmarIpInSip = amarIpItem != null && parsedSipItems.any { item ->
+            val sameAmount = item.numericAmount != null && amarIpItem.numericAmount != null &&
+                kotlin.math.abs(item.numericAmount - amarIpItem.numericAmount) < 0.001
+            item.key == amarIpItem.key ||
+                sameAmount ||
+                item.sourceTitle.contains("amarip", ignoreCase = true) ||
+                item.sourceTitle.contains("amrip", ignoreCase = true) ||
+                item.subtitle.contains("amarip", ignoreCase = true) ||
+                item.subtitle.contains("amrip", ignoreCase = true) ||
+                (amarIpUser.isNotEmpty() && (
+                    item.sourceTitle.contains(amarIpUser, ignoreCase = true) ||
+                        item.subtitle.contains(amarIpUser, ignoreCase = true)
+                    )) ||
+                item.formattedValue.equals(amarIpItem.formattedValue, ignoreCase = true)
+        }
+        if (amarIpItem != null && !hasAmarIpInSip) {
             allItems += amarIpItem
         }
 
@@ -117,11 +133,16 @@ object WidgetDataLoader {
 
         val latestTs = allItems.maxOfOrNull { it.updatedAtMs } ?: 0L
         val filtered = WidgetConfigStore.filterBalanceItemsForWidget(allItems, config)
+        val countPrefix = when (filtered.size) {
+            0 -> ""
+            1 -> "1 source · "
+            else -> "${filtered.size} sources · "
+        }
         return BalanceWidgetSnapshot(
             allItems = allItems,
             items = filtered,
             lastUpdatedMs = latestTs,
-            formattedUpdatedAt = formatUpdatedTimestamp(latestTs),
+            formattedUpdatedAt = countPrefix + formatUpdatedTimestamp(latestTs),
         )
     }
 
@@ -177,6 +198,7 @@ object WidgetDataLoader {
             formattedValue = formatted,
             isMain = true,
             updatedAtMs = 0L,
+            numericAmount = balance,
         )
     }
 
@@ -205,6 +227,7 @@ object WidgetDataLoader {
                     isMain = true,
                     isSim = false,
                     updatedAtMs = cache.updatedAtMs,
+                    numericAmount = cache.amount,
                 )
             }
         }
@@ -298,13 +321,7 @@ object WidgetDataLoader {
             return typedList
                 .filter { it.enabled }
                 .map { portal ->
-                    val subtitleParts = buildList {
-                        portal.phoneNumber.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
-                        if (portal.showValidity && portal.validityText.isNotBlank()) {
-                            add("Exp: ${portal.validityText.trim()}")
-                        }
-                    }
-                    val subtitle = subtitleParts.joinToString(" · ")
+                    val subtitle = portal.phoneNumber.trim()
                         .ifBlank { portal.type.displayName }
                     val balance = portal.mainBalanceText.trim().ifEmpty { "—" }
                     WidgetBalanceItem(
@@ -312,11 +329,17 @@ object WidgetDataLoader {
                         shortTag = portal.type.shortTag,
                         sourceTitle = portal.effectiveLabel,
                         subtitle = subtitle,
-                        metricBadge = "SIM",
+                        metricBadge = if (portal.requiresReauth) "LOGIN" else "SIM",
                         formattedValue = balance,
                         isMain = true,
                         isSim = true,
                         updatedAtMs = portal.lastUpdatedMs,
+                        dataText = portal.dataText.trim(),
+                        voiceText = portal.voiceText.trim(),
+                        smsText = portal.smsText.trim(),
+                        validityText = if (portal.showValidity) portal.validityText.trim() else "",
+                        pointsText = portal.pointsText.trim(),
+                        requiresReauth = portal.requiresReauth,
                     )
                 }
         }
@@ -347,6 +370,12 @@ object WidgetDataLoader {
                 isMain = true,
                 isSim = true,
                 updatedAtMs = updatedAt,
+                dataText = obj.firstString("dataText", "data", "internet").orEmpty(),
+                voiceText = obj.firstString("voiceText", "voice", "minutes").orEmpty(),
+                smsText = obj.firstString("smsText", "sms").orEmpty(),
+                validityText = obj.firstString("validityText", "validity", "expiry").orEmpty(),
+                pointsText = obj.firstString("pointsText", "points").orEmpty(),
+                requiresReauth = obj.firstBoolean("requiresReauth") ?: false,
             )
         }
         return items

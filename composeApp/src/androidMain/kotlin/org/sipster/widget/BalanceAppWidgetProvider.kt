@@ -6,7 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.view.View
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +28,6 @@ class BalanceAppWidgetProvider : AppWidgetProvider() {
                 appWidgetIds.forEach { id ->
                     updateWidget(context, appWidgetManager, id)
                 }
-                appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_balance_list)
             } finally {
                 pendingResult.finish()
             }
@@ -52,7 +51,6 @@ class BalanceAppWidgetProvider : AppWidgetProvider() {
                 try {
                     if (mgr != null && ids.isNotEmpty()) {
                         ids.forEach { id -> updateWidget(context, mgr, id) }
-                        mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_balance_list)
                     }
                 } finally {
                     pendingResult.finish()
@@ -69,6 +67,29 @@ class BalanceAppWidgetProvider : AppWidgetProvider() {
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+        private data class TileIds(
+            val card: Int,
+            val tag: Int,
+            val title: Int,
+            val value: Int,
+            val meta: Int,
+        )
+
+        private val tileIds = listOf(
+            TileIds(R.id.widget_bal_card_0, R.id.widget_bal_tag_0, R.id.widget_bal_title_0, R.id.widget_bal_value_0, R.id.widget_bal_meta_0),
+            TileIds(R.id.widget_bal_card_1, R.id.widget_bal_tag_1, R.id.widget_bal_title_1, R.id.widget_bal_value_1, R.id.widget_bal_meta_1),
+            TileIds(R.id.widget_bal_card_2, R.id.widget_bal_tag_2, R.id.widget_bal_title_2, R.id.widget_bal_value_2, R.id.widget_bal_meta_2),
+            TileIds(R.id.widget_bal_card_3, R.id.widget_bal_tag_3, R.id.widget_bal_title_3, R.id.widget_bal_value_3, R.id.widget_bal_meta_3),
+            TileIds(R.id.widget_bal_card_4, R.id.widget_bal_tag_4, R.id.widget_bal_title_4, R.id.widget_bal_value_4, R.id.widget_bal_meta_4),
+            TileIds(R.id.widget_bal_card_5, R.id.widget_bal_tag_5, R.id.widget_bal_title_5, R.id.widget_bal_value_5, R.id.widget_bal_meta_5),
+        )
+
+        private val rowIds = listOf(
+            R.id.widget_bal_row_1,
+            R.id.widget_bal_row_2,
+            R.id.widget_bal_row_3,
+        )
+
         fun updateWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -76,16 +97,10 @@ class BalanceAppWidgetProvider : AppWidgetProvider() {
         ) {
             val config = WidgetConfigStore.getBalanceConfig(context, appWidgetId)
             val snapshot = WidgetDataLoader.loadBalanceSnapshot(context, config)
+            val items = snapshot.items.take(tileIds.size)
             val views = RemoteViews(context.packageName, R.layout.widget_balance)
 
             views.setTextViewText(R.id.widget_balance_updated, snapshot.formattedUpdatedAt)
-
-            val serviceIntent = Intent(context, BalanceWidgetRemoteViewsService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
-            }
-            views.setRemoteAdapter(R.id.widget_balance_list, serviceIntent)
-            views.setEmptyView(R.id.widget_balance_list, R.id.widget_balance_empty)
 
             val openBalancePending = WidgetContract.buildOpenAppPendingIntent(
                 context = context,
@@ -94,6 +109,53 @@ class BalanceAppWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_balance_header, openBalancePending)
             views.setOnClickPendingIntent(R.id.widget_balance_empty, openBalancePending)
+
+            if (items.isEmpty()) {
+                views.setViewVisibility(R.id.widget_balance_grid, View.GONE)
+                views.setViewVisibility(R.id.widget_balance_empty, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_balance_grid, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_balance_empty, View.GONE)
+
+                rowIds.forEachIndexed { rowIndex, rowId ->
+                    val hasRowItems = items.size > rowIndex * 2
+                    views.setViewVisibility(rowId, if (hasRowItems) View.VISIBLE else View.GONE)
+                }
+
+                tileIds.forEachIndexed { index, ids ->
+                    val item = items.getOrNull(index)
+                    if (item == null) {
+                        views.setViewVisibility(ids.card, View.GONE)
+                        return@forEachIndexed
+                    }
+                    views.setViewVisibility(ids.card, View.VISIBLE)
+                    views.setTextViewText(ids.tag, item.shortTag)
+                    views.setTextViewText(ids.title, item.sourceTitle)
+                    views.setTextViewText(ids.value, item.formattedValue)
+
+                    val metaText = buildCompactMeta(item)
+                    if (metaText.isNotEmpty()) {
+                        views.setViewVisibility(ids.meta, View.VISIBLE)
+                        views.setTextViewText(ids.meta, metaText)
+                    } else {
+                        views.setViewVisibility(ids.meta, View.GONE)
+                    }
+
+                    val tilePending = PendingIntent.getActivity(
+                        context,
+                        5000 + appWidgetId * 10 + index,
+                        Intent(context, MainActivity::class.java).apply {
+                            action = WidgetContract.ACTION_WIDGET_OPEN_BALANCE
+                            putExtra(WidgetContract.EXTRA_BALANCE_KEY, item.key)
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        },
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    views.setOnClickPendingIntent(ids.card, tilePending)
+                }
+            }
 
             val configIntent = Intent(context, BalanceWidgetConfigActivity::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -119,20 +181,30 @@ class BalanceAppWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_refresh_button, refreshPending)
 
-            val rowTemplatePending = PendingIntent.getActivity(
-                context,
-                5000 + appWidgetId,
-                Intent(context, MainActivity::class.java).apply {
-                    action = WidgetContract.ACTION_WIDGET_OPEN_BALANCE
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            views.setPendingIntentTemplate(R.id.widget_balance_list, rowTemplatePending)
-
             appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+
+        private fun buildCompactMeta(item: WidgetBalanceItem): String {
+            val parts = buildList {
+                if (item.requiresReauth) add("Re-login")
+                if (item.dataText.isNotBlank()) add(item.dataText)
+                if (item.voiceText.isNotBlank()) add(item.voiceText)
+                if (item.smsText.isNotBlank()) add(item.smsText)
+                if (item.validityText.isNotBlank()) {
+                    add(
+                        if (item.validityText.startsWith("Exp", ignoreCase = true)) {
+                            item.validityText
+                        } else {
+                            "Exp ${item.validityText}"
+                        },
+                    )
+                }
+                if (item.pointsText.isNotBlank() && size < 2) {
+                    add(if (item.pointsText.contains("pt", ignoreCase = true)) item.pointsText else "${item.pointsText} pts")
+                }
+            }
+            if (parts.isNotEmpty()) return parts.joinToString(" · ")
+            return item.subtitle.trim()
         }
     }
 }

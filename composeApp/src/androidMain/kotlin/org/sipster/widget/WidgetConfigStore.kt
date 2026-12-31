@@ -37,6 +37,13 @@ data class WidgetBalanceItem(
     val isMain: Boolean = true,
     val isSim: Boolean = false,
     val updatedAtMs: Long = 0L,
+    val dataText: String = "",
+    val voiceText: String = "",
+    val smsText: String = "",
+    val validityText: String = "",
+    val pointsText: String = "",
+    val requiresReauth: Boolean = false,
+    val numericAmount: Double? = null,
 )
 
 object WidgetConfigStore {

@@ -3,6 +3,9 @@
     <string name="widget_balance_name">Balances</string>
     <string name="widget_balance_desc">View SIP account and linked carrier balances at a glance.</string>
 
+    <string name="widget_balance_compact_name">Balance (Compact)</string>
+    <string name="widget_balance_compact_desc">Compact single-balance widget for your home screen.</string>
+
     <string name="widget_favorites_name">Contacts</string>
     <string name="widget_favorites_desc">Quick-call your top SIPster contacts right from the home screen.</string>
 
