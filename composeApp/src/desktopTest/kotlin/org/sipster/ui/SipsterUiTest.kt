@@ -85,8 +85,8 @@ class SipsterUiTest {
             onNodeWithContentDescription("Keypad").performClick()
             waitForIdle()
             onNodeWithText("Enter number").assertIsDisplayed()
-            onNode(hasText("6") and hasClickAction()).performClick()
-            onNode(hasText("6") and hasClickAction()).performClick()
+            onNode(hasText("6") and hasText("MNO") and hasClickAction()).performClick()
+            onNode(hasText("6") and hasText("MNO") and hasClickAction()).performClick()
             waitForIdle()
             onNodeWithText("66").assertIsDisplayed()
             assertTextDisplayed("Mona")
@@ -320,7 +320,7 @@ class SipsterUiTest {
             // Paste formatted number using the Paste button
             onNodeWithContentDescription("Paste number").performClick()
             waitForIdle()
-            assertTextDisplayed("+8801700000002")
+            onNode(hasText("+8801700000002") and hasText("SIP · amrip (UDP)", substring = true)).assertIsDisplayed()
 
             // Swipe right back to Stats
             onRoot().performTouchInput { swipeRight() }
