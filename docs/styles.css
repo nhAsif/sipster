@@ -290,6 +290,9 @@ html {
   font-family: var(--font-sans);
   line-height: 1.55;
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+  width: 100%;
+  max-width: 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -303,6 +306,15 @@ body {
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+main,
+.site-footer {
+  width: 100%;
+  max-width: 100%;
   overflow-x: clip;
 }
 
@@ -342,11 +354,21 @@ pre {
 }
 
 code {
-  font-size: 0.88em;
+  font-size: 0.86em;
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface);
-  padding: 0.14em 0.44em;
+  padding: 0.08em 0.34em;
   border-radius: var(--md-sys-shape-corner-small);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 pre {
@@ -434,6 +456,9 @@ select:disabled {
 .section {
   padding-block: 3rem;
   scroll-margin-top: 4.75rem;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .section-surface {
@@ -2048,6 +2073,8 @@ p {
   margin-top: 0.85rem;
   font-size: 0.86rem;
   color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 @media (max-width: 639px) {
@@ -2972,9 +2999,11 @@ p {
   display: flex;
   flex-wrap: nowrap;
   gap: 0.35rem;
-  overflow-x: auto;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   padding-bottom: 2px;
+  overflow-x: auto;
   scrollbar-width: thin;
 }
 
@@ -3241,28 +3270,6 @@ p {
   color: var(--md-sys-color-on-surface);
 }
 
-.motion-ctrl-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 44px;
-  padding: 0 0.95rem;
-  border-radius: var(--md-sys-shape-corner-full);
-  border: 1px solid var(--md-sys-color-outline);
-  background: var(--md-sys-color-surface-container);
-  color: var(--md-sys-color-on-surface);
-  font-family: inherit;
-  font-size: 0.84rem;
-  font-weight: 620;
-  white-space: nowrap;
-}
-
-.motion-ctrl-btn:hover {
-  border-color: var(--rust-border);
-  background: var(--rust-container);
-  color: var(--rust-on-container);
-}
-
 /* Sliding Active Pill on Connected Tab Groups */
 .connected-group.has-slider {
   position: relative;
@@ -3297,7 +3304,6 @@ p {
   .pipeline-node,
   .rust-file-tab,
   .rust-code-copy,
-  .motion-ctrl-btn,
   .rust-inline-tag {
     transition: transform var(--md-sys-motion-fast) var(--md-sys-spring-fast),
       border-color 200ms var(--md-sys-motion-easing-emphasized),
@@ -3325,13 +3331,6 @@ p {
     .pipeline-packet {
       animation-name: packet-flow-x;
     }
-  }
-
-  .pipeline-card.is-paused .pipeline-packet,
-  .is-motion-paused .pipeline-packet,
-  .is-motion-paused .arch-diagram .svg-line,
-  .is-motion-paused .hero-wave-ring {
-    animation-play-state: paused !important;
   }
 
   .rust-code-swap {
@@ -3481,7 +3480,12 @@ p {
 .command-info,
 .asset-info,
 .asset-file,
-.release-meta {
+.release-meta,
+.source-prereq,
+.billing-list dd,
+.inspector-specs dd,
+.state-box,
+.state-box p {
   min-width: 0;
   overflow-wrap: anywhere;
 }

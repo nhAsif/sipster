@@ -102,11 +102,6 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-between gap-2 rounded-2xl border border-outline-variant bg-surface-container px-3.5 py-2">
-        <span class="text-sm font-semibold text-on-surface-variant">Ambient motion</span>
-        <button type="button" class="motion-ctrl-btn" data-motion-toggle aria-pressed="false">Pause motion</button>
-      </div>
-
       <div class="grouped-stack mobile-nav-links">
         <a href="#platforms" class="group-item">Cross-Platform Targets</a>
         <a href="#screens" class="group-item">Screens Gallery</a>
@@ -140,15 +135,10 @@
             <a class="btn btn-tonal btn-morph w-full sm:w-auto" href="#rust-core">Explore Rust core</a>
           </div>
 
-          <div class="mt-4 hero-enter flex flex-wrap items-center gap-3" style="--stagger:3">
-            <button type="button" class="motion-ctrl-btn" data-motion-toggle aria-pressed="false">Pause motion</button>
-            <span class="text-xs sm:text-sm text-on-surface-variant">Pauses continuous wave rings and packet flow animations.</span>
-          </div>
-
           <dl class="platform-strip hero-enter grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5" style="--stagger:3" aria-label="Cross-platform targets and core version">
             <div class="min-w-0">
               <dt>Android</dt>
-              <dd>arm64-v8a APK, API 26 to 36</dd>
+              <dd>arm64-v8a APK, <span class="whitespace-nowrap">API 26 to 36</span></dd>
             </div>
             <div class="min-w-0">
               <dt>Linux Desktop</dt>
@@ -156,7 +146,7 @@
             </div>
             <div class="min-w-0">
               <dt>Windows &amp; macOS</dt>
-              <dd>Windows x64 EXE, macOS source</dd>
+              <dd>x64 EXE, <span class="whitespace-nowrap">macOS source</span></dd>
             </div>
             <div class="min-w-0">
               <dt>Published release</dt>
@@ -493,12 +483,9 @@
 
         <div class="rust-card-surface rust-showcase-frame rust-spotlight p-4 sm:p-6 lg:p-8 space-y-6 reveal-scale">
           <div class="pipeline-card">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-              <div class="min-w-0">
-                <h3 class="text-base sm:text-lg font-bold">Live packet path across Kotlin, UniFFI, and Rust</h3>
-                <p class="text-sm text-on-surface-variant mt-0.5">Select any stage to inspect what crosses the boundary during an active call.</p>
-              </div>
-              <button type="button" class="motion-ctrl-btn self-start sm:self-auto" data-motion-toggle aria-pressed="false">Pause flow</button>
+            <div class="mb-4 min-w-0">
+              <h3 class="text-base sm:text-lg font-bold">Live packet path across Kotlin, UniFFI, and Rust</h3>
+              <p class="text-sm text-on-surface-variant mt-0.5">Select any stage to inspect what crosses the boundary during an active call.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-stretch md:items-center gap-0">

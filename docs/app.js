@@ -299,36 +299,6 @@
     });
   }
 
-  // Global ambient motion pause/play control (R-39: pause control for >5s motion)
-  var MOTION_KEY = 'sipster-motion-paused';
-  var motionToggleBtns = document.querySelectorAll('[data-motion-toggle]');
-  var motionPaused = false;
-  try {
-    motionPaused = localStorage.getItem(MOTION_KEY) === '1';
-  } catch (e) {}
-
-  function applyMotionPaused(paused) {
-    motionPaused = !!paused;
-    document.documentElement.classList.toggle('is-motion-paused', motionPaused);
-    motionToggleBtns.forEach(function (btn) {
-      btn.setAttribute('aria-pressed', String(motionPaused));
-      var isFlow = btn.textContent.toLowerCase().indexOf('flow') >= 0;
-      btn.textContent = motionPaused
-        ? (isFlow ? 'Play flow' : 'Play motion')
-        : (isFlow ? 'Pause flow' : 'Pause motion');
-    });
-    try {
-      localStorage.setItem(MOTION_KEY, motionPaused ? '1' : '0');
-    } catch (e) {}
-  }
-
-  applyMotionPaused(motionPaused);
-  motionToggleBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      applyMotionPaused(!motionPaused);
-    });
-  });
-
   // Scroll-linked progress bar and Material shape parallax rotation
   var progressBar = document.getElementById('scroll-progress-bar');
   var heroShapeMain = document.getElementById('hero-shape-main');
@@ -345,7 +315,7 @@
       progressBar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
     }
 
-    if (!prefersReducedMotion && !motionPaused) {
+    if (!prefersReducedMotion) {
       var angle = Math.min(scrollTop * 0.08, 95);
       if (heroShapeMain) {
         heroShapeMain.style.transform = 'rotate(' + angle.toFixed(1) + 'deg) translateY(' + Math.min(scrollTop * 0.04, 28).toFixed(1) + 'px)';
