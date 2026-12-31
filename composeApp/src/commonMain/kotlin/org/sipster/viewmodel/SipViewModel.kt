@@ -1,5 +1,6 @@
 package org.sipster.viewmodel
 
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,7 @@ data class PerNumberStatUi(
         get() = displayName.ifBlank { number }
 }
 
+@Immutable
 data class StatsUiState(
     val summary: OutgoingStatsSummary = OutgoingStatsSummary(),
     val avgDurationSec: Long = 0L,
@@ -109,6 +111,7 @@ data class CallUiState(
         get() = snapshot.displayName.takeIf { it.isNotBlank() } ?: callerNumber.ifBlank { "Unknown" }
 }
 
+@Immutable
 data class SipUiState(
     val selectedTab: MainTab = MainTab.RECENTS,
     val isSettingsOpen: Boolean = false,

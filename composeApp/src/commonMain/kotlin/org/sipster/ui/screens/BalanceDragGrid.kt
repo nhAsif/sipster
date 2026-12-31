@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,10 +62,12 @@ fun BalanceTwoColumnDragGrid(
     var dragPointerInGrid by remember { mutableStateOf(Offset.Zero) }
     var lastSwapMs by remember { mutableStateOf(0L) }
 
-    // Clean stale slot bounds when keys change
+    // Clean stale slot bounds outside composition when keys change
     val keySet = remember(keys) { keys.toSet() }
-    slotBounds.keys.toList().forEach { k ->
-        if (k !in keySet) slotBounds.remove(k)
+    LaunchedEffect(keySet) {
+        slotBounds.keys.toList().forEach { k ->
+            if (k !in keySet) slotBounds.remove(k)
+        }
     }
 
     val rows = remember(keys) { keys.chunked(2) }
@@ -75,14 +78,14 @@ fun BalanceTwoColumnDragGrid(
             .onGloballyPositioned { gridCoordinates = it },
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
     ) {
-        rows.forEach { rowKeys ->
+        rows.forEachIndexed { rowIndex, rowKeys ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
             ) {
-                rowKeys.forEach { key ->
+                rowKeys.forEachIndexed { colIndex, key ->
                     val isDragging = draggingKey == key
-                    val currentIndex = keys.indexOf(key)
+                    val currentIndex = rowIndex * 2 + colIndex
                     val moveActions = remember(key, keys) {
                         buildList {
                             if (currentIndex > 0) {

@@ -111,7 +111,7 @@ fun RecentsScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
     ) {
-        item(key = "recents_search") {
+        item(key = "recents_search", contentType = "search") {
             PillSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -120,7 +120,7 @@ fun RecentsScreen(
             Spacer(modifier = Modifier.height(SipSpacing.GutterMd))
         }
 
-        item(key = "recents_filters") {
+        item(key = "recents_filters", contentType = "filters") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
@@ -141,7 +141,7 @@ fun RecentsScreen(
         }
 
         if (sections.isEmpty()) {
-            item(key = "recents_empty") {
+            item(key = "recents_empty", contentType = "empty") {
                 EmptyRecentsCard(
                     message = when {
                         searchQuery.isNotBlank() -> "No matching calls for \"$searchQuery\". Try another name or number."
@@ -152,7 +152,7 @@ fun RecentsScreen(
             }
         } else {
             sections.forEach { section ->
-                item(key = "header_${section.title}") {
+                item(key = "header_${section.title}", contentType = "header") {
                     Text(
                         text = section.title,
                         style = SipTypeTokens.TitleMediumEmphasized,
@@ -168,6 +168,7 @@ fun RecentsScreen(
                 itemsIndexed(
                     items = section.items,
                     key = { idx, group -> "${section.title}_${group.number}_${group.lastStartedAt}_$idx" },
+                    contentType = { _, _ -> "recent_row" },
                 ) { index, group ->
                     val shape = SipShapeTokens.groupedListShape(index, section.items.size)
                     val rowKey = "${section.title}_${group.number}_${group.lastStartedAt}_$index"
@@ -309,20 +310,24 @@ fun RecentCallRow(
         label = "RecentChevronRotation",
     )
     val isMissed = group.direction == CallDirection.MISSED
-    val dirLabel = RecentsGrouper.directionLabel(group.direction)
-    val timeLabel = if (group.lastStartedAt > 0L) {
-        RecentsGrouper.relativeTime(group.lastStartedAt, nowMillis)
-    } else {
-        ""
+    val statusText = remember(group.direction, group.lastStartedAt, nowMillis) {
+        val dirLabel = RecentsGrouper.directionLabel(group.direction)
+        val timeLabel = if (group.lastStartedAt > 0L) {
+            RecentsGrouper.relativeTime(group.lastStartedAt, nowMillis)
+        } else {
+            ""
+        }
+        if (timeLabel.isNotBlank()) "$dirLabel · $timeLabel" else dirLabel
     }
-    val statusText = if (timeLabel.isNotBlank()) "$dirLabel · $timeLabel" else dirLabel
-    val metaParts = buildList {
-        if (group.displayName.isNotBlank() && group.number != group.displayName) {
-            add(group.number)
-        }
-        if (group.count > 1) {
-            add("${group.count} calls")
-        }
+    val metaText = remember(group.displayName, group.number, group.count) {
+        buildList {
+            if (group.displayName.isNotBlank() && group.number != group.displayName) {
+                add(group.number)
+            }
+            if (group.count > 1) {
+                add("${group.count} calls")
+            }
+        }.joinToString(" · ")
     }
 
     Column(
@@ -371,7 +376,7 @@ fun RecentCallRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (metaParts.isNotEmpty()) {
+                if (metaText.isNotEmpty()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
@@ -387,7 +392,7 @@ fun RecentCallRow(
                             modifier = Modifier.size(12.dp),
                         )
                         Text(
-                            text = metaParts.joinToString(" · "),
+                            text = metaText,
                             style = SipTypeTokens.LabelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

@@ -1,5 +1,6 @@
 package org.sipster.domain
 
+import androidx.compose.runtime.Immutable
 import com.russhwolf.settings.Settings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -49,6 +50,7 @@ data class PaymentEntry(
     val createdAt: String,
 )
 
+@Immutable
 data class ProviderStats(
     val balance: BalanceInfo,
     val billingType: String,

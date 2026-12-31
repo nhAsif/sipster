@@ -446,32 +446,39 @@ fun MobileBottomNavBar(
     tabProgressProvider: ((tabIndex: Int) -> Float)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val fallback0 = animateFloatAsState(
-        targetValue = if (selectedTab == MainTab.RECENTS) 1f else 0f,
-        animationSpec = SipMotion.NavPillSpec,
-        label = "RecentsNavFallback",
-    )
-    val fallback1 = animateFloatAsState(
-        targetValue = if (selectedTab == MainTab.CONTACTS) 1f else 0f,
-        animationSpec = SipMotion.NavPillSpec,
-        label = "ContactsNavFallback",
-    )
-    val fallback2 = animateFloatAsState(
-        targetValue = if (selectedTab == MainTab.STATS) 1f else 0f,
-        animationSpec = SipMotion.NavPillSpec,
-        label = "StatsNavFallback",
-    )
-    val fallback3 = animateFloatAsState(
-        targetValue = if (selectedTab == MainTab.KEYPAD) 1f else 0f,
-        animationSpec = SipMotion.NavPillSpec,
-        label = "KeypadNavFallback",
-    )
-    val progressOf: (Int) -> Float = tabProgressProvider ?: { index ->
-        when (index) {
-            0 -> fallback0.value
-            1 -> fallback1.value
-            2 -> fallback2.value
-            else -> fallback3.value
+    // Only allocate fallback animations when the caller does not supply a continuous pager provider.
+    val progressOf: (Int) -> Float = if (tabProgressProvider != null) {
+        tabProgressProvider
+    } else {
+        val fallback0 = animateFloatAsState(
+            targetValue = if (selectedTab == MainTab.RECENTS) 1f else 0f,
+            animationSpec = SipMotion.NavPillSpec,
+            label = "RecentsNavFallback",
+        )
+        val fallback1 = animateFloatAsState(
+            targetValue = if (selectedTab == MainTab.CONTACTS) 1f else 0f,
+            animationSpec = SipMotion.NavPillSpec,
+            label = "ContactsNavFallback",
+        )
+        val fallback2 = animateFloatAsState(
+            targetValue = if (selectedTab == MainTab.STATS) 1f else 0f,
+            animationSpec = SipMotion.NavPillSpec,
+            label = "StatsNavFallback",
+        )
+        val fallback3 = animateFloatAsState(
+            targetValue = if (selectedTab == MainTab.KEYPAD) 1f else 0f,
+            animationSpec = SipMotion.NavPillSpec,
+            label = "KeypadNavFallback",
+        )
+        remember(fallback0, fallback1, fallback2, fallback3) {
+            { index ->
+                when (index) {
+                    0 -> fallback0.value
+                    1 -> fallback1.value
+                    2 -> fallback2.value
+                    else -> fallback3.value
+                }
+            }
         }
     }
 

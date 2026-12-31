@@ -88,7 +88,7 @@ fun ContactsScreen(
             },
             verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
         ) {
-            item(key = "contacts_search") {
+            item(key = "contacts_search", contentType = "search") {
                 PillSearchBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
@@ -97,7 +97,7 @@ fun ContactsScreen(
                 Spacer(modifier = Modifier.height(SipSpacing.GutterMd))
             }
 
-            item(key = "contacts_header") {
+            item(key = "contacts_header", contentType = "header") {
                 ContactsHeaderRow(
                     count = filteredContacts.size,
                     onImportCsv = onImportCsv,
@@ -106,7 +106,7 @@ fun ContactsScreen(
             }
 
             if (filteredContacts.isEmpty()) {
-                item(key = "contacts_empty") {
+                item(key = "contacts_empty", contentType = "empty") {
                     EmptyContactsCard(
                         hasQuery = searchQuery.isNotBlank(),
                         canImportCsv = onImportCsv != null,
@@ -116,6 +116,7 @@ fun ContactsScreen(
                 itemsIndexed(
                     items = filteredContacts,
                     key = { _, contact -> contact.id },
+                    contentType = { _, _ -> "contact_row" },
                 ) { index, contact ->
                     val shape = SipShapeTokens.groupedListShape(index, filteredContacts.size)
                     ContactRow(
