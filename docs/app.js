@@ -4,12 +4,12 @@
   var prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var THEME_BG = {
-    'blue-dark': '#0D1017',
-    'blue-light': '#F8F9FD',
-    'sage-dark': '#10140F',
-    'sage-light': '#F6FAF2',
-    'teal-dark': '#0C1516',
-    'teal-light': '#F4FAFA'
+    'teal-dark': '#071419',
+    'teal-light': '#EFFBF9',
+    'blue-dark': '#0B1024',
+    'blue-light': '#F2F5FF',
+    'sage-dark': '#0B160C',
+    'sage-light': '#F1FCEE'
   };
 
   var SHAPES = {
@@ -185,9 +185,9 @@
 
   function syncMetaColor() {
     var theme = document.documentElement.getAttribute('data-theme') || 'dark';
-    var seed = document.documentElement.getAttribute('data-seed') || 'blue';
+    var seed = document.documentElement.getAttribute('data-seed') || 'teal';
     if (themeColorMeta) {
-      themeColorMeta.setAttribute('content', THEME_BG[seed + '-' + theme] || '#0D1017');
+      themeColorMeta.setAttribute('content', THEME_BG[seed + '-' + theme] || '#071419');
     }
   }
 
@@ -207,19 +207,19 @@
   }
 
   function applySeed(seed) {
-    var next = seed === 'sage' || seed === 'teal' ? seed : 'blue';
+    var next = seed === 'blue' || seed === 'sage' ? seed : 'teal';
     document.documentElement.setAttribute('data-seed', next);
     seedButtons.forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.dataset.seedBtn === next));
     });
     syncMetaColor();
     try {
-      localStorage.setItem('sipster-seed', next);
+      localStorage.setItem('sipster-seed-v2', next);
     } catch (e) {}
   }
 
   applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
-  applySeed(document.documentElement.getAttribute('data-seed') || 'blue');
+  applySeed(document.documentElement.getAttribute('data-seed') || 'teal');
 
   themeToggle.addEventListener('click', function () {
     var current = document.documentElement.getAttribute('data-theme');
@@ -735,13 +735,51 @@
     document.body.removeChild(area);
   }
 
-  // Live GitHub Releases data view with loading, empty, and error states
+  // Live GitHub Releases data view with cache, live API, and same-origin snapshot fallback
+  var CACHE_KEY = 'sipster-releases-cache-v1';
+  var CACHE_TTL_MS = 15 * 60 * 1000;
+  var FALLBACK_RELEASES = [
+    {
+      tag_name: 'v2.2.4',
+      name: 'SIPster v2.2.4',
+      published_at: '2026-12-22T13:06:35+06:00',
+      html_url: 'https://github.com/nhAsif/sipster/releases/tag/v2.2.4',
+      draft: false,
+      prerelease: false,
+      assets: [
+        {
+          name: 'sipster-2.2.4-android-arm64-v8a.apk',
+          size: 4171232,
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/sipster-2.2.4-android-arm64-v8a.apk'
+        },
+        {
+          name: 'sipster-2.2.4-desktop-linux-x64.jar',
+          size: 26980852,
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/sipster-2.2.4-desktop-linux-x64.jar'
+        },
+        {
+          name: 'sipster-2.2.4-windows-x64-setup.exe',
+          size: 50947072,
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/sipster-2.2.4-windows-x64-setup.exe'
+        },
+        {
+          name: 'SHA256SUMS.txt',
+          size: 312,
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/SHA256SUMS.txt'
+        }
+      ]
+    }
+  ];
+
   var heroReleaseValue = document.getElementById('hero-release-value');
   var stateLoading = document.getElementById('release-state-loading');
   var stateError = document.getElementById('release-state-error');
   var stateEmpty = document.getElementById('release-state-empty');
   var errorMsg = document.getElementById('release-error-msg');
   var releaseContent = document.getElementById('release-content');
+  var releaseNotice = document.getElementById('release-notice');
+  var releaseNoticeText = document.getElementById('release-notice-text');
+  var retryLiveBtn = document.getElementById('retry-live-btn');
   var releaseTitle = document.getElementById('release-title');
   var releaseMeta = document.getElementById('release-meta');
   var releasePageLink = document.getElementById('release-page-link');
@@ -786,134 +824,197 @@
     releaseContent.hidden = state !== 'ready';
   }
 
-  function fetchReleases() {
+  function readCachedReleases() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.data) || !parsed.ts) return null;
+      if (Date.now() - parsed.ts > CACHE_TTL_MS) return null;
+      return parsed.data;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeCachedReleases(data) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: data }));
+    } catch (e) {}
+  }
+
+  function renderReleases(releases, noticeMessage) {
+    var published = Array.isArray(releases)
+      ? releases.filter(function (r) { return r && !r.draft; })
+      : [];
+
+    if (published.length === 0) {
+      heroReleaseValue.textContent = 'No published release yet';
+      setReleaseView('empty');
+      return;
+    }
+
+    var latest = published.find(function (r) { return !r.prerelease; }) || published[0];
+    var dateLabel = formatDate(latest.published_at);
+    heroReleaseValue.textContent = latest.tag_name + (dateLabel ? ' (' + dateLabel + ')' : '');
+
+    if (noticeMessage && releaseNotice && releaseNoticeText) {
+      releaseNoticeText.textContent = noticeMessage;
+      releaseNotice.hidden = false;
+    } else if (releaseNotice) {
+      releaseNotice.hidden = true;
+    }
+
+    releaseTitle.textContent = latest.name || latest.tag_name;
+    releaseMeta.textContent = 'Tag ' + latest.tag_name + (dateLabel ? ', published ' + dateLabel : '');
+    releasePageLink.href = latest.html_url || 'https://github.com/nhAsif/sipster/releases';
+
+    releaseAssets.innerHTML = '';
+    var assets = Array.isArray(latest.assets) ? latest.assets : [];
+
+    if (assets.length === 0) {
+      var noAsset = document.createElement('div');
+      noAsset.className = 'group-item asset-row';
+      noAsset.setAttribute('role', 'listitem');
+      noAsset.textContent = 'No downloadable assets are attached to this release.';
+      releaseAssets.appendChild(noAsset);
+    } else {
+      assets.forEach(function (asset) {
+        var meta = describeAsset(asset.name);
+        var row = document.createElement('div');
+        row.className = 'group-item asset-row';
+        row.setAttribute('role', 'listitem');
+
+        var lead = document.createElement('div');
+        lead.className = 'asset-lead';
+
+        var badge = document.createElement('span');
+        badge.className = 'asset-shape-badge ' + meta.cls;
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = meta.tag;
+
+        var info = document.createElement('div');
+        info.className = 'asset-info';
+
+        var title = document.createElement('div');
+        title.className = 'asset-title';
+        title.textContent = meta.label;
+
+        var file = document.createElement('div');
+        file.className = 'asset-file';
+        file.textContent = asset.name;
+
+        var size = document.createElement('div');
+        size.className = 'asset-size';
+        size.textContent = formatBytes(asset.size);
+
+        info.appendChild(title);
+        info.appendChild(file);
+        info.appendChild(size);
+
+        lead.appendChild(badge);
+        lead.appendChild(info);
+
+        var link = document.createElement('a');
+        var isPrimary = meta.tag === 'APK' || meta.tag === 'JAR';
+        link.className = isPrimary ? 'btn btn-primary btn-morph' : 'btn btn-tonal btn-morph';
+        link.href = asset.browser_download_url;
+        link.rel = 'noopener noreferrer';
+        link.textContent = meta.tag === 'SHA' ? 'View checksums' : 'Download';
+
+        row.appendChild(lead);
+        row.appendChild(link);
+        releaseAssets.appendChild(row);
+      });
+    }
+
+    if (published.length > 1) {
+      historyList.innerHTML = '';
+      published.forEach(function (rel) {
+        var item = document.createElement('div');
+        item.className = 'group-item history-row';
+        item.setAttribute('role', 'listitem');
+
+        var left = document.createElement('div');
+        var tag = document.createElement('strong');
+        tag.textContent = rel.tag_name;
+        var meta = document.createElement('div');
+        meta.className = 'history-row-meta';
+        meta.textContent = formatDate(rel.published_at) || 'Published date unavailable';
+        left.appendChild(tag);
+        left.appendChild(meta);
+
+        var link = document.createElement('a');
+        link.className = 'btn btn-tonal btn-morph';
+        link.href = rel.html_url;
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'View release';
+
+        item.appendChild(left);
+        item.appendChild(link);
+        historyList.appendChild(item);
+      });
+      recentWrap.hidden = false;
+    } else {
+      recentWrap.hidden = true;
+    }
+
+    setReleaseView('ready');
+  }
+
+  function loadSnapshotFallback(reason) {
+    fetch('releases.json', { cache: 'no-cache' })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('Snapshot unavailable');
+        return resp.json();
+      })
+      .then(function (data) {
+        renderReleases(data, reason + ' Direct download links below remain active.');
+      })
+      .catch(function () {
+        renderReleases(FALLBACK_RELEASES, reason + ' Direct download links below remain active.');
+      });
+  }
+
+  function fetchReleases(bypassCache) {
+    if (!bypassCache) {
+      var cached = readCachedReleases();
+      if (cached && cached.length > 0) {
+        renderReleases(cached, null);
+        return;
+      }
+    }
+
     setReleaseView('loading');
     heroReleaseValue.textContent = 'Checking GitHub releases';
 
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
+
     fetch('https://api.github.com/repos/nhAsif/sipster/releases?per_page=6', {
-      headers: { Accept: 'application/vnd.github+json' }
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: controller ? controller.signal : undefined
     })
       .then(function (response) {
+        if (timer) clearTimeout(timer);
+        if (response.status === 403 || response.status === 429) {
+          throw new Error('RATE_LIMIT');
+        }
         if (!response.ok) {
-          throw new Error('GitHub API responded with HTTP ' + response.status + '.');
+          throw new Error('HTTP ' + response.status);
         }
         return response.json();
       })
       .then(function (releases) {
-        var published = Array.isArray(releases)
-          ? releases.filter(function (r) { return r && !r.draft; })
-          : [];
-
-        if (published.length === 0) {
-          heroReleaseValue.textContent = 'No published release yet';
-          setReleaseView('empty');
-          return;
-        }
-
-        var latest = published.find(function (r) { return !r.prerelease; }) || published[0];
-        var dateLabel = formatDate(latest.published_at);
-        heroReleaseValue.textContent = latest.tag_name + (dateLabel ? ' (' + dateLabel + ')' : '');
-
-        releaseTitle.textContent = latest.name || latest.tag_name;
-        releaseMeta.textContent = 'Tag ' + latest.tag_name + (dateLabel ? ', published ' + dateLabel : '');
-        releasePageLink.href = latest.html_url || 'https://github.com/nhAsif/sipster/releases';
-
-        releaseAssets.innerHTML = '';
-        var assets = Array.isArray(latest.assets) ? latest.assets : [];
-
-        if (assets.length === 0) {
-          var noAsset = document.createElement('div');
-          noAsset.className = 'group-item asset-row';
-          noAsset.setAttribute('role', 'listitem');
-          noAsset.textContent = 'No downloadable assets are attached to this release.';
-          releaseAssets.appendChild(noAsset);
-        } else {
-          assets.forEach(function (asset) {
-            var meta = describeAsset(asset.name);
-            var row = document.createElement('div');
-            row.className = 'group-item asset-row';
-            row.setAttribute('role', 'listitem');
-
-            var lead = document.createElement('div');
-            lead.className = 'asset-lead';
-
-            var badge = document.createElement('span');
-            badge.className = 'asset-shape-badge ' + meta.cls;
-            badge.setAttribute('aria-hidden', 'true');
-            badge.textContent = meta.tag;
-
-            var info = document.createElement('div');
-            info.className = 'asset-info';
-
-            var title = document.createElement('div');
-            title.className = 'asset-title';
-            title.textContent = meta.label;
-
-            var file = document.createElement('div');
-            file.className = 'asset-file';
-            file.textContent = asset.name;
-
-            var size = document.createElement('div');
-            size.className = 'asset-size';
-            size.textContent = formatBytes(asset.size);
-
-            info.appendChild(title);
-            info.appendChild(file);
-            info.appendChild(size);
-
-            lead.appendChild(badge);
-            lead.appendChild(info);
-
-            var link = document.createElement('a');
-            var isPrimary = meta.tag === 'APK' || meta.tag === 'JAR';
-            link.className = isPrimary ? 'btn btn-primary btn-morph' : 'btn btn-tonal btn-morph';
-            link.href = asset.browser_download_url;
-            link.rel = 'noopener noreferrer';
-            link.textContent = meta.tag === 'SHA' ? 'View checksums' : 'Download';
-
-            row.appendChild(lead);
-            row.appendChild(link);
-            releaseAssets.appendChild(row);
-          });
-        }
-
-        if (published.length > 1) {
-          historyList.innerHTML = '';
-          published.forEach(function (rel) {
-            var item = document.createElement('div');
-            item.className = 'group-item history-row';
-            item.setAttribute('role', 'listitem');
-
-            var left = document.createElement('div');
-            var tag = document.createElement('strong');
-            tag.textContent = rel.tag_name;
-            var meta = document.createElement('div');
-            meta.className = 'history-row-meta';
-            meta.textContent = formatDate(rel.published_at) || 'Published date unavailable';
-            left.appendChild(tag);
-            left.appendChild(meta);
-
-            var link = document.createElement('a');
-            link.className = 'btn btn-tonal btn-morph';
-            link.href = rel.html_url;
-            link.rel = 'noopener noreferrer';
-            link.textContent = 'View release';
-
-            item.appendChild(left);
-            item.appendChild(link);
-            historyList.appendChild(item);
-          });
-          recentWrap.hidden = false;
-        } else {
-          recentWrap.hidden = true;
-        }
-
-        setReleaseView('ready');
+        writeCachedReleases(releases);
+        renderReleases(releases, null);
       })
       .catch(function (err) {
-        heroReleaseValue.textContent = 'See GitHub releases';
-        errorMsg.textContent = (err && err.message ? err.message + ' ' : '') + 'Retry, or open the releases page directly on GitHub.';
-        setReleaseView('error');
+        if (timer) clearTimeout(timer);
+        var reason = err && err.message === 'RATE_LIMIT'
+          ? 'GitHub API rate limit reached for this network; showing verified v2.2.4 release snapshot.'
+          : 'Live GitHub API check unavailable; showing verified v2.2.4 release snapshot.';
+        loadSnapshotFallback(reason);
       });
   }
 
@@ -924,6 +1025,13 @@
     historyLabel.textContent = expanded ? 'Show' : 'Hide';
   });
 
-  document.getElementById('retry-releases').addEventListener('click', fetchReleases);
-  fetchReleases();
+  if (retryLiveBtn) {
+    retryLiveBtn.addEventListener('click', function () {
+      fetchReleases(true);
+    });
+  }
+  document.getElementById('retry-releases').addEventListener('click', function () {
+    fetchReleases(true);
+  });
+  fetchReleases(false);
 })();

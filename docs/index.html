@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-seed="blue">
+<html lang="en" data-theme="dark" data-seed="teal">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0D1017" />
+  <meta name="theme-color" content="#071419" />
   <meta name="description" content="SIPster is an open-source cross-platform SIP/VoIP softphone built with Kotlin, Compose Multiplatform, Material 3 Expressive, and a native Rust media engine for Android, Linux, and Windows." />
   <title>SIPster | Cross-Platform SIP/VoIP for Android, Linux &amp; Desktop</title>
   <link rel="icon" type="image/png" href="assets/sipster.png" />
@@ -15,17 +15,17 @@
       try {
         var savedTheme = localStorage.getItem('sipster-theme');
         var theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
-        var savedSeed = localStorage.getItem('sipster-seed');
-        var seed = savedSeed === 'blue' || savedSeed === 'sage' || savedSeed === 'teal' ? savedSeed : 'blue';
+        var savedSeed = localStorage.getItem('sipster-seed-v2');
+        var seed = savedSeed === 'teal' || savedSeed === 'blue' || savedSeed === 'sage' ? savedSeed : 'teal';
         document.documentElement.setAttribute('data-theme', theme);
         document.documentElement.setAttribute('data-seed', seed);
         var meta = document.querySelector('meta[name="theme-color"]');
         var bgMap = {
-          'blue-dark': '#0D1017', 'blue-light': '#F8F9FD',
-          'sage-dark': '#10140F', 'sage-light': '#F6FAF2',
-          'teal-dark': '#0C1516', 'teal-light': '#F4FAFA'
+          'teal-dark': '#071419', 'teal-light': '#EFFBF9',
+          'blue-dark': '#0B1024', 'blue-light': '#F2F5FF',
+          'sage-dark': '#0B160C', 'sage-light': '#F1FCEE'
         };
-        if (meta) meta.setAttribute('content', bgMap[seed + '-' + theme] || '#0D1017');
+        if (meta) meta.setAttribute('content', bgMap[seed + '-' + theme] || '#071419');
       } catch (e) {}
     })();
   </script>
@@ -55,9 +55,9 @@
 
       <div class="header-actions">
         <div class="seed-switcher" role="group" aria-label="Material 3 color seed">
-          <button type="button" class="seed-dot seed-blue" data-seed-btn="blue" aria-pressed="true" aria-label="Pixel Blue color scheme"></button>
-          <button type="button" class="seed-dot seed-sage" data-seed-btn="sage" aria-pressed="false" aria-label="Android Sage color scheme"></button>
-          <button type="button" class="seed-dot seed-teal" data-seed-btn="teal" aria-pressed="false" aria-label="Brand Teal color scheme"></button>
+          <button type="button" class="seed-dot seed-teal" data-seed-btn="teal" aria-pressed="true" aria-label="Electric Lagoon color scheme"></button>
+          <button type="button" class="seed-dot seed-blue" data-seed-btn="blue" aria-pressed="false" aria-label="Cobalt Orchid color scheme"></button>
+          <button type="button" class="seed-dot seed-sage" data-seed-btn="sage" aria-pressed="false" aria-label="Citrus Sage color scheme"></button>
         </div>
 
         <button type="button" class="icon-text-btn theme-toggle" id="theme-toggle" aria-pressed="false" aria-label="Switch to light theme">
@@ -95,9 +95,9 @@
       <div class="drawer-seed-row">
         <span class="drawer-label">Dynamic color seed</span>
         <div class="connected-group drawer-seed-group" role="group" aria-label="Color theme seed">
-          <button type="button" class="connected-btn" data-seed-btn="blue" aria-pressed="true">Blue</button>
-          <button type="button" class="connected-btn" data-seed-btn="sage" aria-pressed="false">Sage</button>
-          <button type="button" class="connected-btn" data-seed-btn="teal" aria-pressed="false">Teal</button>
+          <button type="button" class="connected-btn" data-seed-btn="teal" aria-pressed="true">Lagoon</button>
+          <button type="button" class="connected-btn" data-seed-btn="blue" aria-pressed="false">Cobalt</button>
+          <button type="button" class="connected-btn" data-seed-btn="sage" aria-pressed="false">Citrus</button>
         </div>
       </div>
 
@@ -768,6 +768,10 @@
           </div>
 
           <div id="release-content" hidden>
+            <div class="release-notice" id="release-notice" hidden>
+              <span id="release-notice-text">Showing verified release snapshot while GitHub API is rate-limited.</span>
+              <button type="button" class="btn-inline-retry" id="retry-live-btn">Check live API</button>
+            </div>
             <div class="release-header">
               <div>
                 <h3 id="release-title">Latest release</h3>
