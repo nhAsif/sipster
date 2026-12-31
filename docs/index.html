@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D1017" />
+  <meta name="description" content="SIPster is an open-source cross-platform SIP/VoIP softphone built with Kotlin, Compose Multiplatform, Material 3 Expressive, and a native Rust media engine." />
+  <title>SIPster | Cross-Platform SIP/VoIP Softphone</title>
+  <link rel="icon" type="image/png" href="assets/sipster.png" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sipster-theme');
+        var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#F8F9FD' : '#0D1017');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="SIPster home">
+        <img src="assets/sipster.png" alt="" width="34" height="34" class="brand-icon" decoding="async" />
+        <span class="brand-name">SIPster</span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a href="#screens">Screens</a>
+        <a href="#engine">Engine</a>
+        <a href="#codecs">Codecs</a>
+        <a href="#carriers">Balances</a>
+        <a href="#downloads">Downloads</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-text-btn theme-toggle" id="theme-toggle" aria-pressed="false" aria-label="Switch to light theme">
+          <svg class="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span class="theme-label">Light</span>
+        </button>
+
+        <a class="nav-repo-link" href="https://github.com/nhAsif/sipster" rel="noopener noreferrer">GitHub</a>
+
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open navigation menu">
+          <span class="menu-toggle-bars" aria-hidden="true"></span>
+          <span>Menu</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer" hidden>
+    <div class="mobile-drawer-backdrop" data-close-drawer></div>
+    <nav class="mobile-drawer-panel" aria-label="Mobile navigation">
+      <div class="mobile-drawer-head">
+        <span class="brand-name">SIPster</span>
+        <button type="button" class="btn-ghost drawer-close" id="drawer-close" aria-label="Close navigation menu">Close</button>
+      </div>
+      <div class="grouped-stack mobile-nav-links">
+        <a href="#screens" class="group-item">Screens</a>
+        <a href="#engine" class="group-item">Engine and Architecture</a>
+        <a href="#widgets" class="group-item">Home Screen Widgets</a>
+        <a href="#codecs" class="group-item">Audio Codecs</a>
+        <a href="#carriers" class="group-item">Balances and Carrier Portals</a>
+        <a href="#downloads" class="group-item">Downloads and Build</a>
+        <a href="https://github.com/nhAsif/sipster" rel="noopener noreferrer" class="group-item">Source on GitHub</a>
+      </div>
+    </nav>
+  </div>
+
+  <main id="main-content">
+    <section id="top" class="hero section">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>A SIP/VoIP softphone built on Rust audio and Compose Multiplatform.</h1>
+          <p class="hero-lead">
+            SIPster pairs a low-latency native Rust SIP/RTP core (sipral, tokio, cpal, UniFFI) with an adaptive Material 3 Expressive interface across Android (arm64-v8a) and Desktop (Linux, Windows, macOS).
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#downloads">Download Latest Release</a>
+            <a class="btn btn-tonal" href="https://github.com/nhAsif/sipster" rel="noopener noreferrer">View Source on GitHub</a>
+          </div>
+
+          <dl class="platform-strip" aria-label="Supported targets and core versions">
+            <div>
+              <dt>Android</dt>
+              <dd>arm64-v8a, API 26 to 36</dd>
+            </div>
+            <div>
+              <dt>Desktop</dt>
+              <dd>Linux x64, Windows x64, macOS source</dd>
+            </div>
+            <div>
+              <dt>Media core</dt>
+              <dd>Rust sipral 1.3.2, UniFFI 0.33.0</dd>
+            </div>
+            <div>
+              <dt>Published release</dt>
+              <dd id="hero-release-value">Checking GitHub releases</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero-visual" aria-label="SIPster application screenshots">
+          <figure class="phone-stage phone-primary">
+            <img
+              src="screenshots/incallui.png"
+              alt="SIPster active call screen showing mute, keypad, speaker, hold, record, audio route picker, and call timer"
+              width="1080"
+              height="2400"
+              fetchpriority="high"
+              decoding="async"
+            />
+            <figcaption>Active Call UI (demo placeholder values)</figcaption>
+          </figure>
+          <figure class="phone-stage phone-secondary">
+            <img
+              src="screenshots/01_recents.png"
+              alt="SIPster recents call list with grouped calls, direction labels, and balance chip in top bar"
+              width="1080"
+              height="2400"
+              decoding="async"
+            />
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="screens" class="section section-surface">
+      <div class="container">
+        <div class="section-head split-head">
+          <div>
+            <h2>Every screen in the app</h2>
+            <p class="section-sub">
+              Private numbers, contact names, balances, expiry dates, and server addresses in these captures use placeholder demo values.
+            </p>
+          </div>
+          <div class="tab-bar" role="tablist" aria-label="Screenshot categories">
+            <button type="button" role="tab" class="tab-btn" id="tab-calling" aria-selected="true" aria-controls="gallery-panel" data-category="calling">Calling</button>
+            <button type="button" role="tab" class="tab-btn" id="tab-balances" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-category="balances">Balances and Audio</button>
+            <button type="button" role="tab" class="tab-btn" id="tab-diagnostics" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-category="diagnostics">Diagnostics and Settings</button>
+          </div>
+        </div>
+
+        <div id="gallery-panel" class="gallery-layout" role="tabpanel" aria-labelledby="tab-calling">
+          <div class="gallery-stage">
+            <button type="button" class="stage-open-btn" id="open-lightbox" aria-label="Open full resolution screenshot">
+              <img
+                id="stage-image"
+                src="screenshots/incallui.png"
+                alt="Active Call UI showing call controls, live timer, and transport info"
+                width="1080"
+                height="2400"
+                loading="lazy"
+                decoding="async"
+              />
+            </button>
+            <div class="stage-caption">
+              <div class="stage-meta">
+                <h3 id="stage-title">Active Call UI</h3>
+                <span class="meta-tag" id="stage-group">Calling</span>
+              </div>
+              <p id="stage-desc">Full-screen in-call controls for mute, speaker, hold, in-call DTMF dialpad, blind transfer, recording, and audio device selection alongside transport and codec metadata.</p>
+              <button type="button" class="btn btn-tonal stage-zoom-btn" id="zoom-btn">Inspect full resolution</button>
+            </div>
+          </div>
+
+          <div class="thumb-list" id="thumb-list" role="list" aria-label="Screenshots in selected category"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="engine" class="section">
+      <div class="container engine-grid">
+        <div class="engine-col">
+          <h2>Native Rust media engine underneath</h2>
+          <p class="section-sub">
+            SIP signaling, NAT traversal, RTP/RTCP handling, and WAV recording run in <code>rust-core</code> and communicate with Kotlin over Mozilla UniFFI (<code>0.33.0</code>).
+          </p>
+
+          <figure class="arch-diagram">
+            <svg viewBox="0 0 640 388" width="640" height="388" role="img" aria-labelledby="arch-title arch-desc">
+              <title id="arch-title">SIPster layered architecture</title>
+              <desc id="arch-desc">Compose Multiplatform UI connects through SipViewModel to domain billing logic, SQLDelight encrypted storage, and SipRepository, which calls the Rust SIP/RTP core over UniFFI to drive Android AudioRecord/Track and Desktop cpal.</desc>
+
+              <rect x="20" y="16" width="600" height="58" rx="18" class="svg-box-accent" />
+              <text x="320" y="41" text-anchor="middle" class="svg-title-on-accent">Compose Multiplatform UI</text>
+              <text x="320" y="60" text-anchor="middle" class="svg-sub-on-accent">Material 3 Expressive, SipMotion, adaptive compact and desktop shells</text>
+
+              <path d="M320 74 v22" class="svg-line" />
+
+              <rect x="20" y="96" width="186" height="62" rx="14" class="svg-box" />
+              <text x="113" y="122" text-anchor="middle" class="svg-title">Domain and Billing</text>
+              <text x="113" y="142" text-anchor="middle" class="svg-sub">CallRates, Mizu, Scheduler</text>
+
+              <rect x="227" y="96" width="186" height="62" rx="14" class="svg-box" />
+              <text x="320" y="122" text-anchor="middle" class="svg-title">SipViewModel</text>
+              <text x="320" y="142" text-anchor="middle" class="svg-sub">State flows and navigation</text>
+
+              <rect x="434" y="96" width="186" height="62" rx="14" class="svg-box" />
+              <text x="527" y="122" text-anchor="middle" class="svg-title">Storage and Cipher</text>
+              <text x="527" y="142" text-anchor="middle" class="svg-sub">SQLDelight, Keystore, Keyring</text>
+
+              <path d="M227 127 h-21 M413 127 h21 M320 158 v24" class="svg-line" />
+
+              <rect x="110" y="182" width="420" height="48" rx="12" class="svg-box-hi" />
+              <text x="320" y="211" text-anchor="middle" class="svg-title">SipRepository and UniFFI bindings (uniffi.sipster_core)</text>
+
+              <path d="M320 230 v22" class="svg-line" />
+
+              <rect x="20" y="252" width="600" height="58" rx="18" class="svg-box-core" />
+              <text x="320" y="277" text-anchor="middle" class="svg-title">Rust Core (rust-core)</text>
+              <text x="320" y="296" text-anchor="middle" class="svg-sub">sipral 1.3.2, tokio, RFC 3263 SRV, RFC 5389 STUN, SSRC filter, WAV</text>
+
+              <path d="M180 310 v20 M460 310 v20" class="svg-line" />
+
+              <rect x="20" y="330" width="286" height="48" rx="14" class="svg-box" />
+              <text x="163" y="352" text-anchor="middle" class="svg-title">Android Platform</text>
+              <text x="163" y="368" text-anchor="middle" class="svg-sub">20 ms PCM, Telecom, USSD, Widgets</text>
+
+              <rect x="334" y="330" width="286" height="48" rx="14" class="svg-box" />
+              <text x="477" y="352" text-anchor="middle" class="svg-title">Desktop Platform</text>
+              <text x="477" y="368" text-anchor="middle" class="svg-sub">cpal 0.18.2, System Tray, Keyring</text>
+            </svg>
+            <figcaption>Shared Kotlin UI and domain layers call the native Rust engine via generated UniFFI bindings.</figcaption>
+          </figure>
+        </div>
+
+        <div class="engine-col">
+          <div class="grouped-stack" role="list" aria-label="Core engineering capabilities">
+            <article class="group-item feature-row" role="listitem">
+              <h3>Signaling and NAT traversal</h3>
+              <p>UDP and TCP SIP via <code>sipral</code> on a multi-threaded <code>tokio</code> runtime. Uses RFC 3263 SRV lookups when no port is given, RFC 5389 STUN (1.5 s budget, <code>XOR-MAPPED-ADDRESS</code> preferred), 25 s keep-alives, and automatic re-registration on network changes.</p>
+            </article>
+            <article class="group-item feature-row" role="listitem">
+              <h3>RTP resilience and recording</h3>
+              <p>Handles hold/resume, blind transfer (<code>REFER</code>), RFC 2833/4733 DTMF, separate RTCP port fallback, foreign SSRC filtering (switches after 5 consecutive packets), 1.5 s stall detection, dual-tone ringback (400 Hz + 450 Hz), and manual or automatic WAV call recording.</p>
+            </article>
+            <article class="group-item feature-row" role="listitem">
+              <h3>Android calling and background stability</h3>
+              <p>20 ms PCM <code>AudioRecord</code>/<code>AudioTrack</code> loop with hardware echo cancellation and noise suppression, Bluetooth SCO and USB routing, foreground <code>SipCallService</code>, self-managed Telecom integration, <code>sip:</code>/<code>sips:</code>/<code>tel:</code> deep links, and boot-persistent keep-alive schedules.</p>
+            </article>
+            <article class="group-item feature-row" role="listitem">
+              <h3>Desktop integration and lean packaging</h3>
+              <p>Automatic native library extraction, <code>cpal</code> audio device switching, status-aware AWT system tray (green registered, blue in call, gray offline), close-to-tray behavior, and ProGuard-trimmed release bundles.</p>
+            </article>
+            <article class="group-item feature-row" role="listitem">
+              <h3>Credentials at rest and encrypted backups</h3>
+              <p>Stores accounts, history, contacts, and recordings in SQLDelight. Credentials encrypt with hardware-backed Android Keystore AES-256-GCM (usable while locked) or OS desktop keyrings (Keychain, Secret Service, DPAPI). Android SAF folder backups support hourly to monthly schedules with PBKDF2-HMAC-SHA256 (100,000 iterations) and AES-256-GCM.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="widgets" class="section section-surface">
+      <div class="container widgets-grid">
+        <figure class="widgets-shot">
+          <button type="button" class="stage-open-btn widgets-open-btn" id="open-widgets-lightbox" aria-label="Open Android home screen widgets screenshot in full resolution">
+            <img
+              src="screenshots/widgets.png"
+              alt="Android home screen showing SIPster Balances and compact balance widgets styled with Material 3 dynamic colors"
+              width="1080"
+              height="2400"
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
+          <figcaption>Android home screen widgets using Material 3 dynamic color surfaces (demo placeholder values).</figcaption>
+        </figure>
+
+        <div class="widgets-copy">
+          <h2>Five Material 3 home screen widgets</h2>
+          <p class="section-sub">
+            Every Android widget follows wallpaper-derived dynamic colors and tonal surfaces for quick calling and balance checks outside the app.
+          </p>
+          <div class="grouped-stack" role="list" aria-label="Available Android widgets">
+            <div class="group-item widget-row" role="listitem">
+              <strong>Balances</strong>
+              <span>Scrollable SIP account and linked carrier balance cards with one-tap refresh and configuration.</span>
+            </div>
+            <div class="group-item widget-row" role="listitem">
+              <strong>Balance (Compact)</strong>
+              <span>Single-balance card sized for tighter home screen grids.</span>
+            </div>
+            <div class="group-item widget-row" role="listitem">
+              <strong>Contacts</strong>
+              <span>Scrollable list of top SIPster contacts with direct call actions.</span>
+            </div>
+            <div class="group-item widget-row" role="listitem">
+              <strong>Quick Call Contact</strong>
+              <span>Configurable single-contact shortcut for one-tap SIP dialing.</span>
+            </div>
+            <div class="group-item widget-row" role="listitem">
+              <strong>Quick Dial and Schedule</strong>
+              <span>Shortcut tiles for Keypad, Redial, Schedule, and Balances.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="codecs" class="section">
+      <div class="container">
+        <div class="section-head split-head">
+          <div>
+            <h2>Audio codecs and native support</h2>
+            <p class="section-sub">
+              Presets include Auto, HD Voice, Standard, and Low Data. Only Opus, G.711A (PCMA), and G.711U (PCMU) are enabled in the native bridge today; the remaining three entries exist as UI preferences.
+            </p>
+          </div>
+          <div class="filter-bar" role="group" aria-label="Filter codecs by support status">
+            <button type="button" class="filter-btn is-active" data-codec-filter="all" aria-pressed="true">All (6)</button>
+            <button type="button" class="filter-btn" data-codec-filter="native" aria-pressed="false">Native bridge (3)</button>
+            <button type="button" class="filter-btn" data-codec-filter="ui" aria-pressed="false">UI preset only (3)</button>
+          </div>
+        </div>
+
+        <p class="sr-only" id="codec-status" aria-live="polite">Showing 6 codecs.</p>
+
+        <div class="table-scroll" role="region" aria-label="Audio codecs comparison table" tabindex="0">
+          <table class="data-table codec-table">
+            <thead>
+              <tr>
+                <th scope="col">Codec</th>
+                <th scope="col">Clock rate</th>
+                <th scope="col">Bandwidth</th>
+                <th scope="col">Est. MOS</th>
+                <th scope="col">Role</th>
+                <th scope="col">Native bridge</th>
+              </tr>
+            </thead>
+            <tbody id="codec-tbody">
+              <tr data-support="native">
+                <td data-label="Codec"><strong>Opus</strong></td>
+                <td data-label="Clock rate" class="num">48 kHz</td>
+                <td data-label="Bandwidth" class="num">16 to 40 kbps</td>
+                <td data-label="Est. MOS" class="num">4.5</td>
+                <td data-label="Role">Adaptive wideband audio</td>
+                <td data-label="Native bridge"><span class="status-tag status-supported">Supported</span></td>
+              </tr>
+              <tr data-support="native">
+                <td data-label="Codec"><strong>G.711A (PCMA)</strong></td>
+                <td data-label="Clock rate" class="num">8 kHz</td>
+                <td data-label="Bandwidth" class="num">64 kbps</td>
+                <td data-label="Est. MOS" class="num">4.1</td>
+                <td data-label="Role">A-Law fallback (Asia/Europe default)</td>
+                <td data-label="Native bridge"><span class="status-tag status-supported">Supported</span></td>
+              </tr>
+              <tr data-support="native">
+                <td data-label="Codec"><strong>G.711U (PCMU)</strong></td>
+                <td data-label="Clock rate" class="num">8 kHz</td>
+                <td data-label="Bandwidth" class="num">64 kbps</td>
+                <td data-label="Est. MOS" class="num">4.1</td>
+                <td data-label="Role">u-Law fallback (North America)</td>
+                <td data-label="Native bridge"><span class="status-tag status-supported">Supported</span></td>
+              </tr>
+              <tr data-support="ui">
+                <td data-label="Codec"><strong>G.722</strong></td>
+                <td data-label="Clock rate" class="num">16 kHz</td>
+                <td data-label="Bandwidth" class="num">64 kbps</td>
+                <td data-label="Est. MOS" class="num">4.2</td>
+                <td data-label="Role">HD wideband preference entry</td>
+                <td data-label="Native bridge"><span class="status-tag status-preset">UI preset only</span></td>
+              </tr>
+              <tr data-support="ui">
+                <td data-label="Codec"><strong>G.729</strong></td>
+                <td data-label="Clock rate" class="num">8 kHz</td>
+                <td data-label="Bandwidth" class="num">8 kbps</td>
+                <td data-label="Est. MOS" class="num">3.8</td>
+                <td data-label="Role">Low-bandwidth preference entry</td>
+                <td data-label="Native bridge"><span class="status-tag status-preset">UI preset only</span></td>
+              </tr>
+              <tr data-support="ui">
+                <td data-label="Codec"><strong>GSM</strong></td>
+                <td data-label="Clock rate" class="num">8 kHz</td>
+                <td data-label="Bandwidth" class="num">13 kbps</td>
+                <td data-label="Est. MOS" class="num">3.5</td>
+                <td data-label="Role">Lightweight legacy preference entry</td>
+                <td data-label="Native bridge"><span class="status-tag status-preset">UI preset only</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">
+          Source: <code>composeApp/src/commonMain/kotlin/org/sipster/domain/AudioCodecs.kt</code>. Values reflect <code>nativeBridgeSupported</code> flags and metadata constants in the repository.
+        </p>
+      </div>
+    </section>
+
+    <section id="carriers" class="section section-surface">
+      <div class="container carriers-grid">
+        <div class="carriers-copy">
+          <h2>Billing, balances, and carrier portals</h2>
+          <p class="section-sub">
+            SIPster tracks both VoIP provider balances and mobile SIM balances from one dashboard, with drag-and-drop card ordering and customizable top-bar chips.
+          </p>
+          <dl class="billing-list">
+            <div>
+              <dt>AmarIP (Semux) integration</dt>
+              <dd>Connects to <code>/api/login</code>, <code>/api/clients/me</code>, and <code>/api/dashboard</code> for live balance, CDRs, payment history, and BDT tariff plans.</dd>
+            </div>
+            <div>
+              <dt>Mizu-style SIP balance engine</dt>
+              <dd>Parses balance and currency from <code>REGISTER</code>, <code>NOTIFY</code>, <code>MESSAGE</code>, <code>INFO</code>, call packets, raw RX logs, HTTPS templates, and REST JSON/XML bodies.</dd>
+            </div>
+            <div>
+              <dt>Offline missed call sync</dt>
+              <dd>Fetches unseen missed calls from AmarIP/Webvoice CDR endpoints after re-registration or Doze wakeups and deduplicates against local history.</dd>
+            </div>
+            <div>
+              <dt>Dynamic call rate estimator</dt>
+              <dd>Computes per-minute BDT tariffs via longest-prefix matching across built-in Bangladesh prefixes (<code>01</code>, <code>096</code>, <code>100</code>, <code>123</code>, <code>131</code>, <code>16</code>) plus live overrides.</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="carriers-table-wrap">
+          <h3>Supported Bangladesh carriers (MCC/MNC 470)</h3>
+          <div class="table-scroll" role="region" aria-label="Bangladesh carrier USSD codes and portal support" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Carrier</th>
+                  <th scope="col">Tag</th>
+                  <th scope="col">Default USSD</th>
+                  <th scope="col">MCC/MNC</th>
+                  <th scope="col">Portal</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Carrier"><strong>Grameenphone</strong></td>
+                  <td data-label="Tag"><code>GP</code></td>
+                  <td data-label="Default USSD"><code>*566#</code></td>
+                  <td data-label="MCC/MNC" class="num"><code>47001</code></td>
+                  <td data-label="Portal">USSD and portal link</td>
+                </tr>
+                <tr>
+                  <td data-label="Carrier"><strong>Robi</strong></td>
+                  <td data-label="Tag"><code>RB</code></td>
+                  <td data-label="Default USSD"><code>*222#</code>, <code>*1#</code></td>
+                  <td data-label="MCC/MNC" class="num"><code>47002</code></td>
+                  <td data-label="Portal">USSD and portal link</td>
+                </tr>
+                <tr>
+                  <td data-label="Carrier"><strong>Banglalink</strong></td>
+                  <td data-label="Tag"><code>BL</code></td>
+                  <td data-label="Default USSD"><code>*124#</code></td>
+                  <td data-label="MCC/MNC" class="num"><code>47003</code></td>
+                  <td data-label="Portal">USSD and MyBL JSON parser</td>
+                </tr>
+                <tr>
+                  <td data-label="Carrier"><strong>Teletalk</strong></td>
+                  <td data-label="Tag"><code>TT</code></td>
+                  <td data-label="Default USSD"><code>*152#</code></td>
+                  <td data-label="MCC/MNC" class="num"><code>47004</code></td>
+                  <td data-label="Portal">USSD and portal link</td>
+                </tr>
+                <tr>
+                  <td data-label="Carrier"><strong>Airtel / Cirkle</strong></td>
+                  <td data-label="Tag"><code>CK</code></td>
+                  <td data-label="Default USSD"><code>*778#</code></td>
+                  <td data-label="MCC/MNC" class="num"><code>47007</code></td>
+                  <td data-label="Portal">USSD and Cirkle JSON parser</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">
+            Promo-text filtering ignores offer prices so carrier advertisements never overwrite your real account balance.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="downloads" class="section">
+      <div class="container">
+        <div class="section-head split-head">
+          <div>
+            <h2>Downloads and build from source</h2>
+            <p class="section-sub">
+              Prebuilt binaries are fetched directly from the GitHub Releases API for <code>nhAsif/sipster</code>, complete with <code>SHA256SUMS.txt</code> verification files.
+            </p>
+          </div>
+          <div class="tab-bar" role="tablist" aria-label="Install options">
+            <button type="button" role="tab" class="tab-btn" id="tab-releases" aria-selected="true" aria-controls="panel-releases" data-install-tab="releases">Prebuilt Releases</button>
+            <button type="button" role="tab" class="tab-btn" id="tab-source" aria-selected="false" aria-controls="panel-source" tabindex="-1" data-install-tab="source">Build From Source</button>
+          </div>
+        </div>
+
+        <div id="panel-releases" role="tabpanel" aria-labelledby="tab-releases" class="install-panel">
+          <div id="release-state-loading" class="state-box" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>Loading latest release from GitHub</strong>
+              <p>Fetching asset names, file sizes, and download links from <code>api.github.com/repos/nhAsif/sipster/releases</code>.</p>
+            </div>
+          </div>
+
+          <div id="release-state-error" class="state-box state-error" role="alert" hidden>
+            <div>
+              <strong>Could not load release metadata from GitHub</strong>
+              <p id="release-error-msg">The GitHub API request failed or hit a rate limit. Retry, or browse all releases directly on GitHub.</p>
+              <div class="state-actions">
+                <button type="button" class="btn btn-primary" id="retry-releases">Retry</button>
+                <a class="btn btn-tonal" href="https://github.com/nhAsif/sipster/releases" rel="noopener noreferrer">Open GitHub Releases</a>
+              </div>
+            </div>
+          </div>
+
+          <div id="release-state-empty" class="state-box" hidden>
+            <div>
+              <strong>No published releases found</strong>
+              <p>There are no published GitHub releases yet. Check the releases page or build from source in the next tab.</p>
+              <div class="state-actions">
+                <a class="btn btn-tonal" href="https://github.com/nhAsif/sipster/releases" rel="noopener noreferrer">Open GitHub Releases</a>
+              </div>
+            </div>
+          </div>
+
+          <div id="release-content" hidden>
+            <div class="release-header">
+              <div>
+                <h3 id="release-title">Latest release</h3>
+                <p id="release-meta" class="release-meta"></p>
+              </div>
+              <a id="release-page-link" class="btn btn-tonal" href="https://github.com/nhAsif/sipster/releases" rel="noopener noreferrer">Release notes on GitHub</a>
+            </div>
+
+            <div class="grouped-stack" id="release-assets" role="list" aria-label="Release download assets"></div>
+
+            <div class="recent-releases-wrap" id="recent-releases-wrap" hidden>
+              <button type="button" class="accordion-trigger" id="history-toggle" aria-expanded="false" aria-controls="history-panel">
+                <span>Recent release history</span>
+                <span class="accordion-state" id="history-toggle-label">Show</span>
+              </button>
+              <div id="history-panel" class="history-panel" hidden>
+                <div class="grouped-stack" id="history-list" role="list" aria-label="Recent published releases"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-source" role="tabpanel" aria-labelledby="tab-source" class="install-panel" hidden>
+          <p class="source-prereq">
+            Prerequisites: JDK 21, Rust stable (plus <code>aarch64-linux-android</code> for Android builds), Android SDK 36 and NDK 27. On Linux desktop, install <code>libasound2-dev</code>, <code>pkg-config</code>, and <code>cmake</code>.
+          </p>
+
+          <div class="grouped-stack command-stack">
+            <div class="group-item command-row">
+              <div class="command-info">
+                <h3>1. Build Rust core and UniFFI bindings</h3>
+                <p>Pass <code>--desktop-only</code> to skip Android cross-compilation.</p>
+                <pre><code id="cmd-rust">./scripts/build-rust.sh</code></pre>
+              </div>
+              <button type="button" class="btn btn-tonal copy-btn" data-copy-target="cmd-rust">Copy</button>
+            </div>
+
+            <div class="group-item command-row">
+              <div class="command-info">
+                <h3>2. Run tests and lint</h3>
+                <p>Runs Rust tests, clippy warnings-as-errors, and Compose desktop tests.</p>
+                <pre><code id="cmd-test">(cd rust-core && cargo test && cargo clippy --all-targets -- -D warnings) && ./gradlew :composeApp:desktopTest</code></pre>
+              </div>
+              <button type="button" class="btn btn-tonal copy-btn" data-copy-target="cmd-test">Copy</button>
+            </div>
+
+            <div class="group-item command-row">
+              <div class="command-info">
+                <h3>3. Run Desktop app or build Android APK</h3>
+                <p>Launch locally on Linux, Windows, or macOS, or assemble the arm64-v8a debug APK.</p>
+                <pre><code id="cmd-run">./gradlew :composeApp:run
+./gradlew :composeApp:assembleDebug</code></pre>
+              </div>
+              <button type="button" class="btn btn-tonal copy-btn" data-copy-target="cmd-run">Copy</button>
+            </div>
+
+            <div class="group-item command-row">
+              <div class="command-info">
+                <h3>Build on Termux (Android)</h3>
+                <p>Compile the arm64-v8a APK natively on an Android device without an x86_64 host or the Android NDK.</p>
+              </div>
+              <a class="btn btn-tonal" href="https://github.com/nhAsif/sipster/blob/main/termuxbuildguide.md" rel="noopener noreferrer">Open Termux Guide</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/sipster.png" alt="" width="28" height="28" class="brand-icon" loading="lazy" decoding="async" />
+        <div>
+          <strong>SIPster</strong>
+          <p>Maintained by nhAsif. Built with Kotlin, Compose Multiplatform, and Rust.</p>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Project links">
+        <a href="https://github.com/nhAsif/sipster" rel="noopener noreferrer">Repository</a>
+        <a href="https://github.com/nhAsif/sipster/releases" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/nhAsif/sipster/blob/main/termuxbuildguide.md" rel="noopener noreferrer">Termux Guide</a>
+        <a href="https://github.com/nhAsif/sipster/blob/main/.github/RELEASE_SIGNING.md" rel="noopener noreferrer">Release Signing</a>
+      </nav>
+    </div>
+  </footer>
+
+  <dialog id="lightbox" class="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-inner">
+      <div class="lightbox-head">
+        <div>
+          <h3 id="lightbox-title">Screenshot</h3>
+          <p id="lightbox-caption"></p>
+        </div>
+        <div class="lightbox-controls">
+          <button type="button" class="btn btn-tonal" id="lightbox-prev" aria-label="Previous screenshot">Prev</button>
+          <button type="button" class="btn btn-tonal" id="lightbox-next" aria-label="Next screenshot">Next</button>
+          <button type="button" class="btn btn-primary" id="lightbox-close" aria-label="Close full resolution view">Close</button>
+        </div>
+      </div>
+      <div class="lightbox-media">
+        <img id="lightbox-img" src="screenshots/incallui.png" alt="" width="1080" height="2400" decoding="async" />
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
