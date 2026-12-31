@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 Dark fallback (matches SipColors.Dark*) -->
+    <color name="widget_surface">#FF181C26</color>
+    <color name="widget_surface_item">#FF242A37</color>
+    <color name="widget_on_surface">#FFE2E6F0</color>
+    <color name="widget_on_surface_variant">#FFA8B0C2</color>
+
+    <color name="widget_primary">#FFA9C7FF</color>
+    <color name="widget_on_primary">#FF0A305F</color>
+    <color name="widget_primary_container">#FF234778</color>
+    <color name="widget_on_primary_container">#FFD6E3FF</color>
+
+    <color name="widget_secondary_container">#FF334157</color>
+    <color name="widget_on_secondary_container">#FFD7E2FC</color>
+
+    <color name="widget_tertiary_container">#FF523C73</color>
+    <color name="widget_on_tertiary_container">#FFECDCFF</color>
+
+    <color name="widget_icon_btn_bg">#FF2A303E</color>
+    <color name="widget_icon_btn_fg">#FFE2E6F0</color>
+
+    <color name="widget_call_bg">#FF6DD58C</color>
+    <color name="widget_call_fg">#FF00391B</color>
+    <color name="widget_pill_bg">#FF19452B</color>
+    <color name="widget_pill_text">#FF8CE8A7</color>
+
+    <color name="widget_badge_bg">#FF4D3208</color>
+    <color name="widget_badge_text">#FFFFD085</color>
+
+    <color name="widget_tag_bg">#FF234778</color>
+    <color name="widget_tag_text">#FFD6E3FF</color>
+
+    <!-- Backward-compatible aliases -->
+    <color name="widget_card_bg">@color/widget_surface</color>
+    <color name="widget_tile_bg">@color/widget_surface_item</color>
+    <color name="widget_text_primary">@color/widget_on_surface</color>
+    <color name="widget_text_secondary">@color/widget_on_surface_variant</color>
+    <color name="widget_accent">@color/widget_primary</color>
+    <color name="widget_accent_bg">@color/widget_primary_container</color>
+    <color name="widget_call_green">@color/widget_call_bg</color>
+    <color name="widget_badge_amber">@color/widget_badge_text</color>
+</resources>

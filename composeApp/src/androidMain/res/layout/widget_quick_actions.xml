@@ -6,7 +6,7 @@
     android:background="@drawable/widget_bg"
     android:gravity="center"
     android:orientation="horizontal"
-    android:padding="8dp">
+    android:padding="10dp">
 
     <LinearLayout
         android:id="@+id/widget_action_keypad"
@@ -14,28 +14,31 @@
         android:layout_height="match_parent"
         android:layout_marginEnd="6dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_tile_bg"
+        android:background="@drawable/widget_action_tile_bg"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="6dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_accent_circle_bg"
             android:contentDescription="Keypad"
+            android:padding="7dp"
             android:src="@drawable/ic_widget_dialpad"
-            android:tint="@color/widget_accent" />
+            android:tint="@color/widget_on_primary_container" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Keypad"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textColor="@color/widget_on_surface"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -44,37 +47,41 @@
         android:layout_height="match_parent"
         android:layout_marginEnd="6dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_tile_bg"
+        android:background="@drawable/widget_action_tile_bg"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="6dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_secondary_circle_bg"
             android:contentDescription="Redial last number"
+            android:padding="7dp"
             android:src="@drawable/ic_widget_history"
-            android:tint="@color/widget_call_green" />
+            android:tint="@color/widget_on_secondary_container" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Redial"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textColor="@color/widget_on_surface"
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/widget_redial_subtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif"
             android:maxLines="1"
             android:text="Recents"
-            android:textColor="@color/widget_text_secondary"
+            android:textColor="@color/widget_on_surface_variant"
             android:textSize="9sp" />
     </LinearLayout>
 
@@ -84,10 +91,11 @@
         android:layout_height="match_parent"
         android:layout_marginEnd="6dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_tile_bg"
+        android:background="@drawable/widget_action_tile_bg"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="6dp">
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -96,22 +104,25 @@
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/widget_tertiary_circle_bg"
                 android:contentDescription="Call Scheduler"
+                android:padding="7dp"
                 android:src="@drawable/ic_widget_schedule"
-                android:tint="@color/widget_badge_amber" />
+                android:tint="@color/widget_on_tertiary_container" />
 
             <TextView
                 android:id="@+id/widget_scheduler_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
+                android:layout_marginStart="4dp"
                 android:background="@drawable/widget_badge_bg"
-                android:paddingHorizontal="5dp"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="6dp"
                 android:paddingVertical="1dp"
                 android:text="1"
-                android:textColor="@color/widget_badge_amber"
+                android:textColor="@color/widget_badge_text"
                 android:textSize="9sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -122,11 +133,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Schedule"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textColor="@color/widget_on_surface"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -134,27 +145,30 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="@drawable/widget_tile_bg"
+        android:background="@drawable/widget_action_tile_bg"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="6dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_accent_circle_bg"
             android:contentDescription="Balances"
+            android:padding="7dp"
             android:src="@drawable/ic_widget_balance"
-            android:tint="@color/widget_accent" />
+            android:tint="@color/widget_on_primary_container" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Balance"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textColor="@color/widget_on_surface"
+            android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>

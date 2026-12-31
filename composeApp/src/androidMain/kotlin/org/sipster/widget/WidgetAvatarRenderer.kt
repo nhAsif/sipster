@@ -17,12 +17,12 @@ import kotlin.math.abs
 object WidgetAvatarRenderer {
 
     private val palette = intArrayOf(
-        0xFF1D6FE8.toInt(),
-        0xFF15803D.toInt(),
-        0xFFEA580C.toInt(),
-        0xFF7E22CE.toInt(),
-        0xFF0F766E.toInt(),
-        0xFFBE123C.toInt(),
+        0xFF3367D6.toInt(), // M3 Blue
+        0xFF1B8754.toInt(), // M3 Green
+        0xFFC25E00.toInt(), // M3 Amber-Orange
+        0xFF6B4FA0.toInt(), // M3 Violet
+        0xFF00796B.toInt(), // M3 Teal
+        0xFFB83A5E.toInt(), // M3 Rose
     )
 
     fun renderContactAvatarBitmap(

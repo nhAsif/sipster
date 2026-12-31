@@ -6,13 +6,13 @@
     android:background="@drawable/widget_tile_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="10dp"
-    android:paddingVertical="7dp">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="9dp">
 
     <ImageView
         android:id="@+id/widget_fav_avatar"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:contentDescription="Contact avatar"
         android:scaleType="centerCrop"
         android:src="@drawable/ic_widget_person_call" />
@@ -20,8 +20,8 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="10dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -30,30 +30,32 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Contact"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:textColor="@color/widget_on_surface"
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/widget_fav_number"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
+            android:fontFamily="sans-serif"
             android:maxLines="1"
             android:text="+15550000000"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="11sp" />
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <ImageView
         android:id="@+id/widget_fav_call_icon"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@drawable/widget_call_btn_bg"
         android:contentDescription="Call contact"
-        android:padding="8dp"
+        android:padding="9dp"
         android:src="@drawable/ic_widget_call"
-        android:tint="#FFFFFFFF" />
+        android:tint="@color/widget_call_fg" />
 </LinearLayout>

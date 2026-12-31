@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:id="@+id/widget_balance_header"
@@ -13,21 +13,24 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="8dp">
+        android:paddingStart="2dp"
+        android:paddingEnd="0dp"
+        android:paddingBottom="10dp">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="@drawable/widget_accent_circle_bg"
             android:contentDescription="@string/widget_balance_name"
-            android:padding="6dp"
+            android:padding="7dp"
             android:src="@drawable/ic_widget_balance"
-            android:tint="@color/widget_accent" />
+            android:tint="@color/widget_on_primary_container" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -35,10 +38,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.01"
                 android:maxLines="1"
                 android:text="@string/widget_balance_name"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="14sp"
+                android:textColor="@color/widget_on_surface"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -46,32 +51,33 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:text="Cached"
-                android:textColor="@color/widget_text_secondary"
-                android:textSize="10sp" />
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <ImageView
             android:id="@+id/widget_balance_config_btn"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/widget_tile_bg"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_icon_btn_bg"
             android:contentDescription="Configure balances widget"
-            android:padding="8dp"
+            android:padding="9dp"
             android:src="@drawable/ic_widget_settings"
-            android:tint="@color/widget_text_secondary" />
+            android:tint="@color/widget_icon_btn_fg" />
 
         <ImageView
             android:id="@+id/widget_refresh_button"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:background="@drawable/widget_tile_bg"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/widget_accent_circle_bg"
             android:contentDescription="Refresh balances"
-            android:padding="7dp"
+            android:padding="8dp"
             android:src="@drawable/ic_widget_refresh"
-            android:tint="@color/widget_accent" />
+            android:tint="@color/widget_on_primary_container" />
     </LinearLayout>
 
     <FrameLayout
@@ -83,19 +89,38 @@
             android:id="@+id/widget_balance_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipToPadding="false"
             android:divider="@android:color/transparent"
-            android:dividerHeight="6dp"
+            android:dividerHeight="8dp"
             android:scrollbars="none" />
 
-        <TextView
+        <LinearLayout
             android:id="@+id/widget_balance_empty"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:background="@drawable/widget_tile_bg"
             android:gravity="center"
-            android:padding="12dp"
-            android:text="No balances yet.\nTap to open Balances in SIPster."
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="12sp"
-            android:visibility="gone" />
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="No balances yet"
+                android:textColor="@color/widget_on_surface"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center"
+                android:text="Tap to open Balances in SIPster"
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="11sp" />
+        </LinearLayout>
     </FrameLayout>
 </LinearLayout>
