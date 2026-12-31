@@ -945,6 +945,32 @@
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
+  function formatDownloads(count) {
+    if (typeof count !== 'number' || !isFinite(count) || count < 0) return '';
+    var rounded = Math.floor(count);
+    return rounded.toLocaleString('en-US') + (rounded === 1 ? ' download' : ' downloads');
+  }
+
+  function isBinaryAsset(name) {
+    var lower = String(name || '').toLowerCase();
+    return lower.endsWith('.apk') || lower.endsWith('.jar') || lower.endsWith('.exe');
+  }
+
+  function countReleaseDownloads(release) {
+    var assets = release && Array.isArray(release.assets) ? release.assets : [];
+    var binaries = assets.filter(function (a) { return a && isBinaryAsset(a.name); });
+    var target = binaries.length > 0 ? binaries : assets;
+    var hasCount = false;
+    var total = 0;
+    target.forEach(function (a) {
+      if (a && typeof a.download_count === 'number' && isFinite(a.download_count) && a.download_count >= 0) {
+        hasCount = true;
+        total += Math.floor(a.download_count);
+      }
+    });
+    return hasCount ? total : null;
+  }
+
   function formatDate(iso) {
     if (!iso) return '';
     var date = new Date(iso);
@@ -1014,7 +1040,11 @@
     }
 
     releaseTitle.textContent = latest.name || latest.tag_name;
-    releaseMeta.textContent = 'Tag ' + latest.tag_name + (dateLabel ? ', published ' + dateLabel : '');
+    var latestDownloads = countReleaseDownloads(latest);
+    var latestDownloadsLabel = latestDownloads !== null ? formatDownloads(latestDownloads) : '';
+    var metaParts = ['Tag ' + latest.tag_name + (dateLabel ? ', published ' + dateLabel : '')];
+    if (latestDownloadsLabel) metaParts.push(latestDownloadsLabel);
+    releaseMeta.textContent = metaParts.join(' · ');
     releasePageLink.href = latest.html_url || 'https://github.com/nhAsif/sipster/releases';
 
     releaseAssets.innerHTML = '';
@@ -1054,7 +1084,12 @@
 
         var size = document.createElement('div');
         size.className = 'asset-size';
-        size.textContent = formatBytes(asset.size);
+        var assetParts = [];
+        var bytesLabel = formatBytes(asset.size);
+        var countLabel = formatDownloads(asset.download_count);
+        if (bytesLabel) assetParts.push(bytesLabel);
+        if (countLabel) assetParts.push(countLabel);
+        size.textContent = assetParts.join(' · ');
 
         info.appendChild(title);
         info.appendChild(file);
@@ -1088,7 +1123,11 @@
         tag.textContent = rel.tag_name;
         var meta = document.createElement('div');
         meta.className = 'history-row-meta';
-        meta.textContent = formatDate(rel.published_at) || 'Published date unavailable';
+        var relDate = formatDate(rel.published_at) || 'Published date unavailable';
+        var relDownloads = countReleaseDownloads(rel);
+        meta.textContent = relDownloads !== null
+          ? relDate + ' · ' + formatDownloads(relDownloads)
+          : relDate;
         left.appendChild(tag);
         left.appendChild(meta);
 

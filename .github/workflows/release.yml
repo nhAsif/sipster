@@ -295,7 +295,8 @@ jobs:
                   "assets": [
                       {
                           "name": a.get("name", ""),
-                          "size": a.get("size", 0),
+                          "size": int(a.get("size", 0)),
+                          "download_count": int(a.get("download_count", 0)),
                           "browser_download_url": a.get("browser_download_url", ""),
                       }
                       for a in r.get("assets", [])
