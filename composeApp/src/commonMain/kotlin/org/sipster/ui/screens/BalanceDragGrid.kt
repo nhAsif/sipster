@@ -26,6 +26,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.sipster.domain.BalanceGridOrder
@@ -79,6 +82,47 @@ fun BalanceTwoColumnDragGrid(
             ) {
                 rowKeys.forEach { key ->
                     val isDragging = draggingKey == key
+                    val currentIndex = keys.indexOf(key)
+                    val moveActions = remember(key, keys) {
+                        buildList {
+                            if (currentIndex > 0) {
+                                add(
+                                    CustomAccessibilityAction("Move earlier") {
+                                        val prevKey = currentKeys.getOrNull(currentIndex - 1) ?: return@CustomAccessibilityAction false
+                                        val nextOrder = BalanceGridOrder.moveCardKey(
+                                            order = currentKeys,
+                                            fromKey = key,
+                                            toKey = prevKey,
+                                        )
+                                        if (nextOrder != currentKeys) {
+                                            currentOnReorder(nextOrder)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
+                                )
+                            }
+                            if (currentIndex in 0 until keys.lastIndex) {
+                                add(
+                                    CustomAccessibilityAction("Move later") {
+                                        val nextKey = currentKeys.getOrNull(currentIndex + 1) ?: return@CustomAccessibilityAction false
+                                        val nextOrder = BalanceGridOrder.moveCardKey(
+                                            order = currentKeys,
+                                            fromKey = key,
+                                            toKey = nextKey,
+                                        )
+                                        if (nextOrder != currentKeys) {
+                                            currentOnReorder(nextOrder)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
                     val scale by animateFloatAsState(
                         targetValue = if (isDragging) 1.04f else 1f,
                         animationSpec = spring(stiffness = 500f, dampingRatio = 0.75f),
@@ -101,6 +145,11 @@ fun BalanceTwoColumnDragGrid(
                         modifier = Modifier
                             .weight(1f)
                             .zIndex(if (isDragging) 10f else 0f)
+                            .semantics {
+                                if (moveActions.isNotEmpty()) {
+                                    customActions = moveActions
+                                }
+                            }
                             .onGloballyPositioned { coords ->
                                 val parent = gridCoordinates
                                 if (parent != null && parent.isAttached && coords.isAttached) {

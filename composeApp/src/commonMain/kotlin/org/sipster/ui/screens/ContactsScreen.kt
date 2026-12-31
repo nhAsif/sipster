@@ -214,7 +214,11 @@ private fun ContactRow(
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onRowClick)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Open contact $title",
+                onClick = onRowClick,
+            )
             .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

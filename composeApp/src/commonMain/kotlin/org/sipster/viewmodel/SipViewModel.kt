@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -167,6 +168,52 @@ class SipViewModel(
     private var timerJob: Job? = null
     private var previousCallPhase: SipCallPhase = sipGateway.callState.value.phase
 
+    // Cache expensive derived collections so tab switches, settings navigation,
+    // dialpad typing, and 1Hz call timer ticks never rebuild unchanged lists,
+    // and subscribe to each SQLDelight query flow only once.
+    private val callsAndStatsFlow = combine(
+        storage.recentCallsFlow(200).distinctUntilChanged(),
+        storage.recordingsFlow(100).distinctUntilChanged(),
+    ) { calls, recs ->
+        CallsStatsRaw(calls, recs)
+    }.let { rawFlow ->
+        var lastCalls: List<CallHistoryEntry>? = null
+        var lastRecs: List<RecordingEntry>? = null
+        var cachedGroups: List<RecentCallGroup> = emptyList()
+        var cachedStats = StatsBaseSlice()
+        rawFlow.map { (calls, recs) ->
+            val callsChanged = calls != lastCalls
+            val recsChanged = recs != lastRecs
+            if (callsChanged) {
+                cachedGroups = RecentsGrouper.group(calls, limit = 60)
+            }
+            if (callsChanged || recsChanged) {
+                cachedStats = buildStatsBase(calls, recs)
+            }
+            lastCalls = calls
+            lastRecs = recs
+            CallsStatsSlice(recentGroups = cachedGroups, statsBase = cachedStats)
+        }
+    }
+
+    private val dialMatchFlow = combine(
+        storage.contactsFlow.distinctUntilChanged(),
+        dialedInput,
+        isUriMode,
+    ) { contacts, input, uriMode ->
+        val matches = if (uriMode) {
+            ContactsMatcher.filter(contacts, input).take(5)
+        } else {
+            ContactsMatcher.matchDialpad(contacts, input, limit = 3)
+        }
+        val ratePreview = if (!uriMode && input.isNotBlank()) {
+            CallRates.formatRate(CallRates.ratePerMin(input))
+        } else {
+            ""
+        }
+        DialMatchSlice(contacts = contacts, matches = matches, ratePreview = ratePreview)
+    }
+
     private val navigationAndDialFlow = combine(
         selectedTab,
         tabBackStack,
@@ -188,19 +235,19 @@ class SipViewModel(
     private val storageCoreFlow = combine(
         storage.accountsFlow,
         storage.activeAccountFlow,
-        storage.recentCallsFlow(200),
-        storage.contactsFlow,
-        storage.recordingsFlow(100),
+        callsAndStatsFlow,
+        dialMatchFlow,
         storage.settingsFlow,
     ) { values ->
+        val callsStats = values[2] as CallsStatsSlice
         @Suppress("UNCHECKED_CAST")
         StorageSlice(
             accounts = values[0] as List<SavedAccount>,
             activeAccount = values[1] as SavedAccount?,
-            recentCalls = values[2] as List<CallHistoryEntry>,
-            contacts = values[3] as List<ContactEntry>,
-            recordings = values[4] as List<RecordingEntry>,
-            settings = values[5] as AppSettingsSnapshot,
+            recentGroups = callsStats.recentGroups,
+            dialMatch = values[3] as DialMatchSlice,
+            statsBase = callsStats.statsBase,
+            settings = values[4] as AppSettingsSnapshot,
         )
     }
 
@@ -272,24 +319,16 @@ class SipViewModel(
         val devices = values[4] as List<AudioDeviceSnapshot>
         val callUi = values[5] as CallUiState
 
-        val recentGroups = RecentsGrouper.group(store.recentCalls, limit = 60)
-        val matches = if (nav.uriMode) {
-            ContactsMatcher.filter(store.contacts, nav.dialedInput).take(5)
-        } else {
-            ContactsMatcher.matchDialpad(store.contacts, nav.dialedInput, limit = 3)
-        }
-        val ratePreview = if (!nav.uriMode && nav.dialedInput.isNotBlank()) {
-            CallRates.formatRate(CallRates.ratePerMin(nav.dialedInput))
-        } else {
-            ""
-        }
-
-        val statsUi = buildStatsUi(
-            recentCalls = store.recentCalls,
-            recordings = store.recordings,
+        val statsUi = StatsUiState(
+            summary = store.statsBase.summary,
+            avgDurationSec = store.statsBase.avgDurationSec,
+            estimatedCostBdt = store.statsBase.estimatedCostBdt,
+            estimatedCostFormatted = store.statsBase.estimatedCostFormatted,
+            perNumberStats = store.statsBase.perNumberStats,
+            recordings = store.statsBase.recordings,
             providerStats = prov.stats,
-            isRefreshing = prov.refreshing,
-            providerError = prov.error,
+            isRefreshingProviderStats = prov.refreshing,
+            providerStatsError = prov.error,
         )
 
         val effectiveBalance = prov.stats?.balance ?: prov.balance
@@ -311,12 +350,12 @@ class SipViewModel(
             balanceInfo = effectiveBalance,
             balanceCompactText = compactBal,
             balanceFullText = fullBal,
-            recentGroups = recentGroups,
-            contacts = store.contacts,
+            recentGroups = store.recentGroups,
+            contacts = store.dialMatch.contacts,
             dialedInput = nav.dialedInput,
             isUriMode = nav.uriMode,
-            dialpadMatches = matches,
-            dialedRatePreview = ratePreview,
+            dialpadMatches = store.dialMatch.matches,
+            dialedRatePreview = store.dialMatch.ratePreview,
             stats = statsUi,
             settings = store.settings,
             audioDevices = devices,
@@ -790,13 +829,10 @@ class SipViewModel(
         timerJob = null
     }
 
-    private fun buildStatsUi(
+    private fun buildStatsBase(
         recentCalls: List<CallHistoryEntry>,
         recordings: List<RecordingEntry>,
-        providerStats: ProviderStats?,
-        isRefreshing: Boolean,
-        providerError: String?,
-    ): StatsUiState {
+    ): StatsBaseSlice {
         val outgoing = recentCalls.filter {
             it.direction == CallDirection.OUTGOING &&
                 it.accountId != "android_call_log"
@@ -858,16 +894,13 @@ class SipViewModel(
             answeredCalls = answeredCalls,
         )
 
-        return StatsUiState(
+        return StatsBaseSlice(
             summary = summary,
             avgDurationSec = avgDuration,
             estimatedCostBdt = totalCost,
             estimatedCostFormatted = CallRates.formatCost(totalCost),
             perNumberStats = perNumberUi,
             recordings = recordings,
-            providerStats = providerStats,
-            isRefreshingProviderStats = isRefreshing,
-            providerStatsError = providerError,
         )
     }
 
@@ -880,12 +913,37 @@ class SipViewModel(
         val statusMessage: String?,
     )
 
+    private data class CallsStatsRaw(
+        val calls: List<CallHistoryEntry>,
+        val recordings: List<RecordingEntry>,
+    )
+
+    private data class CallsStatsSlice(
+        val recentGroups: List<RecentCallGroup>,
+        val statsBase: StatsBaseSlice,
+    )
+
+    private data class DialMatchSlice(
+        val contacts: List<ContactEntry>,
+        val matches: List<ContactEntry>,
+        val ratePreview: String,
+    )
+
+    private data class StatsBaseSlice(
+        val summary: OutgoingStatsSummary = OutgoingStatsSummary(),
+        val avgDurationSec: Long = 0L,
+        val estimatedCostBdt: Double = 0.0,
+        val estimatedCostFormatted: String = "\u09F30.00",
+        val perNumberStats: List<PerNumberStatUi> = emptyList(),
+        val recordings: List<RecordingEntry> = emptyList(),
+    )
+
     private data class StorageSlice(
         val accounts: List<SavedAccount>,
         val activeAccount: SavedAccount?,
-        val recentCalls: List<CallHistoryEntry>,
-        val contacts: List<ContactEntry>,
-        val recordings: List<RecordingEntry>,
+        val recentGroups: List<RecentCallGroup>,
+        val dialMatch: DialMatchSlice,
+        val statsBase: StatsBaseSlice,
         val settings: AppSettingsSnapshot,
     )
 

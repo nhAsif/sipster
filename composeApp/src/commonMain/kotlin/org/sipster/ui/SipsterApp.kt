@@ -2,10 +2,10 @@ package org.sipster.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,17 +23,26 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import com.russhwolf.settings.Settings
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import org.sipster.domain.CarrierPortalSnapshot
 import org.sipster.domain.HeaderBalanceResolver
 import org.sipster.domain.MizuBalanceSource
@@ -278,24 +287,38 @@ fun SipsterApp(
                 }
             }
 
+            val saveableStateHolder = rememberSaveableStateHolder()
+
             AnimatedContent(
                 targetState = diagnosticsScreen,
                 transitionSpec = {
                     when {
                         targetState != DiagnosticsScreen.NONE && initialState == DiagnosticsScreen.NONE -> {
-                            SipMotion.slideForwardEnter() togetherWith SipMotion.slideForwardExit()
+                            SipMotion.screenTransform(
+                                enter = SipMotion.slideForwardEnter(),
+                                exit = SipMotion.slideForwardExit(),
+                                targetZIndex = 1f,
+                            )
                         }
                         targetState == DiagnosticsScreen.NONE && initialState != DiagnosticsScreen.NONE -> {
-                            SipMotion.slideBackEnter() togetherWith SipMotion.slideBackExit()
+                            SipMotion.screenTransform(
+                                enter = SipMotion.slideBackEnter(),
+                                exit = SipMotion.slideBackExit(),
+                                targetZIndex = 0f,
+                            )
                         }
                         else -> {
-                            SipMotion.fadeCrossEnter() togetherWith SipMotion.fadeCrossExit()
+                            SipMotion.screenTransform(
+                                enter = SipMotion.fadeCrossEnter(),
+                                exit = SipMotion.fadeCrossExit(),
+                            )
                         }
                     }
                 },
                 label = "DiagnosticsOverlayTransition",
                 modifier = Modifier.fillMaxSize(),
             ) { diag ->
+                saveableStateHolder.SaveableStateProvider(key = "diag_${diag.name}") {
                 when (diag) {
                     DiagnosticsScreen.ACTIVITY_LOG -> {
                         ActivityLogScreen(
@@ -406,6 +429,7 @@ fun SipsterApp(
                                 state = state,
                                 destination = destination,
                                 viewModel = viewModel,
+                                saveableStateHolder = saveableStateHolder,
                                 onOpenDialog = { dialog = it },
                                 onOpenDiagnostics = { diagnosticsScreen = it },
                                 hasExpiredBalanceSession = hasExpiredBalanceSession,
@@ -429,6 +453,7 @@ fun SipsterApp(
                                 state = state,
                                 destination = destination,
                                 viewModel = viewModel,
+                                saveableStateHolder = saveableStateHolder,
                                 onOpenDialog = { dialog = it },
                                 onOpenDiagnostics = { diagnosticsScreen = it },
                                 hasExpiredBalanceSession = hasExpiredBalanceSession,
@@ -449,6 +474,7 @@ fun SipsterApp(
                             )
                         }
                     }
+                }
                 }
             }
 
@@ -550,6 +576,7 @@ private fun MobileScaffold(
     state: SipUiState,
     destination: RootDestination,
     viewModel: SipViewModel,
+    saveableStateHolder: SaveableStateHolder,
     onOpenDialog: (ActiveDialog) -> Unit,
     onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
     hasExpiredBalanceSession: Boolean,
@@ -573,29 +600,49 @@ private fun MobileScaffold(
         transitionSpec = {
             when {
                 targetState == RootDestination.SETTINGS && initialState == RootDestination.MAIN -> {
-                    SipMotion.slideForwardEnter(fractionDivisor = 4) togetherWith SipMotion.slideForwardExit(fractionDivisor = 6)
+                    SipMotion.screenTransform(
+                        enter = SipMotion.slideForwardEnter(fractionDivisor = 5),
+                        exit = SipMotion.slideForwardExit(fractionDivisor = 10),
+                        targetZIndex = 1f,
+                    )
                 }
 
                 targetState == RootDestination.MAIN && initialState == RootDestination.SETTINGS -> {
-                    SipMotion.slideBackEnter(fractionDivisor = 6) togetherWith SipMotion.slideBackExit(fractionDivisor = 4)
+                    SipMotion.screenTransform(
+                        enter = SipMotion.slideBackEnter(fractionDivisor = 10),
+                        exit = SipMotion.slideBackExit(fractionDivisor = 5),
+                        targetZIndex = 0f,
+                    )
                 }
 
                 targetState == RootDestination.ACTIVE_CALL || targetState == RootDestination.INCOMING_CALL -> {
-                    SipMotion.modalVerticalEnter(fractionDivisor = 5) togetherWith SipMotion.fadeCrossExit()
+                    SipMotion.screenTransform(
+                        enter = SipMotion.modalVerticalEnter(fractionDivisor = 7),
+                        exit = SipMotion.fadeCrossExit(),
+                        targetZIndex = 2f,
+                    )
                 }
 
                 initialState == RootDestination.ACTIVE_CALL || initialState == RootDestination.INCOMING_CALL -> {
-                    SipMotion.fadeCrossEnter() togetherWith SipMotion.modalVerticalExit(fractionDivisor = 5)
+                    SipMotion.screenTransform(
+                        enter = SipMotion.fadeCrossEnter(),
+                        exit = SipMotion.modalVerticalExit(fractionDivisor = 7),
+                        targetZIndex = 0f,
+                    )
                 }
 
                 else -> {
-                    SipMotion.fadeCrossEnter() togetherWith SipMotion.fadeCrossExit()
+                    SipMotion.screenTransform(
+                        enter = SipMotion.fadeCrossEnter(),
+                        exit = SipMotion.fadeCrossExit(),
+                    )
                 }
             }
         },
         label = "MobileRootDestination",
         modifier = Modifier.fillMaxSize(),
     ) { dest ->
+        saveableStateHolder.SaveableStateProvider(key = "mobile_${dest.name}") {
         when (dest) {
             RootDestination.INCOMING_CALL -> {
                 IncomingCallScreen(
@@ -685,6 +732,146 @@ private fun MobileScaffold(
             }
 
             RootDestination.MAIN -> {
+                val pagerState = rememberPagerState(
+                    initialPage = tabOrder(state.selectedTab),
+                    pageCount = { MobileMainTabs.size },
+                )
+                val pagerScope = rememberCoroutineScope()
+                val latestSelectedTab by rememberUpdatedState(state.selectedTab)
+                var isProgrammaticSwitch by remember { mutableStateOf(false) }
+                var activeTapJob by remember { mutableStateOf<Job?>(null) }
+                var tapGeneration by remember { mutableIntStateOf(0) }
+
+                // Direct source->target pill morph for non-adjacent taps so intermediate tabs
+                // never flicker while HorizontalPager glides smoothly across warmed pages.
+                var directMorphFrom by remember { mutableIntStateOf(-1) }
+                var directMorphTo by remember { mutableIntStateOf(-1) }
+                val directMorphProgress = remember { Animatable(0f) }
+
+                // Keep startup fast with 1 adjacent page, then warm all 4 mobile tabs
+                // right after initial idle so any bottom-nav jump is pure GPU translation.
+                var warmBeyondCount by remember { mutableIntStateOf(1) }
+                LaunchedEffect(Unit) {
+                    delay(250L)
+                    warmBeyondCount = MobileMainTabs.size - 1
+                }
+
+                // Continuous 0f..1f progress per tab read only in measure/draw/layer phases
+                val tabProgressProvider: (Int) -> Float = remember(pagerState) {
+                    { index ->
+                        val from = directMorphFrom
+                        val to = directMorphTo
+                        if (from >= 0 && to >= 0) {
+                            val t = directMorphProgress.value.coerceIn(0f, 1f)
+                            when (index) {
+                                from -> 1f - t
+                                to -> t
+                                else -> 0f
+                            }
+                        } else {
+                            val pos = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                            (1f - abs(pos - index)).coerceIn(0f, 1f)
+                        }
+                    }
+                }
+
+                val displayedTab by remember(pagerState) {
+                    derivedStateOf {
+                        val to = directMorphTo
+                        if (to >= 0) {
+                            MobileMainTabs[to]
+                        } else {
+                            MobileMainTabs[pagerState.currentPage.coerceIn(0, MobileMainTabs.lastIndex)]
+                        }
+                    }
+                }
+
+                fun navigateToTab(tab: MainTab, commitToViewModel: Boolean) {
+                    val targetPage = tabOrder(tab)
+                    val startPage = pagerState.currentPage
+                    val distance = abs(targetPage - startPage)
+                    val alreadySettled = distance == 0 && abs(pagerState.currentPageOffsetFraction) < 0.01f
+
+                    activeTapJob?.cancel()
+                    val gen = ++tapGeneration
+
+                    if (alreadySettled) {
+                        isProgrammaticSwitch = false
+                        directMorphFrom = -1
+                        directMorphTo = -1
+                        if (commitToViewModel && tab != latestSelectedTab) {
+                            viewModel.selectTab(tab)
+                        }
+                        return
+                    }
+
+                    isProgrammaticSwitch = true
+                    val job = pagerScope.launch {
+                        try {
+                            if (distance > 1) {
+                                directMorphFrom = startPage
+                                directMorphTo = targetPage
+                                directMorphProgress.snapTo(0f)
+                                val morphJob = launch {
+                                    directMorphProgress.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = SipMotion.NavPillSpec,
+                                    )
+                                }
+                                pagerState.animateScrollToPage(
+                                    page = targetPage,
+                                    animationSpec = SipMotion.PagerScrollSpring,
+                                )
+                                morphJob.join()
+                            } else {
+                                directMorphFrom = -1
+                                directMorphTo = -1
+                                pagerState.animateScrollToPage(
+                                    page = targetPage,
+                                    animationSpec = SipMotion.PagerScrollSpring,
+                                )
+                            }
+                            if (commitToViewModel && gen == tapGeneration && tab != latestSelectedTab) {
+                                viewModel.selectTab(tab)
+                            }
+                        } finally {
+                            if (gen == tapGeneration) {
+                                directMorphFrom = -1
+                                directMorphTo = -1
+                                isProgrammaticSwitch = false
+                            }
+                        }
+                    }
+                    activeTapJob = job
+                }
+
+                // Handle external tab changes (deep links, back stack, row tap -> keypad)
+                LaunchedEffect(state.selectedTab) {
+                    val targetPage = tabOrder(state.selectedTab)
+                    if (!isProgrammaticSwitch &&
+                        targetPage != pagerState.currentPage &&
+                        targetPage != pagerState.settledPage
+                    ) {
+                        navigateToTab(state.selectedTab, commitToViewModel = false)
+                    }
+                }
+
+                // Sync user swipe gestures back to the ViewModel once settled
+                LaunchedEffect(pagerState) {
+                    snapshotFlow {
+                        if (pagerState.isScrollInProgress) null else pagerState.settledPage
+                    }
+                        .distinctUntilChanged()
+                        .collect { page ->
+                            if (page != null && !isProgrammaticSwitch) {
+                                val tab = MobileMainTabs[page]
+                                if (tab != latestSelectedTab) {
+                                    viewModel.selectTab(tab)
+                                }
+                            }
+                        }
+                }
+
                 Box(modifier = Modifier.fillMaxSize()) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         SipTopAppBar(
@@ -693,7 +880,7 @@ private fun MobileScaffold(
                             hasExpiredBalanceSession = hasExpiredBalanceSession,
                             onOpenBalances = { onOpenDiagnostics(DiagnosticsScreen.BALANCES) },
                             onOpenSettings = viewModel::openSettings,
-                            selectedTab = state.selectedTab,
+                            selectedTab = displayedTab,
                             onSyncServer = { viewModel.refreshProviderStats() },
                             isSyncing = state.stats.isRefreshingProviderStats,
                         )
@@ -708,34 +895,14 @@ private fun MobileScaffold(
                                 onHangup = viewModel::hangupCall,
                             )
                         }
-                        val pagerState = rememberPagerState(
-                            initialPage = tabOrder(state.selectedTab),
-                            pageCount = { MobileMainTabs.size },
-                        )
-                        val latestSelectedTab by rememberUpdatedState(state.selectedTab)
-
-                        LaunchedEffect(state.selectedTab) {
-                            val targetPage = tabOrder(state.selectedTab)
-                            if (pagerState.currentPage != targetPage) {
-                                pagerState.animateScrollToPage(targetPage)
-                            }
-                        }
-
-                        LaunchedEffect(pagerState) {
-                            snapshotFlow { pagerState.settledPage }
-                                .distinctUntilChanged()
-                                .collect { page ->
-                                    val tab = MobileMainTabs[page]
-                                    if (tab != latestSelectedTab) {
-                                        viewModel.selectTab(tab)
-                                    }
-                                }
-                        }
 
                         HorizontalPager(
                             state = pagerState,
-                            beyondViewportPageCount = 1,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            key = { MobileMainTabs[it] },
+                            beyondViewportPageCount = warmBeyondCount,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                         ) { page ->
                             when (MobileMainTabs[page]) {
                                 MainTab.RECENTS -> RecentsScreen(
@@ -794,12 +961,14 @@ private fun MobileScaffold(
                     }
 
                     MobileBottomNavBar(
-                        selectedTab = state.selectedTab,
-                        onSelectTab = viewModel::selectTab,
+                        selectedTab = displayedTab,
+                        onSelectTab = { tab -> navigateToTab(tab, commitToViewModel = true) },
+                        tabProgressProvider = tabProgressProvider,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }
+        }
         }
     }
 }
@@ -809,6 +978,7 @@ private fun DesktopScaffold(
     state: SipUiState,
     destination: RootDestination,
     viewModel: SipViewModel,
+    saveableStateHolder: SaveableStateHolder,
     onOpenDialog: (ActiveDialog) -> Unit,
     onOpenDiagnostics: (DiagnosticsScreen) -> Unit,
     hasExpiredBalanceSession: Boolean,
@@ -905,16 +1075,24 @@ private fun DesktopScaffold(
                 transitionSpec = {
                     when {
                         targetState == RootDestination.ACTIVE_CALL || targetState == RootDestination.INCOMING_CALL -> {
-                            SipMotion.modalVerticalEnter(fractionDivisor = 12) togetherWith SipMotion.fadeCrossExit()
+                            SipMotion.screenTransform(
+                                enter = SipMotion.modalVerticalEnter(fractionDivisor = 12),
+                                exit = SipMotion.fadeCrossExit(),
+                                targetZIndex = 2f,
+                            )
                         }
                         else -> {
-                            SipMotion.fadeCrossEnter() togetherWith SipMotion.fadeCrossExit()
+                            SipMotion.screenTransform(
+                                enter = SipMotion.fadeCrossEnter(),
+                                exit = SipMotion.fadeCrossExit(),
+                            )
                         }
                     }
                 },
                 label = "DesktopRootDestination",
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) { dest ->
+                saveableStateHolder.SaveableStateProvider(key = "desktop_${dest.name}") {
                 when (dest) {
                     RootDestination.INCOMING_CALL -> {
                         IncomingCallScreen(
@@ -1007,14 +1185,17 @@ private fun DesktopScaffold(
                             targetState = desktopTab,
                             transitionSpec = {
                                 val forward = tabOrder(targetState) >= tabOrder(initialState)
-                                (slideInHorizontally(SipMotion.SlowSpatialIntOffset) {
-                                    if (forward) it / 10 else -it / 10
-                                } + fadeIn(SipMotion.DefaultEffectsFloat)) togetherWith
-                                    fadeOut(SipMotion.FastEffectsFloat)
+                                SipMotion.screenTransform(
+                                    enter = slideInHorizontally(SipMotion.ScreenEnterOffsetSpec) {
+                                        if (forward) it / 12 else -it / 12
+                                    } + fadeIn(SipMotion.ScreenEnterFadeSpec, initialAlpha = 0.25f),
+                                    exit = fadeOut(SipMotion.FadeCrossExitSpec),
+                                )
                             },
                             label = "DesktopMainTab",
                             modifier = Modifier.fillMaxSize(),
                         ) { tab ->
+                            saveableStateHolder.SaveableStateProvider(key = "desktop_tab_${tab.name}") {
                             when (tab) {
                                 MainTab.CONTACTS -> {
                                     ContactsScreen(
@@ -1069,8 +1250,10 @@ private fun DesktopScaffold(
                                     )
                                 }
                             }
+                            }
                         }
                     }
+                }
                 }
             }
         }

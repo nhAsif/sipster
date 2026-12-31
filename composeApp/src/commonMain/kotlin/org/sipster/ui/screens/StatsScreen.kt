@@ -24,9 +24,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sipster.domain.AmarIpJsonParser
@@ -273,7 +277,7 @@ private fun UssdBalancesSection(
     onOpenBalances: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val enabledPortals = carrierPortals.filter { it.enabled }
+    val enabledPortals = remember(carrierPortals) { carrierPortals.filter { it.enabled } }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterSm),
@@ -494,33 +498,35 @@ private fun PerNumberStatRow(
             }
         }
 
-        // Proportional duration bar
-        val animatedProgress by animateFloatAsState(
+        // Proportional duration bar rendered strictly in the draw phase (zero per-frame layout pass)
+        val animatedProgress = animateFloatAsState(
             targetValue = item.progressFraction.coerceIn(0f, 1f),
             animationSpec = SipMotion.DefaultSpatialFloat,
             label = "StatBarProgress",
         )
+        val barColor = if (item.totalDurationSec > 0L) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outline
+        }
+        val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(SipShapeTokens.Full)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(animatedProgress)
-                    .fillMaxHeight()
-                    .clip(SipShapeTokens.Full)
-                    .background(
-                        if (item.totalDurationSec > 0L) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outline
-                        },
-                    ),
-            )
-        }
+                .drawBehind {
+                    val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                    drawRoundRect(color = trackColor, cornerRadius = radius)
+                    val fraction = animatedProgress.value.coerceIn(0f, 1f)
+                    if (fraction > 0f) {
+                        drawRoundRect(
+                            color = barColor,
+                            size = Size(size.width * fraction, size.height),
+                            cornerRadius = radius,
+                        )
+                    }
+                },
+        )
     }
 }
 

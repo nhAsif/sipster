@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -251,7 +252,11 @@ private fun RecordingCard(
                     MaterialTheme.colorScheme.surfaceContainer
                 },
             )
-            .clickable(onClick = onPlayToggle)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = if (isPlaying) "Pause recording" else "Play recording",
+                onClick = onPlayToggle,
+            )
             .padding(SipSpacing.GutterMd),
         verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
     ) {

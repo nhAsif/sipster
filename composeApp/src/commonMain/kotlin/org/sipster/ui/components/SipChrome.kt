@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,18 +51,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import org.sipster.domain.SipRegistrationSnapshot
 import org.sipster.theme.LocalSipSemanticColors
 import org.sipster.theme.SipMotion
@@ -137,7 +149,9 @@ fun SipTopAppBar(
                     imageVector = SipIcons.Circle,
                     contentDescription = statusLabel,
                     tint = statusColor,
-                    modifier = Modifier.size(8.dp),
+                    modifier = Modifier
+                        .size(8.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (balanceCompactText.isNotBlank() || hasExpiredBalanceSession || onOpenBalances != null) {
                     val balanceModifier = if (onOpenBalances != null) {
@@ -180,9 +194,12 @@ fun SipTopAppBar(
             AnimatedContent(
                 targetState = tabTitle,
                 transitionSpec = {
-                    (slideInVertically(SipMotion.DefaultSpatialIntOffset) { it / 3 } +
-                        fadeIn(SipMotion.DefaultEffectsFloat)) togetherWith
-                        (slideOutVertically(SipMotion.FastSpatialIntOffset) { -it / 3 } + fadeOut(SipMotion.FastEffectsFloat))
+                    SipMotion.screenTransform(
+                        enter = slideInVertically(SipMotion.TitleEnterOffsetSpec) { it / 3 } +
+                            fadeIn(SipMotion.FadeCrossEnterSpec),
+                        exit = slideOutVertically(SipMotion.TitleExitOffsetSpec) { -it / 4 } +
+                            fadeOut(SipMotion.FadeCrossExitSpec),
+                    )
                 },
                 label = "TopBarTitle",
             ) { title ->
@@ -192,6 +209,7 @@ fun SipTopAppBar(
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
         }
@@ -415,56 +433,58 @@ fun DesktopTopAppBar(
 }
 
 /**
- * Floating M3E pill navigation bar (`Recents`, `Contacts`, `Stats`) + detached squircle `Keypad` FAB
- * matching the expressive Phone app layout.
+ * Floating M3E pill navigation bar (`Recents`, `Contacts`, `Stats`) + detached squircle `Keypad` FAB.
+ *
+ * All continuous motion (pill widths, fill colors, label alpha, FAB scale & color) reads
+ * [tabProgressProvider] strictly inside measure/draw/layer phases so tab switches and swipes
+ * run locked to the pager at 60–120fps with **zero** per-frame recompositions.
  */
 @Composable
 fun MobileBottomNavBar(
     selectedTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
+    tabProgressProvider: ((tabIndex: Int) -> Float)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val isKeypadSelected = selectedTab == MainTab.KEYPAD
-    val keypadInteraction = remember { MutableInteractionSource() }
-    val keypadBg by animateColorAsState(
-        targetValue = if (isKeypadSelected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.primaryContainer
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "KeypadFabBg",
+    val fallback0 = animateFloatAsState(
+        targetValue = if (selectedTab == MainTab.RECENTS) 1f else 0f,
+        animationSpec = SipMotion.NavPillSpec,
+        label = "RecentsNavFallback",
     )
-    val keypadTint by animateColorAsState(
-        targetValue = if (isKeypadSelected) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "KeypadFabTint",
+    val fallback1 = animateFloatAsState(
+        targetValue = if (selectedTab == MainTab.CONTACTS) 1f else 0f,
+        animationSpec = SipMotion.NavPillSpec,
+        label = "ContactsNavFallback",
     )
-    val keypadScale by animateFloatAsState(
-        targetValue = if (isKeypadSelected) 1.06f else 1f,
-        animationSpec = SipMotion.FastSpatialFloat,
-        label = "KeypadFabScale",
+    val fallback2 = animateFloatAsState(
+        targetValue = if (selectedTab == MainTab.STATS) 1f else 0f,
+        animationSpec = SipMotion.NavPillSpec,
+        label = "StatsNavFallback",
     )
+    val fallback3 = animateFloatAsState(
+        targetValue = if (selectedTab == MainTab.KEYPAD) 1f else 0f,
+        animationSpec = SipMotion.NavPillSpec,
+        label = "KeypadNavFallback",
+    )
+    val progressOf: (Int) -> Float = tabProgressProvider ?: { index ->
+        when (index) {
+            0 -> fallback0.value
+            1 -> fallback1.value
+            2 -> fallback2.value
+            else -> fallback3.value
+        }
+    }
 
-    val recentsWeight by animateFloatAsState(
-        targetValue = if (selectedTab == MainTab.RECENTS) 1.8f else 1f,
-        animationSpec = SipMotion.DefaultSpatialFloat,
-        label = "RecentsNavWeight",
-    )
-    val contactsWeight by animateFloatAsState(
-        targetValue = if (selectedTab == MainTab.CONTACTS) 1.8f else 1f,
-        animationSpec = SipMotion.DefaultSpatialFloat,
-        label = "ContactsNavWeight",
-    )
-    val statsWeight by animateFloatAsState(
-        targetValue = if (selectedTab == MainTab.STATS) 1.8f else 1f,
-        animationSpec = SipMotion.DefaultSpatialFloat,
-        label = "StatsNavWeight",
-    )
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
+    val onPrimaryContainerColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val keypadInteraction = remember { MutableInteractionSource() }
+    val isKeypadVisuallyActive by remember(progressOf) {
+        derivedStateOf { progressOf(3) >= 0.5f }
+    }
 
     Row(
         modifier = modifier
@@ -482,65 +502,101 @@ fun MobileBottomNavBar(
             modifier = Modifier.weight(1f),
             shape = SipShapeTokens.Full,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 3.dp,
             shadowElevation = 2.dp,
         ) {
-            Row(
+            Layout(
+                content = {
+                    MobileNavItem(
+                        label = "Recents",
+                        icon = SipIcons.Schedule,
+                        progressProvider = { progressOf(0) },
+                        activeColor = primaryColor,
+                        onActiveColor = onPrimaryColor,
+                        inactiveContentColor = onSurfaceVariantColor,
+                        onClick = { onSelectTab(MainTab.RECENTS) },
+                        contentPadding = PaddingValues(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 3.dp),
+                    )
+                    MobileNavItem(
+                        label = "Contacts",
+                        icon = SipIcons.Person,
+                        progressProvider = { progressOf(1) },
+                        activeColor = primaryColor,
+                        onActiveColor = onPrimaryColor,
+                        inactiveContentColor = onSurfaceVariantColor,
+                        onClick = { onSelectTab(MainTab.CONTACTS) },
+                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 6.dp),
+                    )
+                    MobileNavItem(
+                        label = "Stats",
+                        icon = SipIcons.BarChart,
+                        progressProvider = { progressOf(2) },
+                        activeColor = primaryColor,
+                        onActiveColor = onPrimaryColor,
+                        inactiveContentColor = onSurfaceVariantColor,
+                        onClick = { onSelectTab(MainTab.STATS) },
+                        contentPadding = PaddingValues(start = 3.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
+                    )
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MobileNavItem(
-                    label = "Recents",
-                    icon = SipIcons.Schedule,
-                    selected = selectedTab == MainTab.RECENTS,
-                    onClick = { onSelectTab(MainTab.RECENTS) },
-                    contentPadding = PaddingValues(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 3.dp),
-                    modifier = Modifier.weight(recentsWeight.coerceAtLeast(0.5f)),
-                )
-                MobileNavItem(
-                    label = "Contacts",
-                    icon = SipIcons.Person,
-                    selected = selectedTab == MainTab.CONTACTS,
-                    onClick = { onSelectTab(MainTab.CONTACTS) },
-                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(contactsWeight.coerceAtLeast(0.5f)),
-                )
-                MobileNavItem(
-                    label = "Stats",
-                    icon = SipIcons.BarChart,
-                    selected = selectedTab == MainTab.STATS,
-                    onClick = { onSelectTab(MainTab.STATS) },
-                    contentPadding = PaddingValues(start = 3.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
-                    modifier = Modifier.weight(statsWeight.coerceAtLeast(0.5f)),
-                )
+            ) { measurables, constraints ->
+                // Read animated progress values only inside the measure phase (zero recompositions)
+                val w0 = 1f + 0.85f * progressOf(0).coerceIn(0f, 1f)
+                val w1 = 1f + 0.85f * progressOf(1).coerceIn(0f, 1f)
+                val w2 = 1f + 0.85f * progressOf(2).coerceIn(0f, 1f)
+                val totalWeight = w0 + w1 + w2
+                val totalWidth = constraints.maxWidth
+                val itemHeight = constraints.maxHeight
+
+                val width0 = (totalWidth * (w0 / totalWeight)).roundToInt()
+                val width1 = (totalWidth * (w1 / totalWeight)).roundToInt()
+                val width2 = (totalWidth - width0 - width1).coerceAtLeast(0)
+
+                val p0 = measurables[0].measure(Constraints.fixed(width0, itemHeight))
+                val p1 = measurables[1].measure(Constraints.fixed(width1, itemHeight))
+                val p2 = measurables[2].measure(Constraints.fixed(width2, itemHeight))
+
+                layout(totalWidth, itemHeight) {
+                    p0.placeRelative(0, 0)
+                    p1.placeRelative(width0, 0)
+                    p2.placeRelative(width0 + width1, 0)
+                }
             }
         }
 
-        val keypadCorner = if (isKeypadSelected) SipShapeTokens.ExtraLarge else SipShapeTokens.LargeIncreased
-        FloatingActionButton(
-            onClick = { onSelectTab(MainTab.KEYPAD) },
-            interactionSource = keypadInteraction,
-            shape = keypadCorner,
-            containerColor = keypadBg,
-            contentColor = keypadTint,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 3.dp,
-                pressedElevation = 1.dp,
-            ),
+        Box(
             modifier = Modifier
                 .size(56.dp)
                 .graphicsLayer {
-                    scaleX = keypadScale
-                    scaleY = keypadScale
+                    val s = 1f + 0.05f * progressOf(3).coerceIn(0f, 1f)
+                    scaleX = s
+                    scaleY = s
                 }
                 .expressivePressScale(keypadInteraction, pressedScale = 0.92f)
-                .semantics { contentDescription = "Keypad" },
+                .shadow(elevation = 2.dp, shape = SipShapeTokens.LargeIncreased, clip = false)
+                .clip(SipShapeTokens.LargeIncreased)
+                .drawBehind {
+                    val k = progressOf(3).coerceIn(0f, 1f)
+                    drawRect(lerp(primaryContainerColor, primaryColor, k))
+                }
+                .selectable(
+                    selected = isKeypadVisuallyActive,
+                    interactionSource = keypadInteraction,
+                    indication = ripple(),
+                    role = Role.Tab,
+                    onClick = { onSelectTab(MainTab.KEYPAD) },
+                )
+                .semantics {
+                    contentDescription = "Keypad"
+                    selected = isKeypadVisuallyActive
+                },
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = SipIcons.Dialpad,
                 contentDescription = null,
+                tint = if (isKeypadVisuallyActive) onPrimaryColor else onPrimaryContainerColor,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -551,35 +607,24 @@ fun MobileBottomNavBar(
 private fun MobileNavItem(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
+    progressProvider: () -> Float,
+    activeColor: Color,
+    onActiveColor: Color,
+    inactiveContentColor: Color,
     onClick: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val indicatorColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            Color.Transparent
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "MobileNavBg",
-    )
-    val contentTint by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = SipMotion.FastEffectsColor,
-        label = "MobileNavTint",
-    )
+    val isVisuallyActive by remember(progressProvider) {
+        derivedStateOf { progressProvider() >= 0.5f }
+    }
 
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .clickable(
+            .selectable(
+                selected = isVisuallyActive,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Tab,
@@ -593,7 +638,12 @@ private fun MobileNavItem(
                 .fillMaxSize()
                 .expressivePressScale(interactionSource, pressedScale = 0.93f)
                 .clip(SipShapeTokens.Full)
-                .background(indicatorColor)
+                .drawBehind {
+                    val p = progressProvider().coerceIn(0f, 1f)
+                    if (p > 0.005f) {
+                        drawRect(activeColor.copy(alpha = p))
+                    }
+                }
                 .indication(interactionSource, ripple())
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.Center,
@@ -602,24 +652,39 @@ private fun MobileNavItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = contentTint,
+                tint = if (isVisuallyActive) onActiveColor else inactiveContentColor,
                 modifier = Modifier.size(20.dp),
             )
-            AnimatedVisibility(
-                visible = selected,
-                enter = SipMotion.expandHorizontalEnter(),
-                exit = SipMotion.shrinkHorizontalExit(),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = label,
-                        style = SipTypeTokens.LabelLargeEmphasized,
-                        color = contentTint,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
+            Layout(
+                content = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            style = SipTypeTokens.LabelLargeEmphasized,
+                            color = onActiveColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                        )
+                    }
+                },
+                modifier = Modifier.graphicsLayer {
+                    val p = progressProvider().coerceIn(0f, 1f)
+                    alpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                },
+            ) { measurables, constraints ->
+                val p = progressProvider().coerceIn(0f, 1f)
+                if (p <= 0.01f) {
+                    layout(0, 0) {}
+                } else {
+                    val placeable = measurables[0].measure(
+                        constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity),
                     )
+                    val shownWidth = (placeable.width * p).roundToInt().coerceAtMost(constraints.maxWidth)
+                    layout(shownWidth, placeable.height) {
+                        placeable.placeRelative(0, 0)
+                    }
                 }
             }
         }
@@ -755,7 +820,8 @@ private fun DesktopRailItem(
             .fillMaxWidth()
             .expressivePressScale(interactionSource, pressedScale = 0.94f)
             .clip(SipShapeTokens.Medium)
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = interactionSource,
                 indication = ripple(),
                 role = Role.Tab,

@@ -334,7 +334,11 @@ fun RecentCallRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onRowClick)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = "Show call details for ${group.label}",
+                    onClick = onRowClick,
+                )
                 .padding(horizontal = SipSpacing.GutterLg, vertical = SipSpacing.GutterMd),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,

@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -504,7 +505,11 @@ private fun HeaderPreviewStrip(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Edit top bar balances",
+                onClick = onClick,
+            ),
         shape = SipShapeTokens.Large,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -597,7 +602,11 @@ private fun SipBalanceCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Open SIP account balance details",
+                onClick = onClick,
+            ),
         shape = SipShapeTokens.Large,
         color = if (isDragging) {
             MaterialTheme.colorScheme.surfaceContainerHighest
@@ -675,7 +684,11 @@ private fun CarrierPortalCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Open carrier portal details",
+                onClick = onClick,
+            ),
         shape = SipShapeTokens.Large,
         color = when {
             isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -84,36 +85,36 @@ fun DesktopCallingHubScreen(
             horizontalArrangement = Arrangement.spacedBy(SipSpacing.GutterXl),
             verticalAlignment = Alignment.Top,
         ) {
-            // Left Pane (col-span-7): Recent Calls
+            // Left Pane (col-span-7): Recent Calls (virtualized for smooth scrolling)
             LazyColumn(
                 modifier = Modifier
                     .weight(7f)
                     .fillMaxHeight(),
                 contentPadding = PaddingValues(bottom = SipSpacing.GutterLg),
-                verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterMd),
+                verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
             ) {
                 item(key = "desktop_recents_header") {
-                    RecentsHeaderRow(count = recentGroups.size)
+                    RecentsHeaderRow(
+                        count = recentGroups.size,
+                        modifier = Modifier.padding(bottom = SipSpacing.GutterSm),
+                    )
                 }
                 if (recentGroups.isEmpty()) {
                     item(key = "desktop_recents_empty") {
                         EmptyRecentsCard()
                     }
                 } else {
-                    item(key = "desktop_recents_list") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(SipSpacing.GutterXs),
-                        ) {
-                            recentGroups.forEachIndexed { index, group ->
-                                RecentCallRow(
-                                    group = group,
-                                    shape = SipShapeTokens.groupedListShape(index, recentGroups.size),
-                                    onRowClick = { onSelectRecent(group) },
-                                    onCallClick = { onCallTarget(group.number, group.displayName) },
-                                )
-                            }
-                        }
+                    itemsIndexed(
+                        items = recentGroups,
+                        key = { idx, group -> "desktop_${group.number}_${group.lastStartedAt}_$idx" },
+                    ) { index, group ->
+                        RecentCallRow(
+                            group = group,
+                            shape = SipShapeTokens.groupedListShape(index, recentGroups.size),
+                            onRowClick = { onSelectRecent(group) },
+                            onCallClick = { onCallTarget(group.number, group.displayName) },
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                 }
             }
