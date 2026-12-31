@@ -348,23 +348,35 @@
   );
   updateScrollEffects();
 
-  // Sliding active pill indicator for connected tab/filter groups
+  // Sliding active pill indicator for connected tab/filter groups (supports multi-row wrapping)
   var sliderGroups = Array.prototype.slice.call(document.querySelectorAll('.connected-group.has-slider'));
   function syncSlider(group) {
     var slider = group.querySelector('.tab-slider');
     if (!slider) return;
     var active = group.querySelector('[aria-selected="true"], .is-active');
-    if (!active || active.offsetWidth === 0) {
+    if (!active || active.offsetWidth === 0 || active.offsetHeight === 0) {
       slider.style.width = '0px';
+      slider.style.height = '0px';
+      group.classList.remove('slider-ready');
       return;
     }
     slider.style.width = active.offsetWidth + 'px';
-    slider.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+    slider.style.height = active.offsetHeight + 'px';
+    slider.style.transform = 'translate3d(' + active.offsetLeft + 'px, ' + active.offsetTop + 'px, 0)';
+    group.classList.add('slider-ready');
   }
   function syncAllSliders() {
     sliderGroups.forEach(syncSlider);
   }
   window.addEventListener('resize', syncAllSliders, { passive: true });
+  if ('ResizeObserver' in window) {
+    var sliderResizeObserver = new ResizeObserver(function () {
+      syncAllSliders();
+    });
+    sliderGroups.forEach(function (group) {
+      sliderResizeObserver.observe(group);
+    });
+  }
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(syncAllSliders);
   }
@@ -737,6 +749,8 @@
       btn.setAttribute('role', 'listitem');
       btn.setAttribute('aria-label', 'Inspect ' + item.title + ' screenshot in full resolution');
 
+      var media = document.createElement('span');
+      media.className = 'reel-card-media';
       var img = document.createElement('img');
       img.src = item.src;
       img.alt = item.title;
@@ -744,6 +758,7 @@
       img.height = 2400;
       img.loading = 'lazy';
       img.decoding = 'async';
+      media.appendChild(img);
 
       var meta = document.createElement('span');
       meta.className = 'reel-card-meta';
@@ -754,7 +769,7 @@
       meta.appendChild(title);
       meta.appendChild(group);
 
-      btn.appendChild(img);
+      btn.appendChild(media);
       btn.appendChild(meta);
       btn.addEventListener('click', function () {
         openLightboxBySrc(item.src, btn);
