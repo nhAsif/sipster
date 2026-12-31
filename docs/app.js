@@ -719,6 +719,50 @@
     openLightboxBySrc('screenshots/widgets.png', this);
   });
 
+  // Hero 3-phone screenshot fan -> open exact screen in full-resolution lightbox
+  document.querySelectorAll('[data-open-lightbox-src]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      openLightboxBySrc(btn.dataset.openLightboxSrc, btn);
+    });
+  });
+
+  // Populate swipeable top screenshot reel with all 13 app captures
+  var screensReel = document.getElementById('screens-reel');
+  if (screensReel) {
+    var reelItems = SCREENS.calling.concat(SCREENS.balances).concat(SCREENS.diagnostics);
+    reelItems.forEach(function (item) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'reel-card';
+      btn.setAttribute('role', 'listitem');
+      btn.setAttribute('aria-label', 'Inspect ' + item.title + ' screenshot in full resolution');
+
+      var img = document.createElement('img');
+      img.src = item.src;
+      img.alt = item.title;
+      img.width = 1080;
+      img.height = 2400;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+
+      var meta = document.createElement('span');
+      meta.className = 'reel-card-meta';
+      var title = document.createElement('strong');
+      title.textContent = item.title;
+      var group = document.createElement('span');
+      group.textContent = item.group;
+      meta.appendChild(title);
+      meta.appendChild(group);
+
+      btn.appendChild(img);
+      btn.appendChild(meta);
+      btn.addEventListener('click', function () {
+        openLightboxBySrc(item.src, btn);
+      });
+      screensReel.appendChild(btn);
+    });
+  }
+
   lightboxPrev.addEventListener('click', function () {
     showLightboxItem(lightboxIndex - 1);
   });
