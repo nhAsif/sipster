@@ -1,8 +1,38 @@
 [
   {
+    "tag_name": "v3.0.0",
+    "name": "SIPster v3.0.0",
+    "published_at": "2026-12-31T08:33:24Z",
+    "html_url": "https://github.com/nhAsif/sipster/releases/tag/v3.0.0",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "sipster-3.0.0-android-arm64-v8a.apk",
+        "size": 4617628,
+        "browser_download_url": "https://github.com/nhAsif/sipster/releases/download/v3.0.0/sipster-3.0.0-android-arm64-v8a.apk"
+      },
+      {
+        "name": "sipster-3.0.0-desktop-linux-x64.jar",
+        "size": 28414903,
+        "browser_download_url": "https://github.com/nhAsif/sipster/releases/download/v3.0.0/sipster-3.0.0-desktop-linux-x64.jar"
+      },
+      {
+        "name": "sipster-3.0.0-windows-x64-setup.exe",
+        "size": 52278272,
+        "browser_download_url": "https://github.com/nhAsif/sipster/releases/download/v3.0.0/sipster-3.0.0-windows-x64-setup.exe"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 312,
+        "browser_download_url": "https://github.com/nhAsif/sipster/releases/download/v3.0.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.2.4",
     "name": "SIPster v2.2.4",
-    "published_at": "2026-12-22T13:06:35+06:00",
+    "published_at": "2026-12-22T07:14:49Z",
     "html_url": "https://github.com/nhAsif/sipster/releases/tag/v2.2.4",
     "draft": false,
     "prerelease": false,

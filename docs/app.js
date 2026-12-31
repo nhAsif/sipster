@@ -884,36 +884,36 @@
   }
 
   // Live GitHub Releases data view with cache, live API, and same-origin snapshot fallback
-  var CACHE_KEY = 'sipster-releases-cache-v1';
-  var CACHE_TTL_MS = 15 * 60 * 1000;
+  var CACHE_KEY = 'sipster-releases-cache-v2';
+  var CACHE_TTL_MS = 5 * 60 * 1000;
   var FALLBACK_RELEASES = [
     {
-      tag_name: 'v2.2.4',
-      name: 'SIPster v2.2.4',
-      published_at: '2026-12-22T13:06:35+06:00',
-      html_url: 'https://github.com/nhAsif/sipster/releases/tag/v2.2.4',
+      tag_name: 'v3.0.0',
+      name: 'SIPster v3.0.0',
+      published_at: '2026-12-31T08:33:24Z',
+      html_url: 'https://github.com/nhAsif/sipster/releases/tag/v3.0.0',
       draft: false,
       prerelease: false,
       assets: [
         {
-          name: 'sipster-2.2.4-android-arm64-v8a.apk',
-          size: 4171232,
-          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/sipster-2.2.4-android-arm64-v8a.apk'
+          name: 'sipster-3.0.0-android-arm64-v8a.apk',
+          size: 4617628,
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v3.0.0/sipster-3.0.0-android-arm64-v8a.apk'
         },
         {
-          name: 'sipster-2.2.4-desktop-linux-x64.jar',
-          size: 26980852,
-          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/sipster-2.2.4-desktop-linux-x64.jar'
+          name: 'sipster-3.0.0-desktop-linux-x64.jar',
+          size: 28414903,
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v3.0.0/sipster-3.0.0-desktop-linux-x64.jar'
         },
         {
-          name: 'sipster-2.2.4-windows-x64-setup.exe',
-          size: 50947072,
-          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/sipster-2.2.4-windows-x64-setup.exe'
+          name: 'sipster-3.0.0-windows-x64-setup.exe',
+          size: 52278272,
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v3.0.0/sipster-3.0.0-windows-x64-setup.exe'
         },
         {
           name: 'SHA256SUMS.txt',
           size: 312,
-          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v2.2.4/SHA256SUMS.txt'
+          browser_download_url: 'https://github.com/nhAsif/sipster/releases/download/v3.0.0/SHA256SUMS.txt'
         }
       ]
     }
@@ -1110,17 +1110,29 @@
     setReleaseView('ready');
   }
 
-  function loadSnapshotFallback(reason) {
+  function buildFallbackNotice(isRateLimit, releases) {
+    var published = Array.isArray(releases)
+      ? releases.filter(function (r) { return r && !r.draft; })
+      : [];
+    var latest = published.find(function (r) { return !r.prerelease; }) || published[0];
+    var tag = latest && latest.tag_name ? ' ' + latest.tag_name : '';
+    var prefix = isRateLimit
+      ? 'GitHub API rate limit reached for this network; showing synced' + tag + ' release snapshot.'
+      : 'Live GitHub API check unavailable; showing synced' + tag + ' release snapshot.';
+    return prefix + ' Direct download links below remain active.';
+  }
+
+  function loadSnapshotFallback(isRateLimit) {
     fetch('releases.json', { cache: 'no-cache' })
       .then(function (resp) {
         if (!resp.ok) throw new Error('Snapshot unavailable');
         return resp.json();
       })
       .then(function (data) {
-        renderReleases(data, reason + ' Direct download links below remain active.');
+        renderReleases(data, buildFallbackNotice(isRateLimit, data));
       })
       .catch(function () {
-        renderReleases(FALLBACK_RELEASES, reason + ' Direct download links below remain active.');
+        renderReleases(FALLBACK_RELEASES, buildFallbackNotice(isRateLimit, FALLBACK_RELEASES));
       });
   }
 
@@ -1140,6 +1152,7 @@
     var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
 
     fetch('https://api.github.com/repos/nhAsif/sipster/releases?per_page=6', {
+      cache: 'no-cache',
       headers: { Accept: 'application/vnd.github+json' },
       signal: controller ? controller.signal : undefined
     })
@@ -1159,10 +1172,7 @@
       })
       .catch(function (err) {
         if (timer) clearTimeout(timer);
-        var reason = err && err.message === 'RATE_LIMIT'
-          ? 'GitHub API rate limit reached for this network; showing verified v2.2.4 release snapshot.'
-          : 'Live GitHub API check unavailable; showing verified v2.2.4 release snapshot.';
-        loadSnapshotFallback(reason);
+        loadSnapshotFallback(Boolean(err && err.message === 'RATE_LIMIT'));
       });
   }
 
