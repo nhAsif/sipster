@@ -21,6 +21,7 @@ data class BalanceWidgetConfig(
     val appWidgetId: Int,
     val selectedKeys: List<String> = emptyList(),
     val useAllSources: Boolean = true,
+    val showSimBalances: Boolean = true,
 ) {
     val selectedKeySet: Set<String>
         get() = selectedKeys.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -34,6 +35,7 @@ data class WidgetBalanceItem(
     val metricBadge: String,
     val formattedValue: String,
     val isMain: Boolean = true,
+    val isSim: Boolean = false,
     val updatedAtMs: Long = 0L,
 )
 
@@ -116,10 +118,16 @@ object WidgetConfigStore {
         config: BalanceWidgetConfig?,
     ): List<WidgetBalanceItem> {
         if (allItems.isEmpty()) return emptyList()
-        if (config == null || config.useAllSources || config.selectedKeySet.isEmpty()) {
-            return allItems
+        val scoped = if (config != null && !config.showSimBalances) {
+            allItems.filterNot { it.isSim }
+        } else {
+            allItems
         }
-        val selected = allItems.filter { it.key in config.selectedKeySet }
-        return selected.ifEmpty { allItems.filter { it.isMain }.ifEmpty { allItems } }
+        if (scoped.isEmpty()) return emptyList()
+        if (config == null || config.useAllSources || config.selectedKeySet.isEmpty()) {
+            return scoped
+        }
+        val selected = scoped.filter { it.key in config.selectedKeySet }
+        return selected.ifEmpty { scoped.filter { it.isMain }.ifEmpty { scoped } }
     }
 }

@@ -379,6 +379,7 @@ class MainActivity : ComponentActivity() {
                             result = result,
                             simOption = simsBySubId[subId],
                         )
+                        AppWidgetUpdater.refreshBalanceWidgets(applicationContext)
                     } finally {
                         fetchingPortalIds = fetchingPortalIds - portal.id
                     }

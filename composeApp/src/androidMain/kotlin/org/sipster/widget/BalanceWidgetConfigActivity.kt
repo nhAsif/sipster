@@ -109,8 +109,13 @@ private fun BalanceWidgetConfigScreen(
 
     var isLoading by remember { mutableStateOf(true) }
     var useAllSources by remember { mutableStateOf(true) }
+    var showSimBalances by remember { mutableStateOf(true) }
     var selectedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var availableItems by remember { mutableStateOf<List<WidgetBalanceItem>>(emptyList()) }
+
+    val displayedItems = remember(availableItems, showSimBalances) {
+        if (showSimBalances) availableItems else availableItems.filterNot { it.isSim }
+    }
 
     suspend fun reload() {
         isLoading = true
@@ -123,6 +128,7 @@ private fun BalanceWidgetConfigScreen(
         availableItems = snapshot.allItems
         if (existing != null) {
             useAllSources = existing.useAllSources
+            showSimBalances = existing.showSimBalances
             selectedKeys = existing.selectedKeySet
         } else if (selectedKeys.isEmpty()) {
             selectedKeys = snapshot.allItems.map { it.key }.toSet()
@@ -172,6 +178,7 @@ private fun BalanceWidgetConfigScreen(
                                     appWidgetId = appWidgetId,
                                     selectedKeys = selectedKeys.sorted(),
                                     useAllSources = useAllSources,
+                                    showSimBalances = showSimBalances,
                                 ),
                             )
                         },
@@ -216,7 +223,11 @@ private fun BalanceWidgetConfigScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Automatically include new SIP accounts and opted-in carrier portals.",
+                            text = if (showSimBalances) {
+                                "Automatically include new SIP accounts and SIM balances."
+                            } else {
+                                "Automatically include new SIP accounts."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -225,6 +236,40 @@ private fun BalanceWidgetConfigScreen(
                     Switch(
                         checked = useAllSources,
                         onCheckedChange = { useAllSources = it },
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showSimBalances = !showSimBalances }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Show SIM balances",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Include detected SIM card and carrier portal balances alongside SIP accounts.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = showSimBalances,
+                        onCheckedChange = { showSimBalances = it },
                     )
                 }
             }
@@ -238,7 +283,7 @@ private fun BalanceWidgetConfigScreen(
                 ) {
                     CircularProgressIndicator()
                 }
-            } else if (availableItems.isEmpty()) {
+            } else if (displayedItems.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,14 +291,18 @@ private fun BalanceWidgetConfigScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "No SIP accounts or cached balances found yet.",
+                        text = if (showSimBalances) {
+                            "No SIP accounts or SIM balances found yet."
+                        } else {
+                            "No SIP accounts or cached balances found yet."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 Text(
-                    text = if (useAllSources) "Preview (${availableItems.size})" else "Select balances to display",
+                    text = if (useAllSources) "Preview (${displayedItems.size})" else "Select balances to display",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
@@ -263,7 +312,7 @@ private fun BalanceWidgetConfigScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 16.dp),
                 ) {
-                    items(availableItems, key = { it.key }) { item ->
+                    items(displayedItems, key = { it.key }) { item ->
                         val checked = useAllSources || item.key in selectedKeys
                         Surface(
                             shape = RoundedCornerShape(14.dp),

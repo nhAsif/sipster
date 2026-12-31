@@ -12,6 +12,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import org.sipster.db.DatabaseDriverFactory
 import org.sipster.db.SipsterDatabase
+import org.sipster.domain.CarrierPortalSnapshot
+import org.sipster.domain.SipAccountBalanceCache
 import org.sipster.storage.AndroidKeystoreCredentialCipher
 import org.sipster.storage.ContactEntry
 import org.sipster.storage.SavedAccount
@@ -45,6 +47,15 @@ object WidgetDataLoader {
     @Volatile
     private var cachedStorage: SipStorage? = null
 
+    private val credentialCipher by lazy { AndroidKeystoreCredentialCipher() }
+
+    private fun decryptSetting(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        return runCatching { credentialCipher.decrypt(trimmed) }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: trimmed
+    }
+
     private fun storage(context: Context): SipStorage {
         cachedStorage?.let { return it }
         return synchronized(this) {
@@ -54,7 +65,7 @@ object WidgetDataLoader {
             SipStorage(
                 database = db,
                 settings = Settings(),
-                credentialCipher = AndroidKeystoreCredentialCipher(),
+                credentialCipher = credentialCipher,
             ).also { cachedStorage = it }
         }
     }
@@ -73,7 +84,7 @@ object WidgetDataLoader {
         val allItems = mutableListOf<WidgetBalanceItem>()
 
         // 1. Cached SIP balances map/list (sip_balance_caches_json)
-        val sipCachesRaw = prefs.getStringOrNull(KEY_SIP_BALANCE_CACHES_JSON)
+        val sipCachesRaw = decryptSetting(prefs.getStringOrNull(KEY_SIP_BALANCE_CACHES_JSON))
         val parsedSipItems = parseSipBalanceCaches(sipCachesRaw, accounts)
         allItems += parsedSipItems
 
@@ -83,8 +94,8 @@ object WidgetDataLoader {
             allItems += amarIpItem
         }
 
-        // 3. Opted-in carrier portals (carrier_portals_json)
-        val portalsRaw = prefs.getStringOrNull(KEY_CARRIER_PORTALS_JSON)
+        // 3. Opted-in carrier portals / SIM balances (carrier_portals_json)
+        val portalsRaw = decryptSetting(prefs.getStringOrNull(KEY_CARRIER_PORTALS_JSON))
         allItems += parseCarrierPortals(portalsRaw)
 
         // 4. If no cached balances exist yet, show configured SIP accounts as placeholders
@@ -174,8 +185,31 @@ object WidgetDataLoader {
         accounts: List<SavedAccount>,
     ): List<WidgetBalanceItem> {
         if (raw.isNullOrBlank()) return emptyList()
-        val root = runCatching { json.parseToJsonElement(raw) }.getOrNull() ?: return emptyList()
         val accountMap = accounts.associateBy { it.id }
+
+        // Fast path: match BalancePortalStore's exact SipAccountBalanceCache map format
+        val typedMap = runCatching { json.decodeFromString<Map<String, SipAccountBalanceCache>>(raw) }.getOrNull()
+        if (!typedMap.isNullOrEmpty()) {
+            return typedMap.map { (key, cache) ->
+                val acc = accountMap[key] ?: accountMap[cache.accountId]
+                val title = acc?.let {
+                    it.label.ifBlank { it.displayName.ifBlank { it.uriLabel } }
+                } ?: key
+                WidgetBalanceItem(
+                    key = "sip:$key",
+                    shortTag = "SIP",
+                    sourceTitle = title,
+                    subtitle = acc?.server ?: "SIP Account",
+                    metricBadge = "MAIN",
+                    formattedValue = cache.toParsedBalance().compactText,
+                    isMain = true,
+                    isSim = false,
+                    updatedAtMs = cache.updatedAtMs,
+                )
+            }
+        }
+
+        val root = runCatching { json.parseToJsonElement(raw) }.getOrNull() ?: return emptyList()
         val result = mutableListOf<WidgetBalanceItem>()
 
         when (root) {
@@ -257,6 +291,36 @@ object WidgetDataLoader {
 
     private fun parseCarrierPortals(raw: String?): List<WidgetBalanceItem> {
         if (raw.isNullOrBlank()) return emptyList()
+
+        // Fast path: match BalancePortalStore's exact CarrierPortalSnapshot list format
+        val typedList = runCatching { json.decodeFromString<List<CarrierPortalSnapshot>>(raw) }.getOrNull()
+        if (typedList != null) {
+            return typedList
+                .filter { it.enabled }
+                .map { portal ->
+                    val subtitleParts = buildList {
+                        portal.phoneNumber.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
+                        if (portal.showValidity && portal.validityText.isNotBlank()) {
+                            add("Exp: ${portal.validityText.trim()}")
+                        }
+                    }
+                    val subtitle = subtitleParts.joinToString(" · ")
+                        .ifBlank { portal.type.displayName }
+                    val balance = portal.mainBalanceText.trim().ifEmpty { "—" }
+                    WidgetBalanceItem(
+                        key = "sim:${portal.id}",
+                        shortTag = portal.type.shortTag,
+                        sourceTitle = portal.effectiveLabel,
+                        subtitle = subtitle,
+                        metricBadge = "SIM",
+                        formattedValue = balance,
+                        isMain = true,
+                        isSim = true,
+                        updatedAtMs = portal.lastUpdatedMs,
+                    )
+                }
+        }
+
         val array = runCatching { json.parseToJsonElement(raw) as? JsonArray }.getOrNull() ?: return emptyList()
         val items = mutableListOf<WidgetBalanceItem>()
 
@@ -267,20 +331,21 @@ object WidgetDataLoader {
 
             val id = obj.firstString("id", "key", "provider") ?: "portal_$idx"
             val title = obj.firstString("label", "name", "displayName", "carrier", "provider") ?: "Carrier"
-            val balance = obj.firstString("formattedBalance", "balanceText", "balance", "mainBalance")
+            val balance = obj.firstString("mainBalanceText", "formattedBalance", "balanceText", "balance", "mainBalance")
                 ?: "—"
-            val subtitle = obj.firstString("subtitle", "msisdn", "number", "status") ?: "Carrier Portal"
+            val subtitle = obj.firstString("subtitle", "msisdn", "phoneNumber", "number", "status") ?: "SIM Balance"
             val tag = (obj.firstString("shortTag", "tag") ?: title.take(2)).take(4).uppercase(Locale.ROOT)
-            val updatedAt = obj.firstLong("updatedAtMs", "lastFetchedAtMs", "fetchedAtMs") ?: 0L
+            val updatedAt = obj.firstLong("lastUpdatedMs", "updatedAtMs", "lastFetchedAtMs", "fetchedAtMs") ?: 0L
 
             items += WidgetBalanceItem(
-                key = "portal:$id",
+                key = "sim:$id",
                 shortTag = tag,
                 sourceTitle = title,
                 subtitle = subtitle,
-                metricBadge = "MAIN",
+                metricBadge = "SIM",
                 formattedValue = balance,
                 isMain = true,
+                isSim = true,
                 updatedAtMs = updatedAt,
             )
         }
