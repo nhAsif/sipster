@@ -14,8 +14,8 @@
   </p>
 
   <p>
-    <a href="#features">Features</a> &middot;
     <a href="#screenshots">Screenshots</a> &middot;
+    <a href="#features">Features</a> &middot;
     <a href="#architecture">Architecture</a> &middot;
     <a href="#build--test">Build &amp; Test</a> &middot;
     <a href="#cicd--releases">Releases</a>
@@ -26,8 +26,51 @@
 
 SIPster pairs a low-latency **Rust SIP/RTP engine** (`sipral` + `tokio` + `cpal` + `uniffi`) with an adaptive **Kotlin + Compose Multiplatform** interface. It delivers native calling, call recording, live quality telemetry, carrier & SIP balance tracking, call scheduling, encrypted backups, and Material 3 home screen widgets across **Android (`arm64-v8a`)** and **Desktop (Linux, Windows, macOS)**.
 
+## Screenshots
+
+> Private phone numbers, contact names, Caller IDs, account balances, expiry dates, and server IP addresses have been replaced with placeholder demo values for privacy.
+
+### In-Call UI & Home Screen Widgets
+
+| Active Call UI | Android Home Screen Widgets |
+| :---: | :---: |
+| <img src="docs/screenshots/incallui.png" alt="Active Call UI" width="380" /> | <img src="docs/screenshots/widgets.png" alt="Android Home Screen Widgets" width="380" /> |
+
+### Core Calling
+
+| Recents | Contacts |
+| :---: | :---: |
+| <img src="docs/screenshots/01_recents.png" alt="Recents" width="340" /> | <img src="docs/screenshots/02_contacts.png" alt="Contacts" width="340" /> |
+
+| Stats | Keypad |
+| :---: | :---: |
+| <img src="docs/screenshots/03_stats.png" alt="Stats" width="340" /> | <img src="docs/screenshots/04_keypad.png" alt="Keypad" width="340" /> |
+
+### Balances, Scheduling & Audio
+
+| Balances & Carrier Portals | Call Scheduler |
+| :---: | :---: |
+| <img src="docs/screenshots/05_balances.png" alt="Balances & Carrier Portals" width="340" /> | <img src="docs/screenshots/06_call_scheduler.png" alt="Call Scheduler" width="340" /> |
+
+| Audio Codecs | Recordings |
+| :---: | :---: |
+| <img src="docs/screenshots/07_audio_codecs.png" alt="Audio Codecs" width="340" /> | <img src="docs/screenshots/08_recordings.png" alt="Recordings" width="340" /> |
+
+### Diagnostics & Settings
+
+| SIP Activity Log | Server Inspector |
+| :---: | :---: |
+| <img src="docs/screenshots/09_activity_log.png" alt="SIP Activity Log" width="340" /> | <img src="docs/screenshots/10_server_inspector.png" alt="Server Inspector" width="340" /> |
+
+| Settings (Accounts & Audio) | Settings (Tools & System) |
+| :---: | :---: |
+| <img src="docs/screenshots/11_settings_accounts.png" alt="Settings - Accounts & Calling" width="340" /> | <img src="docs/screenshots/12_settings_tools.png" alt="Settings - Diagnostics & Tools" width="340" /> |
+
+---
+
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
   - [Native Rust SIP & RTP Core](#native-rust-sip--rtp-core)
   - [Audio Codecs](#audio-codecs)
@@ -37,7 +80,6 @@ SIPster pairs a low-latency **Rust SIP/RTP engine** (`sipral` + `tokio` + `cpal`
   - [Android Home Screen Widgets](#android-home-screen-widgets)
   - [Desktop Integration](#desktop-integration)
   - [Security, Storage & Encrypted Backups](#security-storage--encrypted-backups)
-- [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Prerequisites](#prerequisites)
 - [Build & Test](#build--test)
@@ -150,36 +192,6 @@ All 5 widgets use **Material 3 dynamic colors and tonal surfaces**:
   - **Desktop**: OS keyring (**macOS Keychain**, **Linux Secret Service** via `secret-tool`, or **Windows DPAPI**) with an owner-only (`0600`) key file fallback ([`DesktopKeyringCredentialCipher`](composeApp/src/desktopMain/kotlin/org/sipster/storage/DesktopKeyringCredentialCipher.kt)).
   - Non-destructive upgrade path leaves legacy plaintext values readable until re-encrypted.
 - **Folder Backups & Restore (Android SAF)**: [`BackupManager`](composeApp/src/androidMain/kotlin/org/sipster/backup/BackupManager.kt) + `BackupScheduler` support **Hourly**, **Daily**, **Weekly**, or **Monthly** automated backups to a user-selected folder, writing `sipster-config.json` or encrypted `sipster-config.enc.json` (**PBKDF2-HMAC-SHA256**, 100,000 iterations + **AES-256-GCM**). SHA-256 change detection skips redundant writes, and encrypted backups are portable across devices and platforms.
-
----
-
-## Screenshots
-
-> Private phone numbers, contact names, Caller IDs, account balances, expiry dates, and server IP addresses have been replaced with placeholder demo values for privacy.
-
-### In-Call UI & Home Screen Widgets
-
-| Active Call UI | Android Home Screen Widgets |
-| :---: | :---: |
-| <img src="docs/screenshots/incallui.png" alt="Active Call UI" width="240" /> | <img src="docs/screenshots/widgets.png" alt="Android Home Screen Widgets" width="240" /> |
-
-### Core Calling
-
-| Recents | Contacts | Stats | Keypad |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01_recents.png" alt="Recents" width="200" /> | <img src="docs/screenshots/02_contacts.png" alt="Contacts" width="200" /> | <img src="docs/screenshots/03_stats.png" alt="Stats" width="200" /> | <img src="docs/screenshots/04_keypad.png" alt="Keypad" width="200" /> |
-
-### Balances, Scheduling & Audio
-
-| Balances & Carrier Portals | Call Scheduler | Audio Codecs | Recordings |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/05_balances.png" alt="Balances & Carrier Portals" width="200" /> | <img src="docs/screenshots/06_call_scheduler.png" alt="Call Scheduler" width="200" /> | <img src="docs/screenshots/07_audio_codecs.png" alt="Audio Codecs" width="200" /> | <img src="docs/screenshots/08_recordings.png" alt="Recordings" width="200" /> |
-
-### Diagnostics & Settings
-
-| SIP Activity Log | Server Inspector | Settings (Accounts & Audio) | Settings (Tools & System) |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/09_activity_log.png" alt="SIP Activity Log" width="200" /> | <img src="docs/screenshots/10_server_inspector.png" alt="Server Inspector" width="200" /> | <img src="docs/screenshots/11_settings_accounts.png" alt="Settings - Accounts & Calling" width="200" /> | <img src="docs/screenshots/12_settings_tools.png" alt="Settings - Diagnostics & Tools" width="200" /> |
 
 ---
 
