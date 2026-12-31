@@ -775,7 +775,7 @@ private fun DeveloperCreditFooter(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = "Made by nhAsif",
+        text = "Made with ❤️ by nhAsif",
         style = SipTypeTokens.BodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

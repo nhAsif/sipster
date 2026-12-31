@@ -118,7 +118,7 @@ class SipsterUiTest {
             onNodeWithText("Accounts").assertIsDisplayed()
             onNodeWithText("Calling & audio").assertIsDisplayed()
             onNodeWithText("Export SIP configuration").performScrollTo().assertIsDisplayed()
-            onNodeWithText("Made by nhAsif").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Made with ❤️ by nhAsif").performScrollTo().assertIsDisplayed()
 
             onNodeWithContentDescription("Back to SIPster").performClick()
             waitForIdle()
@@ -204,7 +204,7 @@ class SipsterUiTest {
             onNodeWithText("Settings").assertIsDisplayed()
             onNodeWithText("Accounts").assertIsDisplayed()
             onNodeWithText("Network & system").assertIsDisplayed()
-            onNodeWithText("Made by nhAsif").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Made with ❤️ by nhAsif").performScrollTo().assertIsDisplayed()
 
             // 3. Incoming call overlay inside Desktop shell
             harness.sipGateway.simulateIncoming(uri = "sip:+8801700000002@103.170.231.10", name = "Mona")
