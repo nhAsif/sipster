@@ -1,6 +1,83 @@
 (function () {
   'use strict';
 
+  var prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var THEME_BG = {
+    'blue-dark': '#0D1017',
+    'blue-light': '#F8F9FD',
+    'sage-dark': '#10140F',
+    'sage-light': '#F6FAF2',
+    'teal-dark': '#0C1516',
+    'teal-light': '#F4FAFA'
+  };
+
+  var SHAPES = {
+    cookie7: 'M50.0,10.5 C52.9,12.6 54.5,17.2 57.3,17.8 C60.2,18.5 63.6,15.0 67.1,14.4 C70.7,13.8 76.4,12.2 78.7,14.0 C81.0,15.9 80.7,21.8 80.9,25.4 C81.1,29.0 78.5,33.0 79.7,35.7 C81.0,38.3 85.8,38.8 88.5,41.2 C91.2,43.6 96.0,47.1 96.0,50.0 C96.0,52.9 91.2,56.4 88.5,58.8 C85.8,61.2 81.0,61.7 79.7,64.3 C78.5,67.0 81.1,71.0 80.9,74.6 C80.7,78.2 81.0,84.1 78.7,86.0 C76.4,87.8 70.7,86.2 67.1,85.6 C63.6,85.0 60.2,81.5 57.3,82.2 C54.5,82.8 52.9,87.4 50.0,89.5 C47.1,91.6 42.6,95.5 39.8,94.8 C36.9,94.2 34.6,88.8 32.9,85.6 C31.1,82.4 31.7,77.6 29.4,75.8 C27.1,74.0 22.6,75.6 19.1,74.6 C15.6,73.7 9.8,72.6 8.6,70.0 C7.3,67.3 10.1,62.1 11.5,58.8 C12.9,55.5 17.0,52.9 17.0,50.0 C17.0,47.1 12.9,44.5 11.5,41.2 C10.1,37.9 7.3,32.7 8.6,30.0 C9.8,27.4 15.6,26.3 19.1,25.4 C22.6,24.4 27.1,26.0 29.4,24.2 C31.7,22.4 31.1,17.6 32.9,14.4 C34.6,11.2 36.9,5.8 39.8,5.2 C42.6,4.5 47.1,8.4 50.0,10.5 Z',
+    arch: 'M12,86 L12,48 A38,38 0 0 1 88,48 L88,86 Q88,92 82,92 L18,92 Q12,92 12,86 Z',
+    squircle: 'M50.0,7.0 C56.2,7.0 63.8,7.3 68.5,7.9 C73.1,8.5 75.2,9.5 77.9,10.7 C80.6,11.9 82.7,13.5 84.6,15.4 C86.5,17.3 88.1,19.4 89.3,22.1 C90.5,24.8 91.5,26.9 92.1,31.5 C92.7,36.2 93.0,43.8 93.0,50.0 C93.0,56.2 92.7,63.8 92.1,68.5 C91.5,73.1 90.5,75.2 89.3,77.9 C88.1,80.6 86.5,82.7 84.6,84.6 C82.7,86.5 80.6,88.1 77.9,89.3 C75.2,90.5 73.1,91.5 68.5,92.1 C63.8,92.7 56.2,93.0 50.0,93.0 C43.8,93.0 36.2,92.7 31.5,92.1 C26.9,91.5 24.8,90.5 22.1,89.3 C19.4,88.1 17.3,86.5 15.4,84.6 C13.5,82.7 11.9,80.6 10.7,77.9 C9.5,75.2 8.5,73.1 7.9,68.5 C7.3,63.8 7.0,56.2 7.0,50.0 C7.0,43.8 7.3,36.2 7.9,31.5 C8.5,26.9 9.5,24.8 10.7,22.1 C11.9,19.4 13.5,17.3 15.4,15.4 C17.3,13.5 19.4,11.9 22.1,10.7 C24.8,9.5 26.9,8.5 31.5,7.9 C36.2,7.3 43.8,7.0 50.0,7.0 Z',
+    burst9: 'M50.0,11.5 C52.2,9.0 55.8,4.3 58.0,4.7 C60.2,5.1 61.9,10.7 63.2,13.8 C64.4,16.9 63.6,22.0 65.5,23.2 C67.4,24.3 71.5,21.0 74.7,20.5 C78.0,20.1 83.8,18.7 85.2,20.4 C86.7,22.1 84.4,27.6 83.3,30.7 C82.3,33.9 78.4,37.3 79.1,39.4 C79.9,41.5 85.1,41.5 87.9,43.3 C90.7,45.1 96.0,47.8 96.0,50.0 C96.0,52.2 90.7,54.9 87.9,56.7 C85.1,58.5 79.9,58.5 79.1,60.6 C78.4,62.7 82.3,66.1 83.3,69.2 C84.4,72.4 86.7,77.9 85.2,79.6 C83.8,81.3 78.0,79.9 74.7,79.5 C71.5,79.0 67.4,75.7 65.5,76.8 C63.6,78.0 64.4,83.1 63.2,86.2 C61.9,89.3 60.2,94.9 58.0,95.3 C55.8,95.7 52.2,91.0 50.0,88.5 C47.8,86.0 46.8,80.9 44.6,80.5 C42.4,80.1 39.8,84.6 36.8,86.2 C33.9,87.7 28.9,91.0 27.0,89.8 C25.1,88.7 25.4,82.8 25.3,79.5 C25.1,76.2 27.7,71.6 26.3,69.9 C24.8,68.2 19.9,69.9 16.7,69.2 C13.4,68.6 7.5,67.8 6.8,65.7 C6.0,63.6 10.0,59.3 12.1,56.7 C14.1,54.1 19.0,52.2 19.0,50.0 C19.0,47.8 14.1,45.9 12.1,43.3 C10.0,40.7 6.0,36.4 6.8,34.3 C7.5,32.2 13.4,31.4 16.7,30.8 C19.9,30.1 24.8,31.8 26.3,30.1 C27.7,28.4 25.1,23.8 25.3,20.5 C25.4,17.2 25.1,11.3 27.0,10.2 C28.9,9.0 33.9,12.3 36.8,13.8 C39.8,15.4 42.4,19.9 44.6,19.5 C46.8,19.1 47.8,14.0 50.0,11.5 Z'
+  };
+
+  var PLATFORMS = {
+    linux: {
+      badge: 'Automated Release',
+      title: 'Linux Desktop (x64)',
+      summary: 'Standalone uber-JAR built on ubuntu-latest with JDK 21 and bundled native Rust audio library.',
+      artifact: 'sipster-<version>-desktop-linux-x64.jar',
+      audio: 'cpal 0.18.2 (ALSA)',
+      shell: 'Expanded rail + 7:5 DesktopCallingHubScreen',
+      security: 'Secret Service (secret-tool), 0600 file fallback',
+      data: '$XDG_DATA_HOME/sipster (or ~/.local/share/sipster)',
+      deps: 'JDK 21, Rust stable, libasound2-dev, pkg-config, cmake',
+      glyph: 'JAR',
+      shape: SHAPES.cookie7,
+      note: 'ProGuard trims release output and strips foreign-platform SQLite/JNA native binaries to keep downloads compact.'
+    },
+    android: {
+      badge: 'Automated Release',
+      title: 'Android (arm64-v8a)',
+      summary: 'Signed release APK audited under 15 MB for API 26 to 36, with hardware echo cancellation and five M3 widgets.',
+      artifact: 'sipster-<version>-android-arm64-v8a.apk',
+      audio: '20 ms PCM AudioRecord/Track, BT SCO, USB',
+      shell: 'Compact (< 600 dp) bottom bar + HorizontalPager',
+      security: 'Android Keystore AES-256-GCM (usable while locked)',
+      data: 'SQLDelight + SAF encrypted backups (PBKDF2 100k)',
+      deps: 'JDK 21, Rust aarch64-linux-android, SDK 36, NDK 27 (or Termux)',
+      glyph: 'APK',
+      shape: SHAPES.arch,
+      note: 'Includes self-managed Telecom, foreground SipCallService, sip:/sips:/tel: deep links, and boot-persistent alarms.'
+    },
+    windows: {
+      badge: 'Automated Release',
+      title: 'Windows Desktop (x64)',
+      summary: 'Inno Setup EXE installer built on windows-latest and verified with a 5-second CI launch smoke test.',
+      artifact: 'sipster-<version>-windows-x64-setup.exe',
+      audio: 'cpal 0.18.2 (WASAPI)',
+      shell: 'Expanded rail + 7:5 DesktopCallingHubScreen',
+      security: 'Windows DPAPI-protected master key store',
+      data: '%LOCALAPPDATA%/SIPster (or %APPDATA%/SIPster)',
+      deps: 'JDK 21, Rust stable, Inno Setup 6',
+      glyph: 'EXE',
+      shape: SHAPES.squircle,
+      note: 'Uses AWT system tray with live green/blue/gray status indicator and close-to-tray behavior.'
+    },
+    macos: {
+      badge: 'Build From Source',
+      title: 'macOS Desktop',
+      summary: 'Compiles and runs from source via Gradle with native Keychain storage and CoreAudio device selection.',
+      artifact: 'Gradle packageReleaseUberJarForCurrentOS (source build)',
+      audio: 'cpal 0.18.2 (CoreAudio)',
+      shell: 'Expanded rail + 7:5 DesktopCallingHubScreen',
+      security: 'macOS Keychain via /usr/bin/security',
+      data: '~/Library/Application Support/SIPster',
+      deps: 'JDK 21, Rust stable, Xcode command line tools',
+      glyph: 'SRC',
+      shape: SHAPES.burst9,
+      note: 'Gradle includes macOS bundle metadata; GitHub Actions releases currently publish Android, Linux, and Windows.'
+    }
+  };
+
   var SCREENS = {
     calling: [
       {
@@ -100,9 +177,19 @@
       }
     ]);
 
+  // Theme and MD3 dynamic color seed controls
   var themeToggle = document.getElementById('theme-toggle');
   var themeLabel = themeToggle.querySelector('.theme-label');
   var themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  var seedButtons = document.querySelectorAll('[data-seed-btn]');
+
+  function syncMetaColor() {
+    var theme = document.documentElement.getAttribute('data-theme') || 'dark';
+    var seed = document.documentElement.getAttribute('data-seed') || 'blue';
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', THEME_BG[seed + '-' + theme] || '#0D1017');
+    }
+  }
 
   function applyTheme(theme) {
     var next = theme === 'light' ? 'light' : 'dark';
@@ -113,20 +200,162 @@
       next === 'light' ? 'Switch to dark theme' : 'Switch to light theme'
     );
     themeLabel.textContent = next === 'light' ? 'Dark' : 'Light';
-    if (themeColorMeta) {
-      themeColorMeta.setAttribute('content', next === 'light' ? '#F8F9FD' : '#0D1017');
-    }
+    syncMetaColor();
     try {
       localStorage.setItem('sipster-theme', next);
     } catch (e) {}
   }
 
+  function applySeed(seed) {
+    var next = seed === 'sage' || seed === 'teal' ? seed : 'blue';
+    document.documentElement.setAttribute('data-seed', next);
+    seedButtons.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.seedBtn === next));
+    });
+    syncMetaColor();
+    try {
+      localStorage.setItem('sipster-seed', next);
+    } catch (e) {}
+  }
+
   applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+  applySeed(document.documentElement.getAttribute('data-seed') || 'blue');
 
   themeToggle.addEventListener('click', function () {
     var current = document.documentElement.getAttribute('data-theme');
     applyTheme(current === 'light' ? 'dark' : 'light');
   });
+
+  seedButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applySeed(btn.dataset.seedBtn);
+    });
+  });
+
+  // Progressive scroll reveal choreography
+  var revealItems = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !prefersReducedMotion) {
+    document.documentElement.classList.add('js-ready');
+    var revealObserver = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    );
+    revealItems.forEach(function (el) {
+      revealObserver.observe(el);
+    });
+  } else {
+    revealItems.forEach(function (el) {
+      el.classList.add('is-visible');
+    });
+  }
+
+  // Scroll-linked progress bar and hero Material shape rotation (no infinite idle loops)
+  var progressBar = document.getElementById('scroll-progress-bar');
+  var heroShapeMain = document.getElementById('hero-shape-main');
+  var heroShapeAccent = document.getElementById('hero-shape-accent');
+  var ticking = false;
+
+  function updateScrollEffects() {
+    var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    var ratio = Math.min(1, Math.max(0, scrollTop / maxScroll));
+
+    if (progressBar) {
+      progressBar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+    }
+
+    if (!prefersReducedMotion) {
+      var angle = Math.min(scrollTop * 0.08, 95);
+      if (heroShapeMain) {
+        heroShapeMain.style.transform = 'rotate(' + angle.toFixed(1) + 'deg) translateY(' + Math.min(scrollTop * 0.04, 28).toFixed(1) + 'px)';
+      }
+      if (heroShapeAccent) {
+        heroShapeAccent.style.transform = 'rotate(' + (-angle * 1.15).toFixed(1) + 'deg) translateY(' + (-Math.min(scrollTop * 0.03, 20)).toFixed(1) + 'px)';
+      }
+    }
+    ticking = false;
+  }
+
+  window.addEventListener(
+    'scroll',
+    function () {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateScrollEffects);
+      }
+    },
+    { passive: true }
+  );
+  updateScrollEffects();
+
+  // Interactive Desktop Calling Hub dialpad preview (prefix categories from CallRates.kt)
+  var demoInput = document.getElementById('demo-dial-input');
+  var demoRate = document.getElementById('demo-rate-output');
+  var demoBack = document.getElementById('demo-backspace');
+  var demoClear = document.getElementById('demo-clear');
+
+  function describeDemoPrefix(raw) {
+    var val = String(raw || '').trim();
+    if (!val) return 'Enter digits, USSD code, or SIP URI to preview.';
+    if (val.indexOf('@') >= 0 || val.toLowerCase().indexOf('sip:') === 0) {
+      return 'SIP URI dialing mode detected.';
+    }
+    if (val.charAt(0) === '*' || val.charAt(val.length - 1) === '#') {
+      return 'USSD code pattern (carrier balance query on Android).';
+    }
+    var digits = val.replace(/[^0-9]/g, '');
+    if (digits.indexOf('096') === 0) return 'Prefix 096: Bangladesh IP telephony range.';
+    if (digits.indexOf('01') === 0) return 'Prefix 01: Bangladesh mobile range.';
+    if (digits.indexOf('100') === 0) return 'Prefix 100: Bangladesh short service code.';
+    if (digits.indexOf('123') === 0) return 'Prefix 123: Bangladesh short service code.';
+    if (digits.indexOf('131') === 0) return 'Prefix 131: Bangladesh short service code.';
+    if (digits.indexOf('16') === 0) return 'Prefix 16: Bangladesh short service code.';
+    return 'Preview input ready (' + digits.length + ' digits).';
+  }
+
+  function updateDemoRate() {
+    if (demoInput && demoRate) {
+      demoRate.textContent = describeDemoPrefix(demoInput.value);
+    }
+  }
+
+  if (demoInput) {
+    demoInput.addEventListener('input', updateDemoRate);
+    document.querySelectorAll('[data-demo-key]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (demoInput.value.length < 32) {
+          demoInput.value += btn.dataset.demoKey;
+          updateDemoRate();
+        }
+      });
+    });
+    document.querySelectorAll('[data-demo-dial]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        demoInput.value = btn.dataset.demoDial;
+        updateDemoRate();
+      });
+    });
+    if (demoBack) {
+      demoBack.addEventListener('click', function () {
+        demoInput.value = demoInput.value.slice(0, -1);
+        updateDemoRate();
+      });
+    }
+    if (demoClear) {
+      demoClear.addEventListener('click', function () {
+        demoInput.value = '';
+        updateDemoRate();
+      });
+    }
+    updateDemoRate();
+  }
 
   // Mobile navigation drawer with focus return and Escape dismissal
   var menuToggle = document.getElementById('menu-toggle');
@@ -175,6 +404,81 @@
     }
   });
 
+  function bindArrowTabs(tabs, onSelect) {
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('keydown', function (event) {
+        var nextIndex = null;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+        if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = tabs.length - 1;
+        if (nextIndex !== null) {
+          event.preventDefault();
+          tabs[nextIndex].focus();
+          onSelect(tabs[nextIndex]);
+        }
+      });
+    });
+  }
+
+  // Interactive Cross-Platform Inspector (#platforms)
+  var platformTabs = Array.prototype.slice.call(document.querySelectorAll('[data-platform]'));
+  var platformPanel = document.getElementById('platform-detail-panel');
+  var piBadge = document.getElementById('pi-badge');
+  var piTitle = document.getElementById('pi-title');
+  var piSummary = document.getElementById('pi-summary');
+  var piArtifact = document.getElementById('pi-artifact');
+  var piAudio = document.getElementById('pi-audio');
+  var piShell = document.getElementById('pi-shell');
+  var piSecurity = document.getElementById('pi-security');
+  var piData = document.getElementById('pi-data');
+  var piDeps = document.getElementById('pi-deps');
+  var piGlyph = document.getElementById('pi-glyph');
+  var piNote = document.getElementById('pi-note');
+  var piShapePath = document.getElementById('pi-shape-path');
+  var piShapeSvg = document.getElementById('pi-shape-svg');
+
+  function selectPlatform(key) {
+    var data = PLATFORMS[key] || PLATFORMS.linux;
+    platformTabs.forEach(function (tab) {
+      var selected = tab.dataset.platform === key;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected && platformPanel) {
+        platformPanel.setAttribute('aria-labelledby', tab.id);
+      }
+    });
+
+    if (piBadge) piBadge.textContent = data.badge;
+    if (piTitle) piTitle.textContent = data.title;
+    if (piSummary) piSummary.textContent = data.summary;
+    if (piArtifact) piArtifact.textContent = data.artifact;
+    if (piAudio) piAudio.textContent = data.audio;
+    if (piShell) piShell.textContent = data.shell;
+    if (piSecurity) piSecurity.textContent = data.security;
+    if (piData) piData.textContent = data.data;
+    if (piDeps) piDeps.textContent = data.deps;
+    if (piGlyph) piGlyph.textContent = data.glyph;
+    if (piNote) piNote.textContent = data.note;
+    if (piShapePath) piShapePath.setAttribute('d', data.shape);
+
+    if (!prefersReducedMotion && piShapeSvg) {
+      piShapeSvg.classList.remove('inspector-shape-swap');
+      void piShapeSvg.offsetWidth;
+      piShapeSvg.classList.add('inspector-shape-swap');
+    }
+  }
+
+  platformTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      selectPlatform(tab.dataset.platform);
+    });
+  });
+
+  bindArrowTabs(platformTabs, function (tab) {
+    selectPlatform(tab.dataset.platform);
+  });
+
   // Interactive screenshot gallery
   var categoryTabs = Array.prototype.slice.call(document.querySelectorAll('[data-category]'));
   var galleryPanel = document.getElementById('gallery-panel');
@@ -186,7 +490,7 @@
   var activeCategory = 'calling';
   var activeSrc = SCREENS.calling[0].src;
 
-  function renderStage(item) {
+  function renderStage(item, animate) {
     activeSrc = item.src;
     stageImage.src = item.src;
     stageImage.alt = item.title + ': ' + item.desc;
@@ -194,13 +498,19 @@
     stageGroup.textContent = item.group;
     stageDesc.textContent = item.desc;
 
+    if (animate && !prefersReducedMotion) {
+      stageImage.classList.remove('stage-swap-anim');
+      void stageImage.offsetWidth;
+      stageImage.classList.add('stage-swap-anim');
+    }
+
     var buttons = thumbList.querySelectorAll('.thumb-btn');
     buttons.forEach(function (btn) {
       btn.setAttribute('aria-current', btn.dataset.src === item.src ? 'true' : 'false');
     });
   }
 
-  function renderCategory(category) {
+  function renderCategory(category, animate) {
     activeCategory = category;
     var items = SCREENS[category] || SCREENS.calling;
 
@@ -236,42 +546,25 @@
       btn.appendChild(img);
       btn.appendChild(label);
       btn.addEventListener('click', function () {
-        renderStage(item);
+        renderStage(item, true);
       });
       thumbList.appendChild(btn);
     });
 
-    renderStage(items[0]);
-  }
-
-  function bindArrowTabs(tabs, onSelect) {
-    tabs.forEach(function (tab, index) {
-      tab.addEventListener('keydown', function (event) {
-        var nextIndex = null;
-        if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
-        if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
-        if (event.key === 'Home') nextIndex = 0;
-        if (event.key === 'End') nextIndex = tabs.length - 1;
-        if (nextIndex !== null) {
-          event.preventDefault();
-          tabs[nextIndex].focus();
-          onSelect(tabs[nextIndex]);
-        }
-      });
-    });
+    renderStage(items[0], animate);
   }
 
   categoryTabs.forEach(function (tab) {
     tab.addEventListener('click', function () {
-      renderCategory(tab.dataset.category);
+      renderCategory(tab.dataset.category, true);
     });
   });
 
   bindArrowTabs(categoryTabs, function (tab) {
-    renderCategory(tab.dataset.category);
+    renderCategory(tab.dataset.category, true);
   });
 
-  renderCategory(activeCategory);
+  renderCategory(activeCategory, false);
 
   // Full-resolution lightbox dialog
   var lightbox = document.getElementById('lightbox');
@@ -380,7 +673,7 @@
     });
   });
 
-  // Install tab switcher (Prebuilt Releases vs Build From Source)
+  // Install tab switcher
   var installTabs = Array.prototype.slice.call(document.querySelectorAll('[data-install-tab]'));
   var panelReleases = document.getElementById('panel-releases');
   var panelSource = document.getElementById('panel-source');
@@ -479,11 +772,11 @@
 
   function describeAsset(name) {
     var lower = String(name || '').toLowerCase();
-    if (lower.endsWith('.apk')) return 'Android APK (arm64-v8a)';
-    if (lower.endsWith('.jar')) return 'Linux Desktop uber-JAR (x64)';
-    if (lower.endsWith('.exe')) return 'Windows Setup Installer (x64)';
-    if (lower.indexOf('sha256') >= 0) return 'SHA-256 Checksums';
-    return 'Release Asset';
+    if (lower.endsWith('.apk')) return { label: 'Android APK (arm64-v8a)', tag: 'APK', cls: 'asset-shape-apk' };
+    if (lower.endsWith('.jar')) return { label: 'Linux Desktop uber-JAR (x64)', tag: 'JAR', cls: 'asset-shape-jar' };
+    if (lower.endsWith('.exe')) return { label: 'Windows Setup Installer (x64)', tag: 'EXE', cls: '' };
+    if (lower.indexOf('sha256') >= 0) return { label: 'SHA-256 Checksums', tag: 'SHA', cls: 'asset-shape-sum' };
+    return { label: 'Release Asset', tag: 'BIN', cls: 'asset-shape-sum' };
   }
 
   function setReleaseView(state) {
@@ -536,16 +829,25 @@
           releaseAssets.appendChild(noAsset);
         } else {
           assets.forEach(function (asset) {
+            var meta = describeAsset(asset.name);
             var row = document.createElement('div');
             row.className = 'group-item asset-row';
             row.setAttribute('role', 'listitem');
+
+            var lead = document.createElement('div');
+            lead.className = 'asset-lead';
+
+            var badge = document.createElement('span');
+            badge.className = 'asset-shape-badge ' + meta.cls;
+            badge.setAttribute('aria-hidden', 'true');
+            badge.textContent = meta.tag;
 
             var info = document.createElement('div');
             info.className = 'asset-info';
 
             var title = document.createElement('div');
             title.className = 'asset-title';
-            title.textContent = describeAsset(asset.name);
+            title.textContent = meta.label;
 
             var file = document.createElement('div');
             file.className = 'asset-file';
@@ -559,13 +861,17 @@
             info.appendChild(file);
             info.appendChild(size);
 
+            lead.appendChild(badge);
+            lead.appendChild(info);
+
             var link = document.createElement('a');
-            link.className = asset.name.toLowerCase().endsWith('.apk') ? 'btn btn-primary' : 'btn btn-tonal';
+            var isPrimary = meta.tag === 'APK' || meta.tag === 'JAR';
+            link.className = isPrimary ? 'btn btn-primary btn-morph' : 'btn btn-tonal btn-morph';
             link.href = asset.browser_download_url;
             link.rel = 'noopener noreferrer';
-            link.textContent = asset.name.toLowerCase().indexOf('sha256') >= 0 ? 'View checksums' : 'Download';
+            link.textContent = meta.tag === 'SHA' ? 'View checksums' : 'Download';
 
-            row.appendChild(info);
+            row.appendChild(lead);
             row.appendChild(link);
             releaseAssets.appendChild(row);
           });
@@ -588,7 +894,7 @@
             left.appendChild(meta);
 
             var link = document.createElement('a');
-            link.className = 'btn btn-tonal';
+            link.className = 'btn btn-tonal btn-morph';
             link.href = rel.html_url;
             link.rel = 'noopener noreferrer';
             link.textContent = 'View release';
