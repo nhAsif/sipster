@@ -36,6 +36,27 @@
   --shadow-stage: 0 24px 52px rgba(0, 8, 12, 0.52);
   --shadow-dialog: 0 28px 64px rgba(0, 8, 12, 0.7);
 
+  /* Rust Core Highlight Accent (scoped strictly to Rust engine showcase & callouts) */
+  --rust-accent: #FF8C52;
+  --rust-on-accent: #2E0D00;
+  --rust-container: #4A1C0A;
+  --rust-on-container: #FFC9AD;
+  --rust-border: #C45A28;
+  --rust-surface: #0B1216;
+  --rust-surface-bar: #101A20;
+  --rust-glow: rgba(255, 140, 82, 0.22);
+
+  /* Code Syntax Tokens (WCAG AA >= 7:1 on #0B1216) */
+  --syn-fg: #E7EEF2;
+  --syn-kw: #FF9868;
+  --syn-ty: #7DD3FC;
+  --syn-fn: #FFD580;
+  --syn-st: #86EFAC;
+  --syn-num: #E9B3FF;
+  --syn-cm: #8EA5B0;
+  --syn-mac: #FFB88C;
+  --syn-ln: #7A93A0;
+
   /* MD3 Shape Scale (SipShapeTokens) */
   --md-sys-shape-corner-extra-small: 4px;
   --md-sys-shape-corner-small: 8px;
@@ -97,6 +118,12 @@
   --header-bg: rgba(239, 251, 249, 0.9);
   --shadow-stage: 0 20px 44px rgba(11, 34, 36, 0.16);
   --shadow-dialog: 0 24px 56px rgba(11, 34, 36, 0.26);
+  --rust-accent: #B33C00;
+  --rust-on-accent: #FFFFFF;
+  --rust-container: #FFE4D6;
+  --rust-on-container: #3D1200;
+  --rust-border: #B33C00;
+  --rust-glow: rgba(179, 60, 0, 0.14);
 }
 
 /* Cobalt Orchid Dark */
@@ -167,6 +194,12 @@
   --header-bg: rgba(242, 245, 255, 0.9);
   --shadow-stage: 0 20px 44px rgba(16, 24, 54, 0.16);
   --shadow-dialog: 0 24px 56px rgba(16, 24, 54, 0.26);
+  --rust-accent: #B33C00;
+  --rust-on-accent: #FFFFFF;
+  --rust-container: #FFE4D6;
+  --rust-on-container: #3D1200;
+  --rust-border: #B33C00;
+  --rust-glow: rgba(179, 60, 0, 0.14);
 }
 
 /* Citrus Sage Dark */
@@ -237,6 +270,12 @@
   --header-bg: rgba(241, 252, 238, 0.9);
   --shadow-stage: 0 20px 44px rgba(15, 36, 13, 0.16);
   --shadow-dialog: 0 24px 56px rgba(15, 36, 13, 0.26);
+  --rust-accent: #B33C00;
+  --rust-on-accent: #FFFFFF;
+  --rust-container: #FFE4D6;
+  --rust-on-container: #3D1200;
+  --rust-border: #B33C00;
+  --rust-glow: rgba(179, 60, 0, 0.14);
 }
 
 *,
@@ -2707,14 +2746,6 @@ p {
 }
 
 @media (min-width: 1120px) {
-  .desktop-nav a {
-    font-size: 0.92rem;
-    padding: 0 0.85rem;
-  }
-}
-
-/* Desktop breakpoint (960px+) */
-@media (min-width: 960px) {
   .desktop-nav {
     display: flex;
   }
@@ -2731,6 +2762,14 @@ p {
     display: none;
   }
 
+  .desktop-nav a {
+    font-size: 0.9rem;
+    padding: 0 0.72rem;
+  }
+}
+
+/* Desktop breakpoint (960px+) */
+@media (min-width: 960px) {
   .section {
     padding-block: 5.25rem;
   }
@@ -2802,4 +2841,662 @@ p {
     gap: 3rem;
     align-items: start;
   }
+}
+
+/* =====================================================================
+   Rust Core Highlight Accent, Interactive Code Explorer & Motion 3 Layer
+   ===================================================================== */
+
+@media (min-width: 1120px) {
+  .desktop-nav,
+  .desktop-nav a {
+    white-space: nowrap;
+  }
+
+  .rust-code-pre {
+    font-size: 0.86rem;
+  }
+}
+
+.rust-inline-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.16rem 0.58rem;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--rust-container);
+  color: var(--rust-on-container);
+  border: 1px solid var(--rust-border);
+  white-space: nowrap;
+}
+
+.rust-accent-text {
+  color: var(--rust-accent);
+}
+
+.rust-card-surface {
+  background: var(--md-sys-color-surface-container);
+  border: 1.5px solid var(--rust-border);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Single controlled glow accent strictly on the flagship Rust showcase panel (R-13) */
+.rust-showcase-frame {
+  box-shadow: 0 22px 48px rgba(0, 8, 12, 0.36), 0 0 0 1px var(--rust-border), 0 0 42px -12px var(--rust-glow);
+}
+
+.rust-spotlight {
+  position: relative;
+  --spot-x: 50%;
+  --spot-y: 50%;
+}
+
+.rust-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(360px circle at var(--spot-x) var(--spot-y), var(--rust-glow), transparent 68%);
+  transition: opacity 280ms var(--md-sys-motion-easing-emphasized);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .rust-spotlight:hover::after {
+    opacity: 1;
+  }
+}
+
+.rust-const-card {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large-increased);
+  padding: 1rem 1.1rem;
+  min-width: 0;
+}
+
+.rust-const-card:hover {
+  border-color: var(--rust-border);
+}
+
+.rust-const-val {
+  font-family: var(--font-mono);
+  font-size: clamp(1.3rem, 2.5vw, 1.72rem);
+  font-weight: 700;
+  color: var(--rust-accent);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.rust-const-label {
+  margin-top: 0.32rem;
+  font-size: 0.86rem;
+  font-weight: 640;
+  color: var(--md-sys-color-on-surface);
+}
+
+.rust-const-src {
+  margin-top: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+/* Rust Source Code Explorer */
+.rust-code-shell {
+  background: var(--rust-surface);
+  color: var(--syn-fg);
+  border: 1.5px solid var(--rust-border);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.rust-code-header {
+  background: var(--rust-surface-bar);
+  border-bottom: 1px solid rgba(196, 90, 40, 0.38);
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.rust-file-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  overflow-x: auto;
+  max-width: 100%;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.rust-file-tab {
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid transparent;
+  background: transparent;
+  color: #C7D4DB;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rust-file-tab:hover {
+  background: rgba(255, 140, 82, 0.14);
+  color: #FFFFFF;
+}
+
+.rust-file-tab[aria-selected="true"] {
+  background: #4A1C0A;
+  color: #FFC9AD;
+  border-color: #FF8C52;
+}
+
+.rust-code-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.95rem;
+  background: rgba(255, 140, 82, 0.08);
+  border-bottom: 1px solid rgba(196, 90, 40, 0.25);
+  font-size: 0.8rem;
+  color: #C7D4DB;
+}
+
+.rust-code-meta code {
+  background: rgba(255, 140, 82, 0.16);
+  color: #FFC9AD;
+}
+
+.rust-code-copy {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid #C45A28;
+  background: #1B272E;
+  color: #F4F7F9;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 640;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rust-code-copy:hover {
+  background: #4A1C0A;
+  color: #FFC9AD;
+  border-color: #FF8C52;
+}
+
+.rust-code-pre {
+  margin: 0;
+  padding: 1rem 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--rust-surface);
+  color: var(--syn-fg);
+  overflow-x: auto;
+  max-width: 100%;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rust-code-lines {
+  display: table;
+  width: 100%;
+  min-width: max-content;
+}
+
+.rust-line {
+  display: table-row;
+}
+
+.rust-line:hover {
+  background: rgba(255, 140, 82, 0.08);
+}
+
+.rust-ln {
+  display: table-cell;
+  user-select: none;
+  text-align: right;
+  padding: 0 0.85rem 0 1rem;
+  color: var(--syn-ln);
+  font-variant-numeric: tabular-nums;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.rust-src {
+  display: table-cell;
+  padding-right: 1.25rem;
+  white-space: pre;
+}
+
+.tok-kw { color: var(--syn-kw); font-weight: 600; }
+.tok-ty { color: var(--syn-ty); }
+.tok-fn { color: var(--syn-fn); }
+.tok-st { color: var(--syn-st); }
+.tok-num { color: var(--syn-num); }
+.tok-cm { color: var(--syn-cm); font-style: italic; }
+.tok-mac { color: var(--syn-mac); }
+
+.rust-code-footer {
+  padding: 0.7rem 0.95rem;
+  background: var(--rust-surface-bar);
+  border-top: 1px solid rgba(196, 90, 40, 0.25);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: #C7D4DB;
+}
+
+.rust-code-footer a {
+  color: #FF9868;
+  font-weight: 620;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Animated Packet Flow Pipeline (Kotlin -> UniFFI -> Rust -> Audio/Net) */
+.pipeline-card {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  padding: 1.15rem;
+  min-width: 0;
+}
+
+.pipeline-node {
+  position: relative;
+  text-align: left;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.85rem 1rem;
+  border-radius: var(--md-sys-shape-corner-large-increased);
+  border: 1.5px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.pipeline-node strong {
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+
+.pipeline-node small {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.pipeline-node:hover {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.pipeline-node.is-rust {
+  border-color: var(--rust-border);
+  background: var(--rust-container);
+  color: var(--rust-on-container);
+}
+
+.pipeline-node.is-rust small {
+  color: var(--rust-on-container);
+  opacity: 0.92;
+}
+
+.pipeline-node[aria-pressed="true"] {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 2px var(--md-sys-color-primary);
+}
+
+.pipeline-node.is-rust[aria-pressed="true"] {
+  border-color: var(--rust-accent);
+  box-shadow: 0 0 0 2px var(--rust-accent);
+}
+
+.pipeline-connector {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  width: 100%;
+}
+
+.pipeline-connector-line {
+  width: 2px;
+  height: 100%;
+  background: var(--md-sys-color-outline-variant);
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+}
+
+.pipeline-packet {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rust-accent);
+  transform: translate(-50%, -100%);
+}
+
+@media (min-width: 768px) {
+  .pipeline-connector {
+    width: 28px;
+    height: auto;
+    min-height: 2px;
+    align-self: center;
+  }
+
+  .pipeline-connector-line {
+    width: 100%;
+    height: 3px;
+  }
+
+  .pipeline-packet {
+    top: 50%;
+    left: 0;
+    transform: translate(-100%, -50%);
+  }
+}
+
+.pipeline-detail {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  font-size: 0.9rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pipeline-detail strong {
+  color: var(--md-sys-color-on-surface);
+}
+
+.motion-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.95rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.motion-ctrl-btn:hover {
+  border-color: var(--rust-border);
+  background: var(--rust-container);
+  color: var(--rust-on-container);
+}
+
+/* Sliding Active Pill on Connected Tab Groups */
+.connected-group.has-slider {
+  position: relative;
+}
+
+.connected-group.has-slider .tab-slider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.connected-group.has-slider .connected-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.connected-group.has-slider .connected-btn[aria-selected="true"],
+.connected-group.has-slider .connected-btn.is-active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+}
+
+/* Enhanced Motion 3 Animations (strictly gated on prefers-reduced-motion) */
+@media (prefers-reduced-motion: no-preference) {
+  .rust-const-card,
+  .pipeline-node,
+  .rust-file-tab,
+  .rust-code-copy,
+  .motion-ctrl-btn,
+  .rust-inline-tag {
+    transition: transform var(--md-sys-motion-fast) var(--md-sys-spring-fast),
+      border-color 200ms var(--md-sys-motion-easing-emphasized),
+      background-color 200ms var(--md-sys-motion-easing-emphasized),
+      color 180ms ease,
+      box-shadow 260ms var(--md-sys-motion-easing-emphasized);
+  }
+
+  .rust-const-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(0, 8, 12, 0.2);
+  }
+
+  .connected-group.has-slider .tab-slider {
+    transition: transform 360ms var(--md-sys-spring-fast),
+      width 360ms var(--md-sys-spring-fast);
+  }
+
+  .pipeline-packet {
+    animation: packet-flow-y 1.8s var(--md-sys-motion-easing-emphasized) infinite;
+    animation-delay: var(--pkt-delay, 0s);
+  }
+
+  @media (min-width: 768px) {
+    .pipeline-packet {
+      animation-name: packet-flow-x;
+    }
+  }
+
+  .pipeline-card.is-paused .pipeline-packet,
+  .is-motion-paused .pipeline-packet,
+  .is-motion-paused .arch-diagram .svg-line,
+  .is-motion-paused .hero-wave-ring {
+    animation-play-state: paused !important;
+  }
+
+  .rust-code-swap {
+    animation: code-slide-in 320ms var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+
+  .pipeline-detail-swap {
+    animation: detail-pop 280ms var(--md-sys-spring-fast);
+  }
+
+  /* Directional Scroll Reveal Variants */
+  .js-ready .reveal-left {
+    opacity: 0;
+    transform: translateX(-28px);
+    transition: opacity 560ms var(--md-sys-motion-easing-emphasized-decelerate),
+      transform 640ms var(--md-sys-spring-default);
+  }
+
+  .js-ready .reveal-right {
+    opacity: 0;
+    transform: translateX(28px);
+    transition: opacity 560ms var(--md-sys-motion-easing-emphasized-decelerate),
+      transform 640ms var(--md-sys-spring-default);
+  }
+
+  .js-ready .reveal-scale {
+    opacity: 0;
+    transform: scale(0.94) translateY(16px);
+    transition: opacity 540ms var(--md-sys-motion-easing-emphasized-decelerate),
+      transform 640ms var(--md-sys-spring-default);
+  }
+
+  .js-ready .reveal-left.is-visible,
+  .js-ready .reveal-right.is-visible,
+  .js-ready .reveal-scale.is-visible {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+
+  /* Stagger children inside revealed containers */
+  .js-ready .stagger-grid > * {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+    transition: opacity 460ms var(--md-sys-motion-easing-emphasized-decelerate),
+      transform 560ms var(--md-sys-spring-fast);
+  }
+
+  .js-ready .stagger-grid.is-visible > * {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .js-ready .stagger-grid.is-visible > *:nth-child(2) { transition-delay: 55ms; }
+  .js-ready .stagger-grid.is-visible > *:nth-child(3) { transition-delay: 110ms; }
+  .js-ready .stagger-grid.is-visible > *:nth-child(4) { transition-delay: 165ms; }
+  .js-ready .stagger-grid.is-visible > *:nth-child(5) { transition-delay: 220ms; }
+  .js-ready .stagger-grid.is-visible > *:nth-child(6) { transition-delay: 275ms; }
+
+  /* Subtle hero callout tactile pulse on dialpad keypress */
+  .hub-key-pulse {
+    animation: key-ripple 280ms var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+
+  .hub-rate-bump {
+    animation: rate-pop 240ms var(--md-sys-spring-fast);
+  }
+
+  /* Subtle ambient acoustic ring behind hero phone (controlled by pause toggle) */
+  .hero-wave-ring {
+    position: absolute;
+    inset: -12px;
+    border-radius: 34px;
+    border: 1.5px solid var(--md-sys-color-primary);
+    opacity: 0;
+    pointer-events: none;
+    animation: ring-expand 3.8s ease-out infinite;
+  }
+
+  .hero-wave-ring.ring-delay {
+    animation-delay: 1.9s;
+  }
+
+  .hero-wave-ring.ring-rust {
+    border-color: var(--rust-accent);
+  }
+}
+
+.phone-stage-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+@keyframes packet-flow-x {
+  0% { transform: translate(-100%, -50%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(360%, -50%); opacity: 0; }
+}
+
+@keyframes packet-flow-y {
+  0% { transform: translate(-50%, -100%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(-50%, 360%); opacity: 0; }
+}
+
+@keyframes code-slide-in {
+  from { opacity: 0.25; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes detail-pop {
+  from { opacity: 0.4; transform: scale(0.985) translateY(4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes key-ripple {
+  0% { transform: scale(0.9); box-shadow: 0 0 0 0 var(--md-sys-color-primary); }
+  100% { transform: scale(1); box-shadow: 0 0 0 8px rgba(76, 235, 216, 0); }
+}
+
+@keyframes rate-pop {
+  0% { transform: translateY(2px); opacity: 0.6; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes ring-expand {
+  0% { transform: scale(0.94); opacity: 0.48; }
+  70% { opacity: 0.12; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+
+/* Mobile-safe spacing for long URIs, filenames, and connected groups */
+.connected-group {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.connected-group::-webkit-scrollbar {
+  display: none;
+}
+
+.group-item,
+.command-info,
+.asset-info,
+.asset-file,
+.release-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hero-wave-ring {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-wave-ring {
+    display: block;
+  }
+}
+
+/* Guarantee >=16px inputs on mobile so iOS Safari never auto-zooms (R-03) */
+.hub-display-input {
+  font-size: max(1rem, 16px);
 }

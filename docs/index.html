@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#071419" />
   <meta name="description" content="SIPster is an open-source cross-platform SIP/VoIP softphone built with Kotlin, Compose Multiplatform, Material 3 Expressive, and a native Rust media engine for Android, Linux, and Windows." />
-  <title>SIPster | Cross-Platform SIP/VoIP for Android, Linux &amp; Desktop</title>
+  <title>SIPster | Cross-Platform SIP/VoIP Powered by Native Rust</title>
   <link rel="icon" type="image/png" href="assets/sipster.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,14 +29,14 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="tailwind.css" />
   <script src="app.js" defer></script>
 </head>
-<body>
+<body class="overflow-x-clip bg-surface text-on-surface font-sans antialiased">
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <header class="site-header" id="site-header">
-    <div class="container header-inner">
+    <div class="container header-inner px-4 sm:px-6 lg:px-8">
       <a class="brand" href="#top" aria-label="SIPster home">
         <span class="brand-shape" aria-hidden="true">
           <img src="assets/sipster.png" alt="" width="34" height="34" class="brand-icon" decoding="async" />
@@ -47,13 +47,14 @@
       <nav class="desktop-nav" aria-label="Primary navigation">
         <a href="#platforms">Platforms</a>
         <a href="#screens">Screens</a>
-        <a href="#engine">Engine</a>
+        <a href="#rust-core" class="hover:text-rust">Rust Core</a>
+        <a href="#engine">Architecture</a>
         <a href="#codecs">Codecs</a>
         <a href="#carriers">Balances</a>
         <a href="#downloads">Downloads</a>
       </nav>
 
-      <div class="header-actions">
+      <div class="header-actions shrink-0">
         <div class="seed-switcher" role="group" aria-label="Material 3 color seed">
           <button type="button" class="seed-dot seed-teal" data-seed-btn="teal" aria-pressed="true" aria-label="Electric Lagoon color scheme"></button>
           <button type="button" class="seed-dot seed-blue" data-seed-btn="blue" aria-pressed="false" aria-label="Cobalt Orchid color scheme"></button>
@@ -101,10 +102,19 @@
         </div>
       </div>
 
+      <div class="flex items-center justify-between gap-2 rounded-2xl border border-outline-variant bg-surface-container px-3.5 py-2">
+        <span class="text-sm font-semibold text-on-surface-variant">Ambient motion</span>
+        <button type="button" class="motion-ctrl-btn" data-motion-toggle aria-pressed="false">Pause motion</button>
+      </div>
+
       <div class="grouped-stack mobile-nav-links">
         <a href="#platforms" class="group-item">Cross-Platform Targets</a>
         <a href="#screens" class="group-item">Screens Gallery</a>
-        <a href="#engine" class="group-item">Rust Engine and Architecture</a>
+        <a href="#rust-core" class="group-item flex items-center justify-between gap-2">
+          <span>Rust Engine Showcase</span>
+          <span class="rust-inline-tag">2024</span>
+        </a>
+        <a href="#engine" class="group-item">Architecture Diagram</a>
         <a href="#widgets" class="group-item">Android Widgets</a>
         <a href="#codecs" class="group-item">Audio Codecs</a>
         <a href="#carriers" class="group-item">Balances and Carrier Portals</a>
@@ -115,40 +125,47 @@
   </div>
 
   <main id="main-content">
-    <section id="top" class="hero section">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <h1 class="hero-enter" style="--stagger:0">One SIP softphone for Android, Linux, and Desktop.</h1>
+    <section id="top" class="hero section py-8 sm:py-12 lg:py-16">
+      <div class="container px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div class="hero-copy min-w-0 lg:col-span-6">
+          <h1 class="hero-enter" style="--stagger:0">
+            One SIP softphone for Android, Linux, and Desktop, driven by <span class="rust-accent-text">Rust</span>.
+          </h1>
           <p class="hero-lead hero-enter" style="--stagger:1">
-            SIPster pairs a native Rust SIP/RTP core (<code>sipral</code>, <code>tokio</code>, <code>cpal</code>, <code>UniFFI</code>) with an adaptive Material 3 Expressive Compose Multiplatform interface. Run the same calling hub, codec presets, and encrypted storage across Android (arm64-v8a), Linux (x64), and Windows (x64), plus macOS from source.
+            SIPster pairs a native <a href="#rust-core" class="rust-inline-tag align-middle mx-0.5 no-underline hover:opacity-90">Rust Edition 2024</a> SIP/RTP core (<code>sipral</code>, <code>tokio</code>, <code>cpal</code>, <code>UniFFI</code>) with an adaptive Material 3 Expressive Compose Multiplatform interface. Run the same calling hub, codec presets, and encrypted storage across Android (arm64-v8a), Linux (x64), and Windows (x64), plus macOS from source.
           </p>
 
-          <div class="hero-actions hero-enter" style="--stagger:2">
-            <a class="btn btn-primary btn-morph" href="#downloads">Download for Android, Linux &amp; Windows</a>
-            <a class="btn btn-tonal btn-morph" href="https://github.com/nhAsif/sipster" rel="noopener noreferrer">View source on GitHub</a>
+          <div class="hero-actions hero-enter flex flex-col sm:flex-row sm:flex-wrap gap-3" style="--stagger:2">
+            <a class="btn btn-primary btn-morph w-full sm:w-auto" href="#downloads">Download for Android, Linux &amp; Windows</a>
+            <a class="btn btn-tonal btn-morph w-full sm:w-auto" href="#rust-core">Explore Rust core</a>
           </div>
 
-          <dl class="platform-strip hero-enter" style="--stagger:3" aria-label="Cross-platform targets and core version">
-            <div>
+          <div class="mt-4 hero-enter flex flex-wrap items-center gap-3" style="--stagger:3">
+            <button type="button" class="motion-ctrl-btn" data-motion-toggle aria-pressed="false">Pause motion</button>
+            <span class="text-xs sm:text-sm text-on-surface-variant">Pauses continuous wave rings and packet flow animations.</span>
+          </div>
+
+          <dl class="platform-strip hero-enter grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5" style="--stagger:3" aria-label="Cross-platform targets and core version">
+            <div class="min-w-0">
               <dt>Android</dt>
               <dd>arm64-v8a APK, API 26 to 36</dd>
             </div>
-            <div>
+            <div class="min-w-0">
               <dt>Linux Desktop</dt>
               <dd>x64 uber-JAR, ALSA + Secret Service</dd>
             </div>
-            <div>
+            <div class="min-w-0">
               <dt>Windows &amp; macOS</dt>
               <dd>Windows x64 EXE, macOS source</dd>
             </div>
-            <div>
+            <div class="min-w-0">
               <dt>Published release</dt>
               <dd id="hero-release-value">Checking GitHub releases</dd>
             </div>
           </dl>
         </div>
 
-        <div class="hero-visual hero-enter" style="--stagger:2" aria-label="Interactive cross-platform Desktop and Android preview">
+        <div class="hero-visual hero-enter min-w-0 lg:col-span-6" style="--stagger:2" aria-label="Interactive cross-platform Desktop and Android preview">
           <div class="hero-shapes" aria-hidden="true">
             <svg class="m3-shape shape-cookie12" id="hero-shape-main" viewBox="0 0 100 100" width="380" height="380">
               <path d="M50.0,3.2 C51.8,3.2 53.9,6.5 55.5,8.4 C57.1,10.2 57.9,13.6 59.6,14.1 C61.4,14.5 63.8,12.0 66.1,11.2 C68.4,10.4 71.8,8.6 73.4,9.5 C75.0,10.4 75.1,14.3 75.6,16.7 C76.1,19.1 75.0,22.4 76.3,23.7 C77.6,25.0 80.9,23.9 83.3,24.4 C85.7,24.9 89.6,25.0 90.5,26.6 C91.4,28.2 89.6,31.6 88.8,33.9 C88.0,36.2 85.5,38.6 85.9,40.4 C86.4,42.1 89.8,42.9 91.6,44.5 C93.5,46.1 96.8,48.2 96.8,50.0 C96.8,51.8 93.5,53.9 91.6,55.5 C89.8,57.1 86.4,57.9 85.9,59.6 C85.5,61.4 88.0,63.8 88.8,66.1 C89.6,68.4 91.4,71.8 90.5,73.4 C89.6,75.0 85.7,75.1 83.3,75.6 C80.9,76.1 77.6,75.0 76.3,76.3 C75.0,77.6 76.1,80.9 75.6,83.3 C75.1,85.7 75.0,89.6 73.4,90.5 C71.8,91.4 68.4,89.6 66.1,88.8 C63.8,88.0 61.4,85.5 59.6,85.9 C57.9,86.4 57.1,89.8 55.5,91.6 C53.9,93.5 51.8,96.8 50.0,96.8 C48.2,96.8 46.1,93.5 44.5,91.6 C42.9,89.8 42.1,86.4 40.4,85.9 C38.6,85.5 36.2,88.0 33.9,88.8 C31.6,89.6 28.2,91.4 26.6,90.5 C25.0,89.6 24.9,85.7 24.4,83.3 C23.9,80.9 25.0,77.6 23.7,76.3 C22.4,75.0 19.1,76.1 16.7,75.6 C14.3,75.1 10.4,75.0 9.5,73.4 C8.6,71.8 10.4,68.4 11.2,66.1 C12.0,63.8 14.5,61.4 14.1,59.6 C13.6,57.9 10.2,57.1 8.4,55.5 C6.5,53.9 3.2,51.8 3.2,50.0 C3.2,48.2 6.5,46.1 8.4,44.5 C10.2,42.9 13.6,42.1 14.1,40.4 C14.5,38.6 12.0,36.2 11.2,33.9 C10.4,31.6 8.6,28.2 9.5,26.6 C10.4,25.0 14.3,24.9 16.7,24.4 C19.1,23.9 22.4,25.0 23.7,23.7 C25.0,22.4 23.9,19.1 24.4,16.7 C24.9,14.3 25.0,10.4 26.6,9.5 C28.2,8.6 31.6,10.4 33.9,11.2 C36.2,12.0 38.6,14.5 40.4,14.1 C42.1,13.6 42.9,10.2 44.5,8.4 C46.1,6.5 48.2,3.2 50.0,3.2 Z" />
@@ -236,32 +253,37 @@
               <p class="hub-caption">Interactive preview of <code>DesktopCallingHubScreen</code> (demo values)</p>
             </div>
 
-            <figure class="phone-stage phone-primary">
-              <img
-                src="screenshots/incallui.png"
-                alt="SIPster Android active call screen showing mute, keypad, speaker, hold, record, audio route picker, and call timer"
-                width="1080"
-                height="2400"
-                fetchpriority="high"
-                decoding="async"
-              />
-              <figcaption>Android Active Call UI</figcaption>
-            </figure>
+            <div class="phone-stage-wrap">
+              <span class="hero-wave-ring" aria-hidden="true"></span>
+              <span class="hero-wave-ring ring-delay ring-rust" aria-hidden="true"></span>
+              <figure class="phone-stage phone-primary relative z-10">
+                <img
+                  src="screenshots/incallui.png"
+                  alt="SIPster Android active call screen showing mute, keypad, speaker, hold, record, audio route picker, and call timer"
+                  width="1080"
+                  height="2400"
+                  fetchpriority="high"
+                  decoding="async"
+                />
+                <figcaption>Android Active Call UI</figcaption>
+              </figure>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="platforms" class="section section-surface">
-      <div class="container">
+    <section id="platforms" class="section section-surface py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8">
         <div class="section-head split-head reveal">
-          <div>
+          <div class="min-w-0">
             <h2>Built once, native on Android, Linux, and Desktop</h2>
             <p class="section-sub">
               A single Kotlin codebase adapts below 600 dp to a compact phone shell and above 600 dp to a desktop calling hub with a navigation rail, while calling the exact same Rust SIP/RTP library.
             </p>
           </div>
-          <div class="connected-group platform-tabs" role="tablist" aria-label="Target operating systems">
+          <div class="connected-group platform-tabs has-slider" role="tablist" aria-label="Target operating systems">
+            <span class="tab-slider" aria-hidden="true"></span>
             <button type="button" role="tab" class="connected-btn" id="ptab-linux" aria-selected="true" aria-controls="platform-detail-panel" data-platform="linux">Linux</button>
             <button type="button" role="tab" class="connected-btn" id="ptab-android" aria-selected="false" aria-controls="platform-detail-panel" tabindex="-1" data-platform="android">Android</button>
             <button type="button" role="tab" class="connected-btn" id="ptab-windows" aria-selected="false" aria-controls="platform-detail-panel" tabindex="-1" data-platform="windows">Windows</button>
@@ -269,8 +291,8 @@
           </div>
         </div>
 
-        <div class="platform-cards reveal" role="list" aria-label="Primary target highlights">
-          <article class="pcard pcard-featured" role="listitem">
+        <div class="platform-cards stagger-grid" role="list" aria-label="Primary target highlights">
+          <article class="pcard pcard-featured min-w-0" role="listitem">
             <div class="pcard-shape-wrap shape-bg-primary" aria-hidden="true">
               <svg class="m3-badge-shape" viewBox="0 0 100 100" width="68" height="68">
                 <path d="M50.0,10.5 C52.9,12.6 54.5,17.2 57.3,17.8 C60.2,18.5 63.6,15.0 67.1,14.4 C70.7,13.8 76.4,12.2 78.7,14.0 C81.0,15.9 80.7,21.8 80.9,25.4 C81.1,29.0 78.5,33.0 79.7,35.7 C81.0,38.3 85.8,38.8 88.5,41.2 C91.2,43.6 96.0,47.1 96.0,50.0 C96.0,52.9 91.2,56.4 88.5,58.8 C85.8,61.2 81.0,61.7 79.7,64.3 C78.5,67.0 81.1,71.0 80.9,74.6 C80.7,78.2 81.0,84.1 78.7,86.0 C76.4,87.8 70.7,86.2 67.1,85.6 C63.6,85.0 60.2,81.5 57.3,82.2 C54.5,82.8 52.9,87.4 50.0,89.5 C47.1,91.6 42.6,95.5 39.8,94.8 C36.9,94.2 34.6,88.8 32.9,85.6 C31.1,82.4 31.7,77.6 29.4,75.8 C27.1,74.0 22.6,75.6 19.1,74.6 C15.6,73.7 9.8,72.6 8.6,70.0 C7.3,67.3 10.1,62.1 11.5,58.8 C12.9,55.5 17.0,52.9 17.0,50.0 C17.0,47.1 12.9,44.5 11.5,41.2 C10.1,37.9 7.3,32.7 8.6,30.0 C9.8,27.4 15.6,26.3 19.1,25.4 C22.6,24.4 27.1,26.0 29.4,24.2 C31.7,22.4 31.1,17.6 32.9,14.4 C34.6,11.2 36.9,5.8 39.8,5.2 C42.6,4.5 47.1,8.4 50.0,10.5 Z" />
@@ -280,14 +302,14 @@
                 <path d="M8 21h8M12 17v4"></path>
               </svg>
             </div>
-            <div class="pcard-copy">
+            <div class="pcard-copy min-w-0">
               <h3>Linux Desktop (x64)</h3>
               <p>Ships as an uber-JAR with bundled <code>libsipster_core.so</code>. Uses <code>cpal</code> / ALSA audio routing, Secret Service keyring (<code>secret-tool</code>) with an owner-only <code>0600</code> fallback, XDG data directories, and a status-aware AWT system tray.</p>
               <a class="pcard-link" href="#downloads">Get Linux JAR</a>
             </div>
           </article>
 
-          <article class="pcard pcard-android" role="listitem">
+          <article class="pcard pcard-android min-w-0" role="listitem">
             <div class="pcard-shape-wrap shape-bg-tertiary" aria-hidden="true">
               <svg class="m3-badge-shape" viewBox="0 0 100 100" width="68" height="68">
                 <path d="M12,86 L12,48 A38,38 0 0 1 88,48 L88,86 Q88,92 82,92 L18,92 Q12,92 12,86 Z" />
@@ -297,14 +319,14 @@
                 <path d="M12 18h.01"></path>
               </svg>
             </div>
-            <div class="pcard-copy">
+            <div class="pcard-copy min-w-0">
               <h3>Android (arm64-v8a)</h3>
               <p>Signed release APK audited under 15 MB for API 26 to 36. Includes 20 ms PCM audio with hardware AEC/NS, Bluetooth SCO and USB routing, self-managed Telecom, multi-SIM USSD, SAF encrypted backups, and five Material 3 dynamic-color widgets.</p>
               <a class="pcard-link" href="#downloads">Get Android APK</a>
             </div>
           </article>
 
-          <article class="pcard pcard-desktop-alt" role="listitem">
+          <article class="pcard pcard-desktop-alt min-w-0" role="listitem">
             <div class="pcard-shape-wrap shape-bg-secondary" aria-hidden="true">
               <svg class="m3-badge-shape" viewBox="0 0 100 100" width="68" height="68">
                 <path d="M50.0,7.0 C56.2,7.0 63.8,7.3 68.5,7.9 C73.1,8.5 75.2,9.5 77.9,10.7 C80.6,11.9 82.7,13.5 84.6,15.4 C86.5,17.3 88.1,19.4 89.3,22.1 C90.5,24.8 91.5,26.9 92.1,31.5 C92.7,36.2 93.0,43.8 93.0,50.0 C93.0,56.2 92.7,63.8 92.1,68.5 C91.5,73.1 90.5,75.2 89.3,77.9 C88.1,80.6 86.5,82.7 84.6,84.6 C82.7,86.5 80.6,88.1 77.9,89.3 C75.2,90.5 73.1,91.5 68.5,92.1 C63.8,92.7 56.2,93.0 50.0,93.0 C43.8,93.0 36.2,92.7 31.5,92.1 C26.9,91.5 24.8,90.5 22.1,89.3 C19.4,88.1 17.3,86.5 15.4,84.6 C13.5,82.7 11.9,80.6 10.7,77.9 C9.5,75.2 8.5,73.1 7.9,68.5 C7.3,63.8 7.0,56.2 7.0,50.0 C7.0,43.8 7.3,36.2 7.9,31.5 C8.5,26.9 9.5,24.8 10.7,22.1 C11.9,19.4 13.5,17.3 15.4,15.4 C17.3,13.5 19.4,11.9 22.1,10.7 C24.8,9.5 26.9,8.5 31.5,7.9 C36.2,7.3 43.8,7.0 50.0,7.0 Z" />
@@ -314,7 +336,7 @@
                 <path d="M3 10h18M9 4v6"></path>
               </svg>
             </div>
-            <div class="pcard-copy">
+            <div class="pcard-copy min-w-0">
               <h3>Windows (x64) &amp; macOS</h3>
               <p>Windows ships an Inno Setup EXE installer with DPAPI credential encryption and a 5-second CI launch smoke test. macOS uses Keychain and CoreAudio via <code>cpal</code> and builds directly from source with Gradle.</p>
               <a class="pcard-link" href="#downloads">Release &amp; source options</a>
@@ -322,33 +344,33 @@
           </article>
         </div>
 
-        <div id="platform-detail-panel" class="platform-inspector reveal" role="tabpanel" aria-labelledby="ptab-linux">
-          <div class="inspector-main">
+        <div id="platform-detail-panel" class="platform-inspector reveal-scale" role="tabpanel" aria-labelledby="ptab-linux">
+          <div class="inspector-main min-w-0">
             <span class="inspector-shape-label" id="pi-badge">Automated Release</span>
             <h3 id="pi-title">Linux Desktop (x64)</h3>
             <p id="pi-summary">Standalone uber-JAR built on ubuntu-latest with JDK 21 and bundled native Rust audio library.</p>
             <dl class="inspector-specs">
-              <div>
+              <div class="min-w-0">
                 <dt>Artifact</dt>
                 <dd id="pi-artifact">sipster-&lt;version&gt;-desktop-linux-x64.jar</dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt>Audio backend</dt>
                 <dd id="pi-audio">cpal 0.18.2 (ALSA)</dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt>UI shell</dt>
                 <dd id="pi-shell">Expanded rail + 7:5 DesktopCallingHubScreen</dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt>Credential store</dt>
                 <dd id="pi-security">Secret Service (secret-tool), 0600 file fallback</dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt>Data directory</dt>
                 <dd id="pi-data">$XDG_DATA_HOME/sipster (or ~/.local/share/sipster)</dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt>Build deps</dt>
                 <dd id="pi-deps">JDK 21, Rust stable, libasound2-dev, pkg-config, cmake</dd>
               </div>
@@ -367,23 +389,24 @@
       </div>
     </section>
 
-    <section id="screens" class="section">
-      <div class="container">
+    <section id="screens" class="section py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8">
         <div class="section-head split-head reveal">
-          <div>
+          <div class="min-w-0">
             <h2>Every screen in the app</h2>
             <p class="section-sub">
               Private numbers, contact names, balances, expiry dates, and server addresses in these captures use placeholder demo values.
             </p>
           </div>
-          <div class="connected-group tab-bar" role="tablist" aria-label="Screenshot categories">
+          <div class="connected-group tab-bar has-slider" role="tablist" aria-label="Screenshot categories">
+            <span class="tab-slider" aria-hidden="true"></span>
             <button type="button" role="tab" class="connected-btn tab-btn" id="tab-calling" aria-selected="true" aria-controls="gallery-panel" data-category="calling">Calling</button>
             <button type="button" role="tab" class="connected-btn tab-btn" id="tab-balances" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-category="balances">Balances &amp; Audio</button>
             <button type="button" role="tab" class="connected-btn tab-btn" id="tab-diagnostics" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-category="diagnostics">Diagnostics &amp; Settings</button>
           </div>
         </div>
 
-        <div id="gallery-panel" class="gallery-layout reveal" role="tabpanel" aria-labelledby="tab-calling">
+        <div id="gallery-panel" class="gallery-layout reveal-scale" role="tabpanel" aria-labelledby="tab-calling">
           <div class="gallery-stage">
             <button type="button" class="stage-open-btn" id="open-lightbox" aria-label="Open full resolution screenshot">
               <img
@@ -396,7 +419,7 @@
                 decoding="async"
               />
             </button>
-            <div class="stage-caption">
+            <div class="stage-caption min-w-0">
               <div class="stage-meta">
                 <h3 id="stage-title">Active Call UI</h3>
                 <span class="meta-tag" id="stage-group">Calling</span>
@@ -411,12 +434,154 @@
       </div>
     </section>
 
-    <section id="engine" class="section section-surface">
-      <div class="container engine-grid">
-        <div class="engine-col reveal">
-          <h2>Shared Rust media engine underneath</h2>
+    <section id="rust-core" class="section section-surface py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
+        <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 reveal">
+          <div class="min-w-0 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span class="rust-inline-tag">rust-core</span>
+              <span class="text-xs sm:text-sm font-mono text-on-surface-variant">Edition 2024 | sipral 1.3.2 | UniFFI 0.33.0</span>
+            </div>
+            <h2>Native <span class="rust-accent-text">Rust</span> media engine, zero duplicated logic</h2>
+            <p class="section-sub">
+              Every call packet, STUN binding check, SSRC filter decision, and WAV recording frame runs inside one compiled Rust crate shared by Android (<code>arm64-v8a</code>) and Desktop (<code>Linux</code>, <code>Windows</code>, <code>macOS</code>).
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="https://github.com/nhAsif/sipster/tree/main/rust-core" rel="noopener noreferrer" class="btn btn-tonal btn-morph">Browse rust-core on GitHub</a>
+          </div>
+        </div>
+
+        <dl class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 stagger-grid" aria-label="Verified Rust core constants from repository source">
+          <div class="rust-const-card">
+            <dt class="sr-only">Rust language edition</dt>
+            <dd class="rust-const-val" data-count-to="2024">2024</dd>
+            <div class="rust-const-label">Rust Edition</div>
+            <div class="rust-const-src">Cargo.toml</div>
+          </div>
+          <div class="rust-const-card">
+            <dt class="sr-only">Audio frame pacing</dt>
+            <dd class="rust-const-val" data-count-to="20" data-suffix=" ms">20 ms</dd>
+            <div class="rust-const-label">Frame Pace</div>
+            <div class="rust-const-src">FRAME_PACE</div>
+          </div>
+          <div class="rust-const-card">
+            <dt class="sr-only">Engine tick interval</dt>
+            <dd class="rust-const-val" data-count-to="5" data-suffix=" ms">5 ms</dd>
+            <div class="rust-const-label">Tick Interval</div>
+            <div class="rust-const-src">TICK_INTERVAL</div>
+          </div>
+          <div class="rust-const-card">
+            <dt class="sr-only">STUN discovery budget</dt>
+            <dd class="rust-const-val" data-count-to="1500" data-suffix=" ms">1500 ms</dd>
+            <div class="rust-const-label">STUN Budget</div>
+            <div class="rust-const-src">STUN_BUDGET</div>
+          </div>
+          <div class="rust-const-card">
+            <dt class="sr-only">NAT keep-alive interval</dt>
+            <dd class="rust-const-val" data-count-to="25" data-suffix=" s">25 s</dd>
+            <div class="rust-const-label">NAT Keep-Alive</div>
+            <div class="rust-const-src">NAT_KEEPALIVE</div>
+          </div>
+          <div class="rust-const-card">
+            <dt class="sr-only">SSRC switch streak threshold</dt>
+            <dd class="rust-const-val" data-count-to="5" data-suffix=" pkts">5 pkts</dd>
+            <div class="rust-const-label">SSRC Switch</div>
+            <div class="rust-const-src">SSRC_SWITCH_STREAK</div>
+          </div>
+        </dl>
+
+        <div class="rust-card-surface rust-showcase-frame rust-spotlight p-4 sm:p-6 lg:p-8 space-y-6 reveal-scale">
+          <div class="pipeline-card">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+              <div class="min-w-0">
+                <h3 class="text-base sm:text-lg font-bold">Live packet path across Kotlin, UniFFI, and Rust</h3>
+                <p class="text-sm text-on-surface-variant mt-0.5">Select any stage to inspect what crosses the boundary during an active call.</p>
+              </div>
+              <button type="button" class="motion-ctrl-btn self-start sm:self-auto" data-motion-toggle aria-pressed="false">Pause flow</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-stretch md:items-center gap-0">
+              <button type="button" class="pipeline-node" data-pipe="ui" aria-pressed="false">
+                <strong>Compose UI &amp; ViewModel</strong>
+                <small>Kotlin Multiplatform</small>
+              </button>
+
+              <div class="pipeline-connector" aria-hidden="true">
+                <div class="pipeline-connector-line">
+                  <span class="pipeline-packet" style="--pkt-delay:0s"></span>
+                </div>
+              </div>
+
+              <button type="button" class="pipeline-node" data-pipe="uniffi" aria-pressed="false">
+                <strong>UniFFI Bridge</strong>
+                <small>uniffi 0.33.0 bindings</small>
+              </button>
+
+              <div class="pipeline-connector" aria-hidden="true">
+                <div class="pipeline-connector-line">
+                  <span class="pipeline-packet" style="--pkt-delay:0.45s"></span>
+                </div>
+              </div>
+
+              <button type="button" class="pipeline-node is-rust" data-pipe="rust" aria-pressed="true">
+                <strong>sipster-core (Rust)</strong>
+                <small>tokio + sipral 1.3.2</small>
+              </button>
+
+              <div class="pipeline-connector" aria-hidden="true">
+                <div class="pipeline-connector-line">
+                  <span class="pipeline-packet" style="--pkt-delay:0.9s"></span>
+                </div>
+              </div>
+
+              <button type="button" class="pipeline-node" data-pipe="io" aria-pressed="false">
+                <strong>Audio &amp; Network I/O</strong>
+                <small>cpal / AudioRecord + UDP/TCP</small>
+              </button>
+            </div>
+
+            <div class="pipeline-detail" id="pipeline-detail" aria-live="polite">
+              <strong>sipster-core (Rust):</strong> Runs a dedicated multi-threaded <code>tokio</code> runtime driving <code>sipral 1.3.2</code> SIP signaling, RFC 5389 STUN discovery, 5-packet SSRC filtering, DTMF, hold/transfer, and WAV recording from one compiled native binary.
+            </div>
+          </div>
+
+          <div class="rust-code-shell min-w-0">
+            <div class="rust-code-header">
+              <div class="rust-file-tabs" role="tablist" aria-label="Rust core source files">
+                <button type="button" role="tab" class="rust-file-tab" id="rtab-engine" aria-selected="true" aria-controls="rust-code-panel" data-rust-file="engine">engine.rs</button>
+                <button type="button" role="tab" class="rust-file-tab" id="rtab-lib" aria-selected="false" aria-controls="rust-code-panel" tabindex="-1" data-rust-file="lib">lib.rs</button>
+                <button type="button" role="tab" class="rust-file-tab" id="rtab-stun" aria-selected="false" aria-controls="rust-code-panel" tabindex="-1" data-rust-file="stun">stun.rs</button>
+                <button type="button" role="tab" class="rust-file-tab" id="rtab-audio" aria-selected="false" aria-controls="rust-code-panel" tabindex="-1" data-rust-file="audio">audio.rs</button>
+                <button type="button" role="tab" class="rust-file-tab" id="rtab-cargo" aria-selected="false" aria-controls="rust-code-panel" tabindex="-1" data-rust-file="cargo">Cargo.toml</button>
+              </div>
+              <button type="button" class="rust-code-copy" id="rust-copy-btn">Copy snippet</button>
+            </div>
+
+            <div class="rust-code-meta">
+              <span id="rust-file-desc">Foreign RTP SSRC filter preventing jitter-buffer thrashing between streams.</span>
+              <code id="rust-file-path">rust-core/src/engine.rs:122-167</code>
+            </div>
+
+            <div id="rust-code-panel" role="tabpanel" aria-labelledby="rtab-engine" class="min-w-0">
+              <pre class="rust-code-pre"><code id="rust-code-output" class="rust-code-lines"></code></pre>
+            </div>
+
+            <div class="rust-code-footer">
+              <span>Verbatim excerpt from <code>rust-core</code> compiled with <code>opt-level = "z"</code>, <code>lto = true</code>, <code>strip = true</code>, <code>panic = "abort"</code>.</span>
+              <a id="rust-github-link" href="https://github.com/nhAsif/sipster/blob/main/rust-core/src/engine.rs" rel="noopener noreferrer">Open file on GitHub</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="engine" class="section py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8 engine-grid">
+        <div class="engine-col reveal-left">
+          <h2>Cross-platform layered architecture</h2>
           <p class="section-sub">
-            SIP signaling, NAT traversal, RTP/RTCP handling, and WAV recording run once in <code>rust-core</code> and communicate with Kotlin over Mozilla UniFFI (<code>0.33.0</code>) on both Android and Desktop.
+            SIP signaling, NAT traversal, RTP/RTCP handling, and WAV recording stay in <code>rust-core</code> while Kotlin handles Material 3 UI, billing parsers, encrypted SQLDelight storage, and OS platform services.
           </p>
 
           <figure class="arch-diagram">
@@ -449,9 +614,9 @@
 
               <path d="M320 230 v22" class="svg-line" />
 
-              <rect x="20" y="252" width="600" height="58" rx="20" class="svg-box-core" />
-              <text x="320" y="278" text-anchor="middle" class="svg-title">Rust Core (rust-core)</text>
-              <text x="320" y="296" text-anchor="middle" class="svg-sub">sipral 1.3.2, tokio, RFC 3263 SRV, RFC 5389 STUN, SSRC filter, WAV</text>
+              <rect x="20" y="252" width="600" height="58" rx="20" class="svg-box-core" style="stroke: var(--rust-accent); fill: var(--rust-container);" />
+              <text x="320" y="278" text-anchor="middle" class="svg-title" style="fill: var(--rust-on-container);">Rust Core (rust-core)</text>
+              <text x="320" y="296" text-anchor="middle" class="svg-sub" style="fill: var(--rust-on-container);">sipral 1.3.2, tokio, RFC 3263 SRV, RFC 5389 STUN, SSRC filter, WAV</text>
 
               <path d="M163 310 v22 M477 310 v22" class="svg-line" />
 
@@ -467,7 +632,7 @@
           </figure>
         </div>
 
-        <div class="engine-col reveal">
+        <div class="engine-col reveal-right">
           <div class="grouped-stack morph-stack" role="list" aria-label="Core engineering capabilities">
             <article class="group-item feature-row" role="listitem">
               <h3>Signaling and NAT traversal</h3>
@@ -494,11 +659,11 @@
       </div>
     </section>
 
-    <section id="widgets" class="section">
-      <div class="container widgets-grid">
-        <figure class="widgets-shot reveal">
+    <section id="widgets" class="section section-surface py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8 widgets-grid">
+        <figure class="widgets-shot reveal-scale">
           <div class="widgets-backdrop" aria-hidden="true">
-            <svg class="m3-shape widgets-clover" viewBox="0 0 100 100" width="320" height="320">
+            <svg class="m3-shape widgets-clover" id="widgets-shape-accent" viewBox="0 0 100 100" width="320" height="320">
               <path d="M50.0,2.5 C52.9,2.5 56.3,4.2 58.7,6.4 C61.0,8.6 62.9,12.7 64.2,15.8 C65.5,19.0 65.7,22.8 66.4,25.4 C67.2,28.0 67.4,29.9 68.7,31.3 C70.1,32.6 72.0,32.8 74.6,33.6 C77.2,34.3 81.0,34.5 84.2,35.8 C87.3,37.1 91.4,39.0 93.6,41.3 C95.8,43.7 97.5,47.1 97.5,50.0 C97.5,52.9 95.8,56.3 93.6,58.7 C91.4,61.0 87.3,62.9 84.2,64.2 C81.0,65.5 77.2,65.7 74.6,66.4 C72.0,67.2 70.1,67.4 68.7,68.7 C67.4,70.1 67.2,72.0 66.4,74.6 C65.7,77.2 65.5,81.0 64.2,84.2 C62.9,87.3 61.0,91.4 58.7,93.6 C56.3,95.8 52.9,97.5 50.0,97.5 C47.1,97.5 43.7,95.8 41.3,93.6 C39.0,91.4 37.1,87.3 35.8,84.2 C34.5,81.0 34.3,77.2 33.6,74.6 C32.8,72.0 32.6,70.1 31.3,68.7 C29.9,67.4 28.0,67.2 25.4,66.4 C22.8,65.7 19.0,65.5 15.8,64.2 C12.7,62.9 8.6,61.0 6.4,58.7 C4.2,56.3 2.5,52.9 2.5,50.0 C2.5,47.1 4.2,43.7 6.4,41.3 C8.6,39.0 12.7,37.1 15.8,35.8 C19.0,34.5 22.8,34.3 25.4,33.6 C28.0,32.8 29.9,32.6 31.3,31.3 C32.6,29.9 32.8,28.0 33.6,25.4 C34.3,22.8 34.5,19.0 35.8,15.8 C37.1,12.7 39.0,8.6 41.3,6.4 C43.7,4.2 47.1,2.5 50.0,2.5 Z" />
             </svg>
           </div>
@@ -515,12 +680,12 @@
           <figcaption>Android home screen widgets using Material 3 dynamic color surfaces (demo placeholder values).</figcaption>
         </figure>
 
-        <div class="widgets-copy reveal">
+        <div class="widgets-copy reveal-right">
           <h2>Five Material 3 home screen widgets</h2>
           <p class="section-sub">
             Every Android widget follows wallpaper-derived dynamic colors and tonal surfaces for quick calling and balance checks outside the app.
           </p>
-          <div class="grouped-stack morph-stack" role="list" aria-label="Available Android widgets">
+          <div class="grouped-stack morph-stack stagger-grid" role="list" aria-label="Available Android widgets">
             <div class="group-item widget-row" role="listitem">
               <strong>Balances</strong>
               <span>Scrollable SIP account and linked carrier balance cards with one-tap refresh and configuration.</span>
@@ -546,16 +711,17 @@
       </div>
     </section>
 
-    <section id="codecs" class="section section-surface">
-      <div class="container">
+    <section id="codecs" class="section py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8">
         <div class="section-head split-head reveal">
-          <div>
+          <div class="min-w-0">
             <h2>Audio codecs and native support</h2>
             <p class="section-sub">
               Presets include Auto, HD Voice, Standard, and Low Data. Only Opus, G.711A (PCMA), and G.711U (PCMU) are enabled in the native bridge today; the remaining three entries exist as UI preferences.
             </p>
           </div>
-          <div class="connected-group filter-bar" role="group" aria-label="Filter codecs by support status">
+          <div class="connected-group filter-bar has-slider" role="group" aria-label="Filter codecs by support status">
+            <span class="tab-slider" aria-hidden="true"></span>
             <button type="button" class="connected-btn filter-btn is-active" data-codec-filter="all" aria-pressed="true">All (6)</button>
             <button type="button" class="connected-btn filter-btn" data-codec-filter="native" aria-pressed="false">Native bridge (3)</button>
             <button type="button" class="connected-btn filter-btn" data-codec-filter="ui" aria-pressed="false">UI preset only (3)</button>
@@ -564,7 +730,7 @@
 
         <p class="sr-only" id="codec-status" aria-live="polite">Showing 6 codecs.</p>
 
-        <div class="table-scroll reveal" role="region" aria-label="Audio codecs comparison table" tabindex="0">
+        <div class="table-scroll reveal-scale" role="region" aria-label="Audio codecs comparison table" tabindex="0">
           <table class="data-table codec-table">
             <thead>
               <tr>
@@ -634,9 +800,9 @@
       </div>
     </section>
 
-    <section id="carriers" class="section">
-      <div class="container carriers-grid">
-        <div class="carriers-copy reveal">
+    <section id="carriers" class="section section-surface py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8 carriers-grid">
+        <div class="carriers-copy reveal-left min-w-0">
           <h2>Billing, balances, and carrier portals</h2>
           <p class="section-sub">
             SIPster tracks both VoIP provider balances and mobile SIM balances from one dashboard, with drag-and-drop card ordering and customizable top-bar chips.
@@ -661,7 +827,7 @@
           </dl>
         </div>
 
-        <div class="carriers-table-wrap reveal">
+        <div class="carriers-table-wrap reveal-right min-w-0">
           <h3>Supported Bangladesh carriers (MCC/MNC 470)</h3>
           <div class="table-scroll" role="region" aria-label="Bangladesh carrier USSD codes and portal support" tabindex="0">
             <table class="data-table">
@@ -720,34 +886,35 @@
       </div>
     </section>
 
-    <section id="downloads" class="section section-surface">
-      <div class="container">
+    <section id="downloads" class="section py-12 sm:py-16 lg:py-20">
+      <div class="container px-4 sm:px-6 lg:px-8">
         <div class="section-head split-head reveal">
-          <div>
+          <div class="min-w-0">
             <h2>Downloads and build from source</h2>
             <p class="section-sub">
               Prebuilt binaries for Android (arm64-v8a), Linux (x64), and Windows (x64) load live from the GitHub Releases API for <code>nhAsif/sipster</code>, complete with <code>SHA256SUMS.txt</code>.
             </p>
           </div>
-          <div class="connected-group tab-bar" role="tablist" aria-label="Install options">
+          <div class="connected-group tab-bar has-slider" role="tablist" aria-label="Install options">
+            <span class="tab-slider" aria-hidden="true"></span>
             <button type="button" role="tab" class="connected-btn tab-btn" id="tab-releases" aria-selected="true" aria-controls="panel-releases" data-install-tab="releases">Prebuilt Releases</button>
             <button type="button" role="tab" class="connected-btn tab-btn" id="tab-source" aria-selected="false" aria-controls="panel-source" tabindex="-1" data-install-tab="source">Build From Source</button>
           </div>
         </div>
 
-        <div id="panel-releases" role="tabpanel" aria-labelledby="tab-releases" class="install-panel reveal">
+        <div id="panel-releases" role="tabpanel" aria-labelledby="tab-releases" class="install-panel reveal-scale">
           <div id="release-state-loading" class="state-box" role="status" aria-live="polite">
             <svg class="m3-loading-indicator" viewBox="0 0 100 100" width="44" height="44" aria-hidden="true">
               <path class="m3-loading-path" d="M50.0,12.0 C53.3,12.0 56.7,12.4 59.8,13.3 C63.0,14.1 66.2,15.5 69.0,17.1 C71.8,18.7 74.6,20.8 76.9,23.1 C79.2,25.4 81.3,28.2 82.9,31.0 C84.5,33.8 85.9,37.0 86.7,40.2 C87.6,43.3 88.0,46.7 88.0,50.0 C88.0,53.3 87.6,56.7 86.7,59.8 C85.9,63.0 84.5,66.2 82.9,69.0 C81.3,71.8 79.2,74.6 76.9,76.9 C74.6,79.2 71.8,81.3 69.0,82.9 C66.2,84.5 63.0,85.9 59.8,86.7 C56.7,87.6 53.3,88.0 50.0,88.0 C46.7,88.0 43.3,87.6 40.2,86.7 C37.0,85.9 33.8,84.5 31.0,82.9 C28.2,81.3 25.4,79.2 23.1,76.9 C20.8,74.6 18.7,71.8 17.1,69.0 C15.5,66.2 14.1,63.0 13.3,59.8 C12.4,56.7 12.0,53.3 12.0,50.0 C12.0,46.7 12.4,43.3 13.3,40.2 C14.1,37.0 15.5,33.8 17.1,31.0 C18.7,28.2 20.8,25.4 23.1,23.1 C25.4,20.8 28.2,18.7 31.0,17.1 C33.8,15.5 37.0,14.1 40.2,13.3 C43.3,12.4 46.7,12.0 50.0,12.0 Z" />
             </svg>
-            <div>
+            <div class="min-w-0">
               <strong>Loading latest release from GitHub</strong>
               <p>Fetching Android, Linux, and Windows asset metadata from <code>api.github.com/repos/nhAsif/sipster/releases</code>.</p>
             </div>
           </div>
 
           <div id="release-state-error" class="state-box state-error" role="alert" hidden>
-            <div>
+            <div class="min-w-0">
               <strong>Could not load release metadata from GitHub</strong>
               <p id="release-error-msg">The GitHub API request failed or hit a rate limit. Retry, or browse all releases directly on GitHub.</p>
               <div class="state-actions">
@@ -758,7 +925,7 @@
           </div>
 
           <div id="release-state-empty" class="state-box" hidden>
-            <div>
+            <div class="min-w-0">
               <strong>No published releases found</strong>
               <p>There are no published GitHub releases yet. Check the releases page or build from source in the next tab.</p>
               <div class="state-actions">
@@ -773,11 +940,11 @@
               <button type="button" class="btn-inline-retry" id="retry-live-btn">Check live API</button>
             </div>
             <div class="release-header">
-              <div>
+              <div class="min-w-0">
                 <h3 id="release-title">Latest release</h3>
                 <p id="release-meta" class="release-meta"></p>
               </div>
-              <a id="release-page-link" class="btn btn-tonal btn-morph" href="https://github.com/nhAsif/sipster/releases" rel="noopener noreferrer">Release notes on GitHub</a>
+              <a id="release-page-link" class="btn btn-tonal btn-morph w-full sm:w-auto" href="https://github.com/nhAsif/sipster/releases" rel="noopener noreferrer">Release notes on GitHub</a>
             </div>
 
             <div class="grouped-stack morph-stack" id="release-assets" role="list" aria-label="Release download assets"></div>
@@ -801,39 +968,39 @@
 
           <div class="grouped-stack morph-stack command-stack">
             <div class="group-item command-row">
-              <div class="command-info">
+              <div class="command-info min-w-0">
                 <h3>1. Build Rust core and UniFFI bindings</h3>
                 <p>Pass <code>--desktop-only</code> to skip Android cross-compilation.</p>
                 <pre><code id="cmd-rust">./scripts/build-rust.sh</code></pre>
               </div>
-              <button type="button" class="btn btn-tonal btn-morph copy-btn" data-copy-target="cmd-rust">Copy</button>
+              <button type="button" class="btn btn-tonal btn-morph copy-btn w-full sm:w-auto" data-copy-target="cmd-rust">Copy</button>
             </div>
 
             <div class="group-item command-row">
-              <div class="command-info">
+              <div class="command-info min-w-0">
                 <h3>2. Run tests and lint</h3>
                 <p>Runs Rust tests, clippy warnings-as-errors, and Compose desktop tests.</p>
                 <pre><code id="cmd-test">(cd rust-core && cargo test && cargo clippy --all-targets -- -D warnings) && ./gradlew :composeApp:desktopTest</code></pre>
               </div>
-              <button type="button" class="btn btn-tonal btn-morph copy-btn" data-copy-target="cmd-test">Copy</button>
+              <button type="button" class="btn btn-tonal btn-morph copy-btn w-full sm:w-auto" data-copy-target="cmd-test">Copy</button>
             </div>
 
             <div class="group-item command-row">
-              <div class="command-info">
+              <div class="command-info min-w-0">
                 <h3>3. Run Desktop app or build Android APK</h3>
                 <p>Launch locally on Linux, Windows, or macOS, or assemble the arm64-v8a debug APK.</p>
                 <pre><code id="cmd-run">./gradlew :composeApp:run
 ./gradlew :composeApp:assembleDebug</code></pre>
               </div>
-              <button type="button" class="btn btn-tonal btn-morph copy-btn" data-copy-target="cmd-run">Copy</button>
+              <button type="button" class="btn btn-tonal btn-morph copy-btn w-full sm:w-auto" data-copy-target="cmd-run">Copy</button>
             </div>
 
             <div class="group-item command-row">
-              <div class="command-info">
+              <div class="command-info min-w-0">
                 <h3>Build on Termux (Android)</h3>
                 <p>Compile the arm64-v8a APK natively on an Android device without an x86_64 host or the Android NDK.</p>
               </div>
-              <a class="btn btn-tonal btn-morph" href="https://github.com/nhAsif/sipster/blob/main/termuxbuildguide.md" rel="noopener noreferrer">Open Termux Guide</a>
+              <a class="btn btn-tonal btn-morph w-full sm:w-auto" href="https://github.com/nhAsif/sipster/blob/main/termuxbuildguide.md" rel="noopener noreferrer">Open Termux Guide</a>
             </div>
           </div>
         </div>
@@ -842,7 +1009,7 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
+    <div class="container px-4 sm:px-6 lg:px-8 footer-inner">
       <div class="footer-brand">
         <span class="footer-burst" aria-hidden="true">
           <svg class="m3-shape" viewBox="0 0 100 100" width="44" height="44">
@@ -868,7 +1035,7 @@
   <dialog id="lightbox" class="lightbox" aria-labelledby="lightbox-title">
     <div class="lightbox-inner">
       <div class="lightbox-head">
-        <div>
+        <div class="min-w-0">
           <h3 id="lightbox-title">Screenshot</h3>
           <p id="lightbox-caption"></p>
         </div>

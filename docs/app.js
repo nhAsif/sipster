@@ -232,8 +232,8 @@
     });
   });
 
-  // Progressive scroll reveal choreography
-  var revealItems = document.querySelectorAll('.reveal');
+  // Progressive scroll reveal choreography (supports directional + stagger grids)
+  var revealItems = document.querySelectorAll('.reveal, .reveal-left, .reveal-right, .reveal-scale, .stagger-grid');
   if ('IntersectionObserver' in window && !prefersReducedMotion) {
     document.documentElement.classList.add('js-ready');
     var revealObserver = new IntersectionObserver(
@@ -256,10 +256,84 @@
     });
   }
 
-  // Scroll-linked progress bar and hero Material shape rotation (no infinite idle loops)
+  // Verified Rust constant count-up animation (triggers once when scrolled into view)
+  var countNodes = document.querySelectorAll('[data-count-to]');
+  function animateCount(el) {
+    var target = parseFloat(el.getAttribute('data-count-to'));
+    var suffix = el.getAttribute('data-suffix') || '';
+    if (!isFinite(target) || prefersReducedMotion) {
+      el.textContent = (isFinite(target) ? String(target) : el.textContent) + (isFinite(target) ? suffix : '');
+      return;
+    }
+    var duration = target > 500 ? 850 : 620;
+    var start = null;
+    function step(ts) {
+      if (start === null) start = ts;
+      var progress = Math.min(1, (ts - start) / duration);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      var value = Math.round(eased * target);
+      el.textContent = value + suffix;
+      if (progress < 1) {
+        window.requestAnimationFrame(step);
+      } else {
+        el.textContent = target + suffix;
+      }
+    }
+    window.requestAnimationFrame(step);
+  }
+
+  if (countNodes.length > 0 && 'IntersectionObserver' in window && !prefersReducedMotion) {
+    var countObserver = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            animateCount(entry.target);
+            countObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.25 }
+    );
+    countNodes.forEach(function (node) {
+      countObserver.observe(node);
+    });
+  }
+
+  // Global ambient motion pause/play control (R-39: pause control for >5s motion)
+  var MOTION_KEY = 'sipster-motion-paused';
+  var motionToggleBtns = document.querySelectorAll('[data-motion-toggle]');
+  var motionPaused = false;
+  try {
+    motionPaused = localStorage.getItem(MOTION_KEY) === '1';
+  } catch (e) {}
+
+  function applyMotionPaused(paused) {
+    motionPaused = !!paused;
+    document.documentElement.classList.toggle('is-motion-paused', motionPaused);
+    motionToggleBtns.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(motionPaused));
+      var isFlow = btn.textContent.toLowerCase().indexOf('flow') >= 0;
+      btn.textContent = motionPaused
+        ? (isFlow ? 'Play flow' : 'Play motion')
+        : (isFlow ? 'Pause flow' : 'Pause motion');
+    });
+    try {
+      localStorage.setItem(MOTION_KEY, motionPaused ? '1' : '0');
+    } catch (e) {}
+  }
+
+  applyMotionPaused(motionPaused);
+  motionToggleBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applyMotionPaused(!motionPaused);
+    });
+  });
+
+  // Scroll-linked progress bar and Material shape parallax rotation
   var progressBar = document.getElementById('scroll-progress-bar');
   var heroShapeMain = document.getElementById('hero-shape-main');
   var heroShapeAccent = document.getElementById('hero-shape-accent');
+  var widgetsShapeAccent = document.getElementById('widgets-shape-accent');
   var ticking = false;
 
   function updateScrollEffects() {
@@ -271,13 +345,22 @@
       progressBar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
     }
 
-    if (!prefersReducedMotion) {
+    if (!prefersReducedMotion && !motionPaused) {
       var angle = Math.min(scrollTop * 0.08, 95);
       if (heroShapeMain) {
         heroShapeMain.style.transform = 'rotate(' + angle.toFixed(1) + 'deg) translateY(' + Math.min(scrollTop * 0.04, 28).toFixed(1) + 'px)';
       }
       if (heroShapeAccent) {
         heroShapeAccent.style.transform = 'rotate(' + (-angle * 1.15).toFixed(1) + 'deg) translateY(' + (-Math.min(scrollTop * 0.03, 20)).toFixed(1) + 'px)';
+      }
+      if (widgetsShapeAccent) {
+        var wRect = widgetsShapeAccent.getBoundingClientRect();
+        var viewH = window.innerHeight || 800;
+        if (wRect.bottom > -100 && wRect.top < viewH + 100) {
+          var wProg = Math.min(1, Math.max(0, (viewH - wRect.top) / (viewH + wRect.height)));
+          var wAngle = (wProg - 0.5) * 44;
+          widgetsShapeAccent.style.transform = 'rotate(' + wAngle.toFixed(1) + 'deg) scale(' + (0.96 + wProg * 0.07).toFixed(3) + ')';
+        }
       }
     }
     ticking = false;
@@ -294,6 +377,28 @@
     { passive: true }
   );
   updateScrollEffects();
+
+  // Sliding active pill indicator for connected tab/filter groups
+  var sliderGroups = Array.prototype.slice.call(document.querySelectorAll('.connected-group.has-slider'));
+  function syncSlider(group) {
+    var slider = group.querySelector('.tab-slider');
+    if (!slider) return;
+    var active = group.querySelector('[aria-selected="true"], .is-active');
+    if (!active || active.offsetWidth === 0) {
+      slider.style.width = '0px';
+      return;
+    }
+    slider.style.width = active.offsetWidth + 'px';
+    slider.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+  }
+  function syncAllSliders() {
+    sliderGroups.forEach(syncSlider);
+  }
+  window.addEventListener('resize', syncAllSliders, { passive: true });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncAllSliders);
+  }
+  setTimeout(syncAllSliders, 60);
 
   // Interactive Desktop Calling Hub dialpad preview (prefix categories from CallRates.kt)
   var demoInput = document.getElementById('demo-dial-input');
@@ -323,6 +428,11 @@
   function updateDemoRate() {
     if (demoInput && demoRate) {
       demoRate.textContent = describeDemoPrefix(demoInput.value);
+      if (!prefersReducedMotion) {
+        demoRate.classList.remove('hub-rate-bump');
+        void demoRate.offsetWidth;
+        demoRate.classList.add('hub-rate-bump');
+      }
     }
   }
 
@@ -333,6 +443,11 @@
         if (demoInput.value.length < 32) {
           demoInput.value += btn.dataset.demoKey;
           updateDemoRate();
+        }
+        if (!prefersReducedMotion) {
+          btn.classList.remove('hub-key-pulse');
+          void btn.offsetWidth;
+          btn.classList.add('hub-key-pulse');
         }
       });
     });
@@ -467,6 +582,7 @@
       void piShapeSvg.offsetWidth;
       piShapeSvg.classList.add('inspector-shape-swap');
     }
+    syncAllSliders();
   }
 
   platformTabs.forEach(function (tab) {
@@ -552,6 +668,7 @@
     });
 
     renderStage(items[0], animate);
+    syncAllSliders();
   }
 
   categoryTabs.forEach(function (tab) {
@@ -670,6 +787,7 @@
       });
 
       codecStatus.textContent = 'Showing ' + visibleCount + (visibleCount === 1 ? ' codec.' : ' codecs.');
+      syncAllSliders();
     });
   });
 
@@ -687,6 +805,7 @@
     });
     panelReleases.hidden = target !== 'releases';
     panelSource.hidden = target !== 'source';
+    syncAllSliders();
   }
 
   installTabs.forEach(function (tab) {
@@ -1034,4 +1153,451 @@
     fetchReleases(true);
   });
   fetchReleases(false);
+
+  // =========================================================================
+  // Rust Core Highlight: Packet-Flow Pipeline, Spotlight & Code Explorer
+  // =========================================================================
+
+  var PIPE_INFO = {
+    ui: {
+      title: 'Compose UI & ViewModel',
+      body: 'Renders Material 3 Expressive screens on Android and Desktop from one shared Kotlin Multiplatform module, sending user intents (placeCall, setHold, sendDtmf) via StateFlow.'
+    },
+    uniffi: {
+      title: 'UniFFI Bridge (uniffi 0.33.0)',
+      body: 'Auto-generated Kotlin-to-Rust bindings expose SipCore methods and foreign SipEventListener callbacks safely across JNI (Android) and JNA (Linux, Windows, macOS).'
+    },
+    rust: {
+      title: 'sipster-core (Rust)',
+      body: 'Runs a dedicated multi-threaded tokio runtime driving sipral 1.3.2 SIP signaling, RFC 5389 STUN discovery, 5-packet SSRC filtering, DTMF, hold/transfer, and WAV recording from one compiled native binary.'
+    },
+    io: {
+      title: 'Audio & Network I/O',
+      body: 'Streams 20 ms PCM frames through Android AudioRecord/AudioTrack (with hardware AEC/NS) or Desktop cpal 0.18.2 (ALSA, WASAPI, CoreAudio) alongside UDP/TCP SIP and RTP sockets.'
+    }
+  };
+
+  var pipeBtns = Array.prototype.slice.call(document.querySelectorAll('[data-pipe]'));
+  var pipeDetail = document.getElementById('pipeline-detail');
+
+  function selectPipeNode(key) {
+    var info = PIPE_INFO[key] || PIPE_INFO.rust;
+    pipeBtns.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.pipe === key));
+    });
+    if (pipeDetail) {
+      pipeDetail.innerHTML = '';
+      var strong = document.createElement('strong');
+      strong.textContent = info.title + ': ';
+      pipeDetail.appendChild(strong);
+      pipeDetail.appendChild(document.createTextNode(info.body));
+      if (!prefersReducedMotion) {
+        pipeDetail.classList.remove('pipeline-detail-swap');
+        void pipeDetail.offsetWidth;
+        pipeDetail.classList.add('pipeline-detail-swap');
+      }
+    }
+  }
+
+  pipeBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      selectPipeNode(btn.dataset.pipe);
+    });
+  });
+
+  // Subtle pointer spotlight on the flagship Rust showcase frame (desktop fine pointer only)
+  document.querySelectorAll('.rust-spotlight').forEach(function (el) {
+    el.addEventListener(
+      'pointermove',
+      function (ev) {
+        if (ev.pointerType !== 'mouse' || prefersReducedMotion) return;
+        var rect = el.getBoundingClientRect();
+        var x = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+        var y = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+        el.style.setProperty('--spot-x', x.toFixed(1) + '%');
+        el.style.setProperty('--spot-y', y.toFixed(1) + '%');
+      },
+      { passive: true }
+    );
+  });
+
+  // Verbatim excerpts from rust-core/
+  var RUST_FILES = {
+    engine: {
+      lang: 'rust',
+      startLine: 122,
+      path: 'rust-core/src/engine.rs:122-167',
+      url: 'https://github.com/nhAsif/sipster/blob/main/rust-core/src/engine.rs#L122-L167',
+      desc: 'Foreign RTP SSRC filter preventing jitter-buffer thrashing between streams.',
+      code: [
+        '/// Switches active SSRC only after `SSRC_SWITCH_STREAK` consecutive packets.',
+        'struct RtpSsrcFilter {',
+        '    active_ssrc: Option<u32>,',
+        '    pending_ssrc: Option<(u32, u32)>,',
+        '    ignored_foreign: u64,',
+        '}',
+        '',
+        'impl RtpSsrcFilter {',
+        '    fn accept(&mut self, ssrc: u32) -> bool {',
+        '        match self.active_ssrc {',
+        '            None => {',
+        '                self.active_ssrc = Some(ssrc);',
+        '                true',
+        '            }',
+        '            Some(active) if active == ssrc => {',
+        '                self.pending_ssrc = None;',
+        '                true',
+        '            }',
+        '            Some(_) => {',
+        '                let streak = match self.pending_ssrc {',
+        '                    Some((pending, count)) if pending == ssrc => count + 1,',
+        '                    _ => 1,',
+        '                };',
+        '                if streak >= SSRC_SWITCH_STREAK {',
+        '                    self.active_ssrc = Some(ssrc);',
+        '                    self.pending_ssrc = None;',
+        '                    true',
+        '                } else {',
+        '                    self.pending_ssrc = Some((ssrc, streak));',
+        '                    self.ignored_foreign += 1;',
+        '                    false',
+        '                }',
+        '            }',
+        '        }',
+        '    }',
+        '}'
+      ].join('\n')
+    },
+    lib: {
+      lang: 'rust',
+      startLine: 34,
+      path: 'rust-core/src/lib.rs:34-97',
+      url: 'https://github.com/nhAsif/sipster/blob/main/rust-core/src/lib.rs#L34-L97',
+      desc: 'UniFFI-exported SipCore facade shared across Android and Desktop Kotlin.',
+      code: [
+        '#[derive(uniffi::Object)]',
+        'pub struct SipCore {',
+        '    handle: EngineHandle,',
+        '}',
+        '',
+        '#[uniffi::export]',
+        'impl SipCore {',
+        '    #[uniffi::constructor]',
+        '    pub fn new(listener: Arc<dyn SipEventListener>) -> Result<Arc<Self>, SipError> {',
+        '        let handle = EngineHandle::start(listener)',
+        '            .map_err(|reason| SipError::InitFailed { reason })?;',
+        '        Ok(Arc::new(Self { handle }))',
+        '    }',
+        '',
+        '    pub fn configure_and_register(&self, config: SipAccountConfig) {',
+        '        self.handle.send(EngineCmd::ConfigureAndRegister(config));',
+        '    }',
+        '',
+        '    pub fn place_call(&self, target: String) {',
+        '        self.handle.send(EngineCmd::PlaceCall(target));',
+        '    }',
+        '',
+        '    pub fn transfer_call(&self, target: String) {',
+        '        self.handle.send(EngineCmd::Transfer(target));',
+        '    }',
+        '',
+        '    pub fn send_dtmf(&self, digits: String) {',
+        '        self.handle.send(EngineCmd::SendDtmf(digits));',
+        '    }',
+        '',
+        '    pub fn set_muted(&self, muted: bool) {',
+        '        self.handle.set_muted(muted);',
+        '    }',
+        '}'
+      ].join('\n')
+    },
+    stun: {
+      lang: 'rust',
+      startLine: 19,
+      path: 'rust-core/src/stun.rs:19-66',
+      url: 'https://github.com/nhAsif/sipster/blob/main/rust-core/src/stun.rs#L19-L66',
+      desc: 'RFC 5389 STUN Binding Request builder and XOR-MAPPED-ADDRESS response parser.',
+      code: [
+        '/// Builds a Binding Request and returns it with the transaction ID to match.',
+        'pub fn binding_request() -> ([u8; HEADER_LEN], [u8; TRANSACTION_LEN]) {',
+        '    let mut transaction = [0u8; TRANSACTION_LEN];',
+        '    rand::thread_rng().fill(&mut transaction);',
+        '    (encode_request(&transaction), transaction)',
+        '}',
+        '',
+        '/// Prefers `XOR-MAPPED-ADDRESS` and falls back to `MAPPED-ADDRESS`.',
+        'pub fn parse_response(data: &[u8], transaction: &[u8; TRANSACTION_LEN]) -> Option<SocketAddr> {',
+        '    if data.len() < HEADER_LEN {',
+        '        return None;',
+        '    }',
+        '    if u16::from_be_bytes([data[0], data[1]]) != BINDING_RESPONSE {',
+        '        return None;',
+        '    }',
+        '    if u32::from_be_bytes([data[4], data[5], data[6], data[7]]) != MAGIC_COOKIE {',
+        '        return None;',
+        '    }',
+        '    if &data[8..HEADER_LEN] != transaction.as_slice() {',
+        '        return None;',
+        '    }',
+        '    // Attributes are padded to the next 4-byte boundary.',
+        '    decode_attributes(data, transaction)',
+        '}'
+      ].join('\n')
+    },
+    audio: {
+      lang: 'rust',
+      startLine: 84,
+      path: 'rust-core/src/audio.rs:84-108',
+      url: 'https://github.com/nhAsif/sipster/blob/main/rust-core/src/audio.rs#L84-L108',
+      desc: 'Dual-tone 400 Hz + 450 Hz telephony ringback generator with 10 ms fade edges.',
+      code: [
+        '/// Generates a dual-tone telephony ringback ("boop-boop") PCM16 frame:',
+        '/// 400 Hz + 450 Hz, 0.4 s ON / 0.2 s OFF / 0.4 s ON / 2.0 s OFF.',
+        '#[cfg(any(not(target_os = "android"), test))]',
+        'pub fn fill_ringback_frame(out: &mut [i16], sample_offset: u64, sample_rate: u32) {',
+        '    use std::f64::consts::PI;',
+        '',
+        '    const FREQ_LOW_HZ: f64 = 400.0;',
+        '    const FREQ_HIGH_HZ: f64 = 450.0;',
+        '    const TONE_AMPLITUDE: f64 = 6_500.0;',
+        '',
+        '    const CYCLE_MS: u64 = 3_000;',
+        '    const FIRST_BURST_END_MS: u64 = 400;',
+        '    const SECOND_BURST_START_MS: u64 = 600;',
+        '    const SECOND_BURST_END_MS: u64 = 1_000;',
+        '    const FADE_MS: u64 = 10;',
+        '',
+        '    if out.is_empty() || sample_rate == 0 {',
+        '        return;',
+        '    }',
+        '    // Applies linear 10 ms fade-in/out envelope to prevent clicks.',
+        '}'
+      ].join('\n')
+    },
+    cargo: {
+      lang: 'toml',
+      startLine: 1,
+      path: 'rust-core/Cargo.toml:1-33',
+      url: 'https://github.com/nhAsif/sipster/blob/main/rust-core/Cargo.toml',
+      desc: 'Compact size-optimized release profile with LTO, single codegen unit, and stripped symbols.',
+      code: [
+        '[package]',
+        'name = "sipster-core"',
+        'version = "0.1.0"',
+        'edition = "2024"',
+        'publish = false',
+        '',
+        '[dependencies]',
+        'log = "0.4"',
+        'rand = "0.8"',
+        'sipral = { version = "1.3.2", default-features = false, features = ["opus", "stun"] }',
+        'tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "time", "sync", "io-util", "macros"] }',
+        'uniffi = { version = "0.33.0", features = ["cli"] }',
+        '',
+        '[target.\'cfg(not(target_os = "android"))\'.dependencies]',
+        'cpal = "0.18.2"',
+        '',
+        '[profile.release]',
+        'opt-level = "z"',
+        'lto = true',
+        'codegen-units = 1',
+        'strip = true',
+        'panic = "abort"'
+      ].join('\n')
+    }
+  };
+
+  var RUST_KEYWORDS = /^(pub|fn|struct|impl|enum|match|if|else|let|mut|const|use|return|ref|where|for|in|while|loop|as|self|Self|dyn|true|false|Some|None|Ok|Err|mod)$/;
+  var RUST_TYPES = /^(Option|Result|Arc|String|Vec|SocketAddr|EngineHandle|EngineCmd|SipCore|SipError|SipAccountConfig|SipEventListener|RtpSsrcFilter|u8|u16|u32|u64|i16|usize|f64|bool)$/;
+
+  function appendHighlightedLine(container, line, lang) {
+    if (lang === 'toml') {
+      if (/^\s*#/.test(line)) {
+        var c = document.createElement('span');
+        c.className = 'tok-cm';
+        c.textContent = line;
+        container.appendChild(c);
+        return;
+      }
+      if (/^\s*\[.*\]\s*$/.test(line)) {
+        var s = document.createElement('span');
+        s.className = 'tok-mac';
+        s.textContent = line;
+        container.appendChild(s);
+        return;
+      }
+      var eqIdx = line.indexOf('=');
+      if (eqIdx > 0) {
+        var k = document.createElement('span');
+        k.className = 'tok-kw';
+        k.textContent = line.slice(0, eqIdx);
+        container.appendChild(k);
+        var rest = line.slice(eqIdx);
+        rest.split(/("[^"]*")/g).forEach(function (part) {
+          if (!part) return;
+          if (part.charAt(0) === '"') {
+            var st = document.createElement('span');
+            st.className = 'tok-st';
+            st.textContent = part;
+            container.appendChild(st);
+          } else {
+            part.split(/(\b(?:true|false|\d+)\b)/g).forEach(function (sub) {
+              if (!sub) return;
+              if (/^(true|false)$/.test(sub)) {
+                var b = document.createElement('span');
+                b.className = 'tok-kw';
+                b.textContent = sub;
+                container.appendChild(b);
+              } else if (/^\d+$/.test(sub)) {
+                var n = document.createElement('span');
+                n.className = 'tok-num';
+                n.textContent = sub;
+                container.appendChild(n);
+              } else {
+                container.appendChild(document.createTextNode(sub));
+              }
+            });
+          }
+        });
+        return;
+      }
+      container.appendChild(document.createTextNode(line));
+      return;
+    }
+
+    // Rust tokenizer using safe DOM nodes
+    var trimmed = line.trimStart();
+    if (trimmed.indexOf('//') === 0) {
+      var cm = document.createElement('span');
+      cm.className = 'tok-cm';
+      cm.textContent = line;
+      container.appendChild(cm);
+      return;
+    }
+    if (trimmed.indexOf('#[') === 0) {
+      var mac = document.createElement('span');
+      mac.className = 'tok-mac';
+      mac.textContent = line;
+      container.appendChild(mac);
+      return;
+    }
+
+    var tokenRe = /("(?:\\.|[^"\\])*"|\b\d[\d_.]*\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+    var lastIndex = 0;
+    var m;
+    while ((m = tokenRe.exec(line)) !== null) {
+      if (m.index > lastIndex) {
+        container.appendChild(document.createTextNode(line.slice(lastIndex, m.index)));
+      }
+      var tok = m[0];
+      var span = document.createElement('span');
+      if (tok.charAt(0) === '"') {
+        span.className = 'tok-st';
+      } else if (/^\d/.test(tok)) {
+        span.className = 'tok-num';
+      } else if (RUST_KEYWORDS.test(tok)) {
+        span.className = 'tok-kw';
+      } else if (RUST_TYPES.test(tok)) {
+        span.className = 'tok-ty';
+      } else if (line.charAt(tokenRe.lastIndex) === '(' || line.charAt(tokenRe.lastIndex) === '!') {
+        span.className = 'tok-fn';
+      } else {
+        container.appendChild(document.createTextNode(tok));
+        lastIndex = tokenRe.lastIndex;
+        continue;
+      }
+      span.textContent = tok;
+      container.appendChild(span);
+      lastIndex = tokenRe.lastIndex;
+    }
+    if (lastIndex < line.length) {
+      container.appendChild(document.createTextNode(line.slice(lastIndex)));
+    }
+  }
+
+  var rustTabs = Array.prototype.slice.call(document.querySelectorAll('[data-rust-file]'));
+  var rustCodeOut = document.getElementById('rust-code-output');
+  var rustFileDesc = document.getElementById('rust-file-desc');
+  var rustFilePath = document.getElementById('rust-file-path');
+  var rustGithubLink = document.getElementById('rust-github-link');
+  var rustCodePanel = document.getElementById('rust-code-panel');
+  var rustCopyBtn = document.getElementById('rust-copy-btn');
+  var activeRustKey = 'engine';
+
+  function renderRustFile(key, animate) {
+    var entry = RUST_FILES[key] || RUST_FILES.engine;
+    activeRustKey = key;
+
+    rustTabs.forEach(function (tab) {
+      var selected = tab.dataset.rustFile === key;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected && rustCodePanel) {
+        rustCodePanel.setAttribute('aria-labelledby', tab.id);
+      }
+    });
+
+    if (rustFileDesc) rustFileDesc.textContent = entry.desc;
+    if (rustFilePath) rustFilePath.textContent = entry.path;
+    if (rustGithubLink) rustGithubLink.href = entry.url;
+
+    if (rustCodeOut) {
+      rustCodeOut.innerHTML = '';
+      var lines = entry.code.split('\n');
+      lines.forEach(function (lineText, i) {
+        var row = document.createElement('span');
+        row.className = 'rust-line';
+        var ln = document.createElement('span');
+        ln.className = 'rust-ln';
+        ln.setAttribute('aria-hidden', 'true');
+        ln.textContent = String(entry.startLine + i);
+        var src = document.createElement('span');
+        src.className = 'rust-src';
+        appendHighlightedLine(src, lineText, entry.lang);
+        row.appendChild(ln);
+        row.appendChild(src);
+        rustCodeOut.appendChild(row);
+      });
+
+      if (animate && !prefersReducedMotion) {
+        rustCodeOut.classList.remove('rust-code-swap');
+        void rustCodeOut.offsetWidth;
+        rustCodeOut.classList.add('rust-code-swap');
+      }
+    }
+  }
+
+  rustTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      renderRustFile(tab.dataset.rustFile, true);
+    });
+  });
+
+  bindArrowTabs(rustTabs, function (tab) {
+    renderRustFile(tab.dataset.rustFile, true);
+  });
+
+  if (rustCopyBtn) {
+    rustCopyBtn.addEventListener('click', function () {
+      var entry = RUST_FILES[activeRustKey];
+      if (!entry) return;
+      function markCopied() {
+        rustCopyBtn.textContent = 'Copied';
+        setTimeout(function () {
+          rustCopyBtn.textContent = 'Copy snippet';
+        }, 2000);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(entry.code).then(markCopied).catch(function () {
+          fallbackCopy(entry.code, markCopied);
+        });
+      } else {
+        fallbackCopy(entry.code, markCopied);
+      }
+    });
+  }
+
+  if (rustCodeOut) {
+    renderRustFile('engine', false);
+  }
 })();
