@@ -6,10 +6,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -67,7 +70,7 @@ class SipsterUiTest {
 
             // 1. Mobile Recents tab
             onNodeWithText("Today").assertIsDisplayed()
-            onNodeWithText("Mona").assertIsDisplayed()
+            assertTextDisplayed("Mona")
             onNodeWithText("All calls").assertIsDisplayed()
             onNodeWithText("Missed").assertIsDisplayed()
             onNodeWithText("· ৳8.26").assertIsDisplayed()
@@ -76,7 +79,7 @@ class SipsterUiTest {
             onNodeWithContentDescription("Contacts").performClick()
             waitForIdle()
             onNodeWithText("1 contact").assertIsDisplayed()
-            onNodeWithText("Mona").assertIsDisplayed()
+            assertTextDisplayed("Mona")
 
             // 2. Navigate to Keypad tab, dial "66" (T9 matches Mona), place call
             onNodeWithContentDescription("Keypad").performClick()
@@ -86,7 +89,7 @@ class SipsterUiTest {
             onNode(hasText("6") and hasClickAction()).performClick()
             waitForIdle()
             onNodeWithText("66").assertIsDisplayed()
-            onNodeWithText("Mona").assertIsDisplayed()
+            assertTextDisplayed("Mona")
 
             onNodeWithContentDescription("Place SIP call").performClick()
             waitForIdle()
@@ -117,7 +120,7 @@ class SipsterUiTest {
             onNodeWithText("Settings").assertIsDisplayed()
             onNodeWithText("Accounts").assertIsDisplayed()
             onNodeWithText("Calling & audio").assertIsDisplayed()
-            onNodeWithText("Export SIP configuration").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Backup & scheduled folder sync").performScrollTo().assertIsDisplayed()
             onNodeWithText("Made with ❤️ by nhAsif").performScrollTo().assertIsDisplayed()
 
             onNodeWithContentDescription("Back to SIPster").performClick()
@@ -152,7 +155,7 @@ class SipsterUiTest {
 
             onNodeWithContentDescription("Open settings").performClick()
             waitForIdle()
-            onNodeWithText("Export SIP configuration").performScrollTo().performClick()
+            onNodeWithText("Backup & scheduled folder sync").performScrollTo().performClick()
             waitForIdle()
 
             onNodeWithText("Save to Downloads").assertIsDisplayed().performClick()
@@ -161,7 +164,7 @@ class SipsterUiTest {
             assertTrue(!savedJson.isNullOrBlank(), "Expected exported JSON to be passed to onExportBackupFile")
             onNodeWithText("Saved to Downloads/sipster-config-test.json").assertIsDisplayed()
 
-            onNodeWithText("Import JSON").performClick()
+            onNodeWithText("Import").performClick()
             waitForIdle()
             onNodeWithText("Import from JSON file").assertIsDisplayed().performClick()
             waitForIdle()
@@ -317,7 +320,7 @@ class SipsterUiTest {
             // Paste formatted number using the Paste button
             onNodeWithContentDescription("Paste number").performClick()
             waitForIdle()
-            onNodeWithText("+8801700000002").assertIsDisplayed()
+            assertTextDisplayed("+8801700000002")
 
             // Swipe right back to Stats
             onRoot().performTouchInput { swipeRight() }
@@ -326,6 +329,16 @@ class SipsterUiTest {
         } finally {
             harness.viewModel.close()
         }
+    }
+
+    private fun ComposeUiTest.assertTextDisplayed(text: String) {
+        val nodes = onAllNodesWithText(text)
+        val count = nodes.fetchSemanticsNodes().size
+        val displayedCount = (0 until count).count { index -> nodes[index].isDisplayed() }
+        assertTrue(
+            displayedCount == 1,
+            "Expected 1 displayed node with text '$text', found $displayedCount displayed out of $count total.",
+        )
     }
 
     private data class TestHarness(
